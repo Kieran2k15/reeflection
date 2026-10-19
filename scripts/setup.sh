@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+
+#
+# One-time AWS setup for rktube
+#
+
+set -euo pipefail
+
+export AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-west-2}
+
+step() { printf '\n==> %s\n' "$*"; }
+
+NAME=rktube
+
+# STEP 0 - Check login status
+step "Checking AWS login status"
+if ! ACCOUNT=$(aws sts get-caller-identity --query Account --output text 2>/dev/null); then
+  echo "Not logged in to AWS. Run: aws sso login" >&2
+  exit 1
+fi
+
+# STEP 1 - S3 Bucket. Binary is uploaded here.
+step "Checking for S3 Bucket"
+
+BUCKET="$NAME-artifacts-$ACCOUNT"
+
+if ! aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
+  step "Creating bucket $BUCKET"
+  aws s3 mb "s3://$BUCKET"
+fi
+
+# STEP 2 - IAM role
+step "Checking IAM role for server"
+
+ROLE="$NAME-ec2"
+
+if ! aws iam get-role --role-name "$ROLE" >/dev/null 2>&1; then
+  step "Creating IAM role $ROLE"
+  aws iam create-role --role-name "$ROLE" --assume-role-policy-document '{
+    "Version": "2012-10-17",
+    "Statement": [{"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}]
+  }' >/dev/null
+  aws iam attach-role-policy --role-name "$ROLE" \
+    --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+fi
+
+# Grants read access to bucket for the role
+aws iam put-role-policy --role-name "$ROLE" --policy-name read-artifacts --policy-document "{
+  \"Version\": \"2012-10-17\",
+  \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::$BUCKET/*\"}]
+}"
+
+# Create instance profile if it doesn't exist
+if ! aws iam get-instance-profile --instance-profile-name "$ROLE" >/dev/null 2>&1; then
+
+  step "Creating instance profile for role $ROLE"
+
+  aws iam create-instance-profile --instance-profile-name "$ROLE" >/dev/null
+  aws iam add-role-to-instance-profile --instance-profile-name "$ROLE" --role-name "$ROLE"
+
+  # IAM changes take a few seconds to reach EC2
+  sleep 15
+fi
+
+# STEP 3 - Security Group (firewall allowing port 80 in)
+step "Checking Security Group"
+
+SG=$(aws ec2 describe-security-groups --filters Name=group-name,Values="$NAME-web" \
+  --query 'SecurityGroups[0].GroupId' --output text)
+
+if [[ "$SG" == "None" ]]; then
+
+  step "Creating security group"
+
+  SG=$(aws ec2 create-security-group --group-name "$NAME-web" \
+    --description "HTTP from anywhere" --query GroupId --output text)
+  aws ec2 authorize-security-group-ingress --group-id "$SG" \
+    --protocol tcp --port 80 --cidr 0.0.0.0/0 >/dev/null
+fi
+
+# STEP 4 - EC2 Instance
+step "Checking EC2 Instance Status"
+
+ID=$(aws ec2 describe-instances \
+  --filters Name=tag:Name,Values="$NAME" Name=instance-state-name,Values=pending,running,stopping,stopped \
+  --query 'Reservations[0].Instances[0].InstanceId' --output text)
+
+if [[ "$ID" == "None" ]]; then
+
+  step "Launching a new instance"
+
+  ID=$(aws ec2 run-instances \
+    --image-id resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 \
+    --instance-type t4g.micro \
+    --security-group-ids "$SG" \
+    --iam-instance-profile Name="$ROLE" \
+    --metadata-options HttpTokens=required \
+    --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME}]" \
+    --query 'Instances[0].InstanceId' --output text)
+
+else
+
+  step "Using existing instance $ID"
+
+  aws ec2 start-instances --instance-ids "$ID" >/dev/null   # no-op if already running
+  aws ec2 wait instance-running --instance-ids "$ID"
+
+  # Instances launched before this script existed have no role; attach one.
+  HAS_ROLE=$(aws ec2 describe-iam-instance-profile-associations \
+    --filters Name=instance-id,Values="$ID" Name=state,Values=associated \
+    --query 'IamInstanceProfileAssociations[0].AssociationId' --output text)
+
+  if [[ "$HAS_ROLE" == "None" ]]; then
+
+    step "Attaching IAM role and rebooting"
+
+    aws ec2 associate-iam-instance-profile --instance-id "$ID" \
+      --iam-instance-profile Name="$ROLE" >/dev/null
+    aws ec2 reboot-instances --instance-ids "$ID"
+
+    sleep 30
+  fi
+fi
+
+# Blocking call, waits until server is running
+aws ec2 wait instance-running --instance-ids "$ID"
+
+# STEP 5 - Elastic IP
+step "Checking Elastic IP Status"
+
+ALLOC=$(aws ec2 describe-addresses --filters Name=tag:Name,Values="$NAME" \
+  --query 'Addresses[0].AllocationId' --output text)
+
+if [[ "$ALLOC" == "None" ]]; then
+
+  step "Allocating an Elastic IP"
+
+  ALLOC=$(aws ec2 allocate-address --domain vpc \
+    --tag-specifications "ResourceType=elastic-ip,Tags=[{Key=Name,Value=$NAME}]" \
+    --query AllocationId --output text)
+fi
+
+# Attach IP to server
+aws ec2 associate-address --instance-id "$ID" --allocation-id "$ALLOC" >/dev/null
+IP=$(aws ec2 describe-addresses --allocation-ids "$ALLOC" --query 'Addresses[0].PublicIp' --output text)
+
+# STEP 6 - Wait for server to check in with SSM
+step "Waiting for the instance to check in with SSM"
+
+PING=""
+for _ in $(seq 60); do
+  PING=$(aws ssm describe-instance-information --filters Key=InstanceIds,Values="$ID" \
+    --query 'InstanceInformationList[0].PingStatus' --output text)
+  [[ "$PING" == "Online" ]] && break
+  sleep 10
+done
+
+if [[ "$PING" != "Online" ]]; then
+  echo "Instance never came online in SSM. Try: aws ec2 reboot-instances --instance-ids $ID, then rerun." >&2
+  exit 1
+fi
+
+echo
+echo "Setup complete"
+echo "IP: $IP"

@@ -1,0 +1,13 @@
+[Unit]
+Description=rktube Go API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=PORT=80
+ExecStart=/usr/local/bin/rktube
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
