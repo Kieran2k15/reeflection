@@ -24,6 +24,23 @@ func main() {
 		writeJSON(w, map[string]string{"status": "ok"})
 	})
 
+	// HTTPS, only when a certificate is configured (on the server, not in local dev)
+	if certFile := os.Getenv("TLS_CERT_FILE"); certFile != "" {
+
+		keyFile := os.Getenv("TLS_KEY_FILE")
+
+		tlsPort := os.Getenv("TLS_PORT")
+		if tlsPort == "" {
+			tlsPort = "443"
+		}
+
+		// Runs alongside the plain HTTP listener below
+		go func() {
+			log.Printf("listening (TLS) on :%s", tlsPort)
+			log.Fatal(http.ListenAndServeTLS(":"+tlsPort, certFile, keyFile, mux))
+		}()
+	}
+
 	log.Printf("listening on :%s", port)
 	log.Fatal(http.ListenAndServe(":"+port, mux))
 }

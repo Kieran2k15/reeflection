@@ -49,7 +49,7 @@ if [[ "$ID" == "None" ]]; then
   exit 1
 fi
 
-# STEP 4 - Tell the server to install the new binary and restart (via SSM)
+# STEP 4 - Tell the server to install the new binary, fetch the TLS certificate, and restart (via SSM)
 step "Installing and restarting on $ID"
 
 # Queue the command, this returns right away
@@ -62,6 +62,10 @@ CMD=$(aws ssm send-command --instance-ids "$ID" \
     \"aws s3 cp s3://$BUCKET/server /usr/local/bin/rktube.new\",
     \"chmod 755 /usr/local/bin/rktube.new\",
     \"mv /usr/local/bin/rktube.new /usr/local/bin/rktube\",
+    \"mkdir -p /etc/rktube/tls\",
+    \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/tls/cert --with-decryption --query Parameter.Value --output text > /etc/rktube/tls/cert.pem\",
+    \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/tls/key --with-decryption --query Parameter.Value --output text > /etc/rktube/tls/key.pem\",
+    \"chmod 600 /etc/rktube/tls/cert.pem /etc/rktube/tls/key.pem\",
     \"systemctl daemon-reload\",
     \"systemctl enable rktube\",
     \"systemctl restart rktube\",
