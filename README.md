@@ -1,11 +1,73 @@
-# rktube
+# RKTube.io
 
-Dependencies
+A Go API hosted on AWS, served at **https://api.rktube.io**
 
-brew tap hashicorp/tap
-brew install hashicorp/tap/terraform awscli
-brew install --cask session-manager-plugin
+## Layout
 
-brew install awscli
+```
+api/       Go API (api/cmd/server/main.go)
+deploy/    systemd service file
+scripts/   setup, deploy, and certificate scripts
+```
 
-go
+## Dev machine setup (macOS)
+
+1. Install tools
+
+    ```bash
+    brew install go awscli
+    brew install --cask session-manager-plugin
+    ```
+
+2. AWS CLI account configuration
+
+    ```bash
+    aws configure sso
+    #   SSO session name:      rktube
+    #   SSO start URL:         <AWS access portal URL>
+    #   SSO region:            us-west-2
+    #   Default client region: us-west-2
+    #   Profile name:          rktube
+    ```
+
+3. zshrc updates
+
+    ```bash
+    echo 'export AWS_PROFILE=rktube' >> ~/.zshrc && source ~/.zshrc
+    ```
+
+4. AWS login
+
+    ```bash
+    aws sso login
+    aws sts get-caller-identity
+    ```
+
+5. Clone repo
+
+    ```bash
+    git clone git@github.com:Kieran2k15/rktube.git
+    ```
+
+## Usage
+
+```bash
+./scripts/setup.sh                          # one time: bucket, IAM role, firewall, server, IP
+./scripts/cert_update.sh cert.pem key.pem   # one time (mostly): store/replace the TLS certificate
+./scripts/deploy.sh                         # build, upload, restart, health check
+```
+
+Run locally (plain HTTP on :8080):
+
+```bash
+cd api && go run ./cmd/server
+```
+
+Open a shell on the server
+
+```bash
+aws ec2 describe-instances --filters Name=tag:Name,Values=rktube \
+  --query 'Reservations[].Instances[].InstanceId' --output text
+
+aws ssm start-session --target <instance-id>
+```
