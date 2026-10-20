@@ -50,6 +50,12 @@ aws iam put-role-policy --role-name "$ROLE" --policy-name read-artifacts --polic
   \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::$BUCKET/*\"}]
 }"
 
+# Grants read access to this project's secrets in Parameter Store (TLS certificate, keys)
+aws iam put-role-policy --role-name "$ROLE" --policy-name read-secrets --policy-document "{
+  \"Version\": \"2012-10-17\",
+  \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"ssm:GetParameter\", \"Resource\": \"arn:aws:ssm:$AWS_DEFAULT_REGION:$ACCOUNT:parameter/$NAME/*\"}]
+}"
+
 # Create instance profile if it doesn't exist
 if ! aws iam get-instance-profile --instance-profile-name "$ROLE" >/dev/null 2>&1; then
 
@@ -62,7 +68,7 @@ if ! aws iam get-instance-profile --instance-profile-name "$ROLE" >/dev/null 2>&
   sleep 15
 fi
 
-# STEP 3 - Security Group (firewall allowing port 80 in)
+# STEP 3 - Security Group (firewall allowing ports 80 and 443 in)
 step "Checking Security Group"
 
 SG=$(aws ec2 describe-security-groups --filters Name=group-name,Values="$NAME-web" \
@@ -76,6 +82,18 @@ if [[ "$SG" == "None" ]]; then
     --description "HTTP from anywhere" --query GroupId --output text)
   aws ec2 authorize-security-group-ingress --group-id "$SG" \
     --protocol tcp --port 80 --cidr 0.0.0.0/0 >/dev/null
+fi
+
+# Open 443 for HTTPS if it isn't already
+HAS_443=$(aws ec2 describe-security-groups --group-ids "$SG" \
+  --query 'length(SecurityGroups[0].IpPermissions[?FromPort==`443`])' --output text)
+
+if [[ "$HAS_443" == "0" ]]; then
+
+  step "Opening port 443"
+
+  aws ec2 authorize-security-group-ingress --group-id "$SG" \
+    --protocol tcp --port 443 --cidr 0.0.0.0/0 >/dev/null
 fi
 
 # STEP 4 - EC2 Instance
