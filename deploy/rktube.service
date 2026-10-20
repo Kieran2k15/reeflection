@@ -4,8 +4,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-Environment=PORT=80
-Environment=TLS_PORT=443
+Environment=PORT=443
 Environment=TLS_CERT_FILE=/etc/rktube/tls/cert.pem
 Environment=TLS_KEY_FILE=/etc/rktube/tls/key.pem
 ExecStart=/usr/local/bin/rktube
