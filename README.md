@@ -10,6 +10,16 @@ deploy/    systemd service file
 scripts/   setup, deploy, and certificate scripts
 ```
 
+## Endpoints
+
+```
+GET  /healthz                 health check
+GET  /auth/google/login       sign in with Google
+GET  /auth/google/callback    Google redirects back here after sign-in
+GET  /auth/me                 current user (401 if not signed in)
+POST /auth/logout             sign out
+```
+
 ## Dev machine setup (macOS)
 
 1. Install tools
