@@ -1,44 +1,103 @@
+// Main Go package. Runs the rktube API
+//
+//	 Endpoints:
+//
+//		GET  /healthz				Health check
+//		*** /auth/*					Google auth, handled by auth package.
 package main
 
 import (
-	"encoding/json"
+	"encoding/base64"
 	"log"
 	"net/http"
 	"os"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Kieran2k15/rktube/internal/auth"
 )
 
 func main() {
 
+	// Get environment variables.
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
 
-	mux := http.NewServeMux()
+	// path comes from rktube.service, content stored in parameter store
+	certFile := os.Getenv("TLS_CERT_FILE")
+	keyFile := os.Getenv("TLS_KEY_FILE")
 
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]string{"message": "hi"})
-	})
-	
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]string{"status": "ok"})
-	})
-
-	// HTTPS when a certificate is configured (on the server)
-	if certFile := os.Getenv("TLS_CERT_FILE"); certFile != "" {
-
-		keyFile := os.Getenv("TLS_KEY_FILE")
-
-		log.Printf("listening (TLS) on :%s", port)
-		log.Fatal(http.ListenAndServeTLS(":"+port, certFile, keyFile, mux))
+	// Set logging mode based on presence of cert
+	if certFile != "" {
+		gin.SetMode(gin.ReleaseMode)
+	} else {
+		log.Printf("DEBUG main running in debug mode")
+		gin.SetMode(gin.DebugMode)
 	}
 
-	// Plain HTTP otherwise (local dev)
-	log.Printf("listening on :%s", port)
-	log.Fatal(http.ListenAndServe(":"+port, mux))
-}
+	// Router setup
+	r := gin.Default()
 
-func writeJSON(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(v)
+	r.GET("/healthz", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	})
+
+	// Google sign-in.
+	// GOOGLE_CLIENT_ID defined in deploy/rktube.service
+	if clientID := os.Getenv("GOOGLE_CLIENT_ID"); clientID != "" {
+
+		// AKA https://api.rktube.io or http://localhost:8080
+		baseURL := os.Getenv("BASE_URL")
+		if baseURL == "" {
+			baseURL = "http://localhost:" + port
+		}
+
+		// Fetch session key (from environment variables) and validate
+		// Session key is initially generated in scripts/setup.sh
+		// Stored in parameter store
+		sessionKey, err := base64.StdEncoding.DecodeString(os.Getenv("SESSION_KEY"))
+		if err != nil {
+			log.Fatalf("FATAL main invalid SESSION_KEY format, must be base64: %v", err)
+		}
+
+		// Pass everything to the auth package
+		a, err := auth.New(auth.Config{
+			BaseURL:            baseURL,
+			GoogleClientID:     clientID,
+			GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
+			SessionKey:         sessionKey,
+		})
+
+		if err != nil {
+			log.Fatalf("FATAL main auth setup failed: %v", err)
+		}
+
+		// Handle auth stuff in the auth package from here
+		a.Register(r.Group("/auth"))
+
+	} else {
+		log.Printf("WARNING main GOOGLE_CLIENT_ID env var not available, Google sign-in APIs disabled")
+	}
+
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           r,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
+	// Use HTTPS when a certificate is configured
+	if certFile != "" {
+		log.Printf("INFO main listening (TLS) on :%s", port)
+		log.Fatalf("FATAL main server stopped: %v", srv.ListenAndServeTLS(certFile, keyFile))
+	}
+
+	// HTTP otherwise (local debug)
+	log.Printf("INFO main listening on :%s", port)
+	log.Fatalf("FATAL main server stopped: %v", srv.ListenAndServe())
 }

@@ -49,7 +49,7 @@ if [[ "$ID" == "None" ]]; then
   exit 1
 fi
 
-# STEP 4 - Tell the server to install the new binary, fetch the TLS certificate, and restart (via SSM)
+# STEP 4 - Tell the server to install the new binary, fetch the TLS certificate and secrets, and restart (via SSM)
 step "Installing and restarting on $ID"
 
 # Queue the command, this returns right away
@@ -66,6 +66,9 @@ CMD=$(aws ssm send-command --instance-ids "$ID" \
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/tls/cert --with-decryption --query Parameter.Value --output text > /etc/rktube/tls/cert.pem\",
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/tls/key --with-decryption --query Parameter.Value --output text > /etc/rktube/tls/key.pem\",
     \"chmod 600 /etc/rktube/tls/cert.pem /etc/rktube/tls/key.pem\",
+    \"umask 077\",
+    \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/google/client_secret --with-decryption --query Parameter.Value --output text | sed 's/^/GOOGLE_CLIENT_SECRET=/' > /etc/rktube/secrets.env\",
+    \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/session/key --with-decryption --query Parameter.Value --output text | sed 's/^/SESSION_KEY=/' >> /etc/rktube/secrets.env\",
     \"systemctl daemon-reload\",
     \"systemctl enable rktube\",
     \"systemctl restart rktube\",

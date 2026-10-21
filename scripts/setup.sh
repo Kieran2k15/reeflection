@@ -58,12 +58,12 @@ aws iam put-role-policy --role-name "$ROLE" --policy-name read-secrets --policy-
 
 # Create instance profile if it doesn't exist
 if ! aws iam get-instance-profile --instance-profile-name "$ROLE" >/dev/null 2>&1; then
-
+  
   step "Creating instance profile for role $ROLE"
-
+  
   aws iam create-instance-profile --instance-profile-name "$ROLE" >/dev/null
   aws iam add-role-to-instance-profile --instance-profile-name "$ROLE" --role-name "$ROLE"
-
+  
   # IAM changes take a few seconds to reach EC2
   sleep 15
 fi
@@ -75,9 +75,9 @@ SG=$(aws ec2 describe-security-groups --filters Name=group-name,Values="$NAME-we
   --query 'SecurityGroups[0].GroupId' --output text)
 
 if [[ "$SG" == "None" ]]; then
-
+  
   step "Creating security group"
-
+  
   SG=$(aws ec2 create-security-group --group-name "$NAME-web" \
     --description "HTTPS from anywhere" --query GroupId --output text)
 fi
@@ -87,9 +87,9 @@ HAS_443=$(aws ec2 describe-security-groups --group-ids "$SG" \
   --query 'length(SecurityGroups[0].IpPermissions[?FromPort==`443`])' --output text)
 
 if [[ "$HAS_443" == "0" ]]; then
-
+  
   step "Opening port 443"
-
+  
   aws ec2 authorize-security-group-ingress --group-id "$SG" \
     --protocol tcp --port 443 --cidr 0.0.0.0/0 >/dev/null
 fi
@@ -102,9 +102,9 @@ ID=$(aws ec2 describe-instances \
   --query 'Reservations[0].Instances[0].InstanceId' --output text)
 
 if [[ "$ID" == "None" ]]; then
-
+  
   step "Launching a new instance"
-
+  
   ID=$(aws ec2 run-instances \
     --image-id resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 \
     --instance-type t4g.micro \
@@ -113,27 +113,27 @@ if [[ "$ID" == "None" ]]; then
     --metadata-options HttpTokens=required \
     --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME}]" \
     --query 'Instances[0].InstanceId' --output text)
-
+  
 else
-
+  
   step "Using existing instance $ID"
-
+  
   aws ec2 start-instances --instance-ids "$ID" >/dev/null   # no-op if already running
   aws ec2 wait instance-running --instance-ids "$ID"
-
+  
   # Instances launched before this script existed have no role; attach one.
   HAS_ROLE=$(aws ec2 describe-iam-instance-profile-associations \
     --filters Name=instance-id,Values="$ID" Name=state,Values=associated \
     --query 'IamInstanceProfileAssociations[0].AssociationId' --output text)
-
+  
   if [[ "$HAS_ROLE" == "None" ]]; then
-
+    
     step "Attaching IAM role and rebooting"
-
+    
     aws ec2 associate-iam-instance-profile --instance-id "$ID" \
       --iam-instance-profile Name="$ROLE" >/dev/null
     aws ec2 reboot-instances --instance-ids "$ID"
-
+    
     sleep 30
   fi
 fi
@@ -148,9 +148,9 @@ ALLOC=$(aws ec2 describe-addresses --filters Name=tag:Name,Values="$NAME" \
   --query 'Addresses[0].AllocationId' --output text)
 
 if [[ "$ALLOC" == "None" ]]; then
-
+  
   step "Allocating an Elastic IP"
-
+  
   ALLOC=$(aws ec2 allocate-address --domain vpc \
     --tag-specifications "ResourceType=elastic-ip,Tags=[{Key=Name,Value=$NAME}]" \
     --query AllocationId --output text)
@@ -160,7 +160,18 @@ fi
 aws ec2 associate-address --instance-id "$ID" --allocation-id "$ALLOC" >/dev/null
 IP=$(aws ec2 describe-addresses --allocation-ids "$ALLOC" --query 'Addresses[0].PublicIp' --output text)
 
-# STEP 6 - Wait for server to check in with SSM
+# STEP 6 - Session key - created once, not overwritten
+step "Checking session key"
+
+if ! aws ssm get-parameter --name "/$NAME/session/key" >/dev/null 2>&1; then
+  
+  step "Creating session key"
+  
+  aws ssm put-parameter --name "/$NAME/session/key" --type SecureString \
+    --value "$(openssl rand -base64 32)" >/dev/null
+fi
+
+# STEP 7 - Wait for server to check in with SSM
 step "Waiting for the instance to check in with SSM"
 
 PING=""

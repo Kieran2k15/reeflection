@@ -7,6 +7,9 @@ Wants=network-online.target
 Environment=PORT=443
 Environment=TLS_CERT_FILE=/etc/rktube/tls/cert.pem
 Environment=TLS_KEY_FILE=/etc/rktube/tls/key.pem
+Environment=BASE_URL=https://api.rktube.io
+Environment=GOOGLE_CLIENT_ID=688792889305-rjsfm95ej9rscma0tjmtoum5j7h21323.apps.googleusercontent.com
+EnvironmentFile=/etc/rktube/secrets.env
 ExecStart=/usr/local/bin/rktube
 Restart=always
 RestartSec=2

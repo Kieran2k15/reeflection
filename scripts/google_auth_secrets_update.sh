@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 
 #
-# Store the Google sign-in secrets in AWS Parameter Store.
+# Store the Google client secret in AWS Parameter Store.
 #
-#   /rktube/google/client_secret   prompted for, never shown on screen
-#   /rktube/session/key            random key for signing session cookies
+#   /rktube/google/client_secret   prompted for
 #
 # Run scripts/deploy.sh following changes.
 #
@@ -39,7 +38,7 @@ else
     echo "That doesn't look like a Google client secret (they start with GOCSPX-)" >&2
     exit 1
   fi
-
+  
   aws ssm put-parameter --name "/$NAME/google/client_secret" --type SecureString --overwrite \
     --value "$SECRET" >/dev/null
   echo "Stored /$NAME/google/client_secret"
@@ -47,26 +46,7 @@ fi
 
 unset SECRET
 
-# STEP 2 - Session key (replacing it logs out)
-step "Session key"
-
-# Check if there is an existing key
-if aws ssm get-parameter --name "/$NAME/session/key" >/dev/null 2>&1; then
-  read -r -p "A session key already exists. Replace it? This logs everyone out. [y/N] " ANSWER
-else
-  ANSWER=y
-fi
-
-if [[ "$ANSWER" =~ ^[Yy]$ ]]; then
-  # Generate a new key and store it
-  aws ssm put-parameter --name "/$NAME/session/key" --type SecureString --overwrite \
-    --value "$(openssl rand -base64 32)" >/dev/null
-  echo "Stored /$NAME/session/key"
-else
-  echo "Using existing session key."
-fi
-
-# STEP 3 - Verify
+# STEP 2 - Verify
 step "Parameters under /$NAME"
 
 aws ssm get-parameters-by-path --path "/$NAME" --recursive \
