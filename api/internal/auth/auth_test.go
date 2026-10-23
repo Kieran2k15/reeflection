@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,13 @@ import (
 	"github.com/gorilla/securecookie"
 )
 
+// fakeUsers stands in for the database, every login gets the user ID "rktube-<providerID>"
+type fakeUsers struct{}
+
+func (fakeUsers) FindOrCreate(ctx context.Context, provider, providerID, email, name string) (string, error) {
+	return "rktube-" + providerID, nil
+}
+
 // Setup - Returns a test struct with dummy URL
 func testServer(t *testing.T) (*Auth, *gin.Engine) {
 
@@ -20,6 +28,7 @@ func testServer(t *testing.T) (*Auth, *gin.Engine) {
 		BaseURL:        "https://api.example.com",
 		GoogleClientID: "test-client",
 		SessionKey:     []byte("0123456789abcdef0123456789abcdef"),
+		Users:          fakeUsers{},
 	})
 
 	if err != nil {
@@ -53,6 +62,14 @@ func TestShortSessionKeyIsRejected(t *testing.T) {
 	// Use an invalid key
 	if _, err := New(Config{SessionKey: []byte("too_short")}); err == nil {
 		t.Fatal("expected an error for a short session key")
+	}
+}
+
+func TestMissingUsersIsRejected(t *testing.T) {
+
+	// Valid key but no Users, sign-in couldn't create users
+	if _, err := New(Config{SessionKey: []byte("0123456789abcdef0123456789abcdef")}); err == nil {
+		t.Fatal("expected an error when Users is missing")
 	}
 }
 
@@ -123,7 +140,7 @@ func TestMeWithValidCookie(t *testing.T) {
 	a, r := testServer(t)
 
 	// Encode a cookie with dummy info
-	value, _ := a.cookies.Encode(sessionCookie, User{ID: "123", Name: "Kieran"})
+	value, _ := a.cookies.Encode(sessionCookie, User{RktubeID: "123", Name: "Kieran"})
 
 	// Make request
 	w := get(r, "/auth/me", &http.Cookie{Name: sessionCookie, Value: value})
@@ -134,11 +151,23 @@ func TestMeWithValidCookie(t *testing.T) {
 	}
 }
 
+func TestCookieWithoutRktubeIDIsRejected(t *testing.T) {
+
+	a, r := testServer(t)
+
+	// Validly signed, but no user ID
+	value, _ := a.cookies.Encode(sessionCookie, User{Name: "Kieran"})
+
+	if w := get(r, "/auth/me", &http.Cookie{Name: sessionCookie, Value: value}); w.Code != http.StatusUnauthorized {
+		t.Fatalf("got %d, want 401", w.Code)
+	}
+}
+
 func TestEditedCookieIsRejected(t *testing.T) {
 
 	a, r := testServer(t)
 
-	value, _ := a.cookies.Encode(sessionCookie, User{ID: "123"})
+	value, _ := a.cookies.Encode(sessionCookie, User{RktubeID: "123"})
 
 	// Modify the cookie
 	edited := value[:len(value)-2] + "xx"
@@ -156,7 +185,7 @@ func TestCookieSignedWithAnotherKeyIsRejected(t *testing.T) {
 	// Dummy key
 	dummyKey := securecookie.New([]byte("ffffffffffffffffffffffffffffffff"), nil)
 
-	value, _ := dummyKey.Encode(sessionCookie, User{ID: "invalid"})
+	value, _ := dummyKey.Encode(sessionCookie, User{RktubeID: "invalid"})
 
 	// Try endpoint that requires auth, should fail
 	if w := get(r, "/auth/me", &http.Cookie{Name: sessionCookie, Value: value}); w.Code != http.StatusUnauthorized {

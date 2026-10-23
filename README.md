@@ -59,18 +59,40 @@ POST /auth/logout             sign out
     git clone git@github.com:Kieran2k15/rktube.git
     ```
 
+6. Local Postgres Database
+
+    ```bash
+    brew install postgresql@17
+    echo 'export PATH="$(brew --prefix postgresql@17)/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
+    brew services start postgresql@17
+    createdb rktube         # for running the server locally
+    createdb rktube_test    # for tests
+    ```
+
 ## Usage
 
 ```bash
-./scripts/setup.sh                          # one time: bucket, IAM role, firewall, server, IP
+./scripts/setup.sh                          # one time: bucket, IAM role, firewall, server, IP, database
 ./scripts/cert_update.sh cert.pem key.pem   # one time (mostly): store/replace the TLS certificate
 ./scripts/deploy.sh                         # build, upload, restart, health check
 ```
 
-Run locally (plain HTTP on :8080):
+Run locally with Google sign-in (http://localhost:8080):
+
+```bash
+./scripts/run_local.sh
+```
+
+Run locally without sign-in (only /healthz):
 
 ```bash
 cd api && go run ./cmd/server
+```
+
+Run tests (database tests are skipped if TEST_DATABASE_URL isn't set):
+
+```bash
+cd api && TEST_DATABASE_URL=postgres:///rktube_test go test ./...
 ```
 
 Open a shell on the server

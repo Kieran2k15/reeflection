@@ -7,6 +7,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"log"
 	"net/http"
@@ -16,6 +17,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Kieran2k15/rktube/internal/auth"
+	"github.com/Kieran2k15/rktube/internal/db"
+	"github.com/Kieran2k15/rktube/internal/users"
 )
 
 func main() {
@@ -63,12 +66,26 @@ func main() {
 			log.Fatalf("FATAL main invalid SESSION_KEY format, must be base64: %v", err)
 		}
 
+		// Database, holds users and their login methods.
+		// postgres:///rktube locally, built by deploy.sh on the server.
+		dbURL := os.Getenv("DATABASE_URL")
+		if dbURL == "" {
+			log.Fatalf("FATAL main DATABASE_URL env var required for sign-in")
+		}
+
+		// Connects and creates any missing tables (internal/db/schema.sql)
+		pool, err := db.Open(context.Background(), dbURL)
+		if err != nil {
+			log.Fatalf("FATAL main database setup failed: %v", err)
+		}
+
 		// Pass everything to the auth package
 		a, err := auth.New(auth.Config{
 			BaseURL:            baseURL,
 			GoogleClientID:     clientID,
 			GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
 			SessionKey:         sessionKey,
+			Users:              users.NewStore(pool), // Wrapper around db w/ users table, passed into auth
 		})
 
 		if err != nil {

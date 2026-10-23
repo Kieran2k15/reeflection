@@ -1,0 +1,46 @@
+package auth
+
+// The signed-in user, and how other packages check for one.
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+// Users looks up the rktube user for a login, creating one on first sign-in.
+// users.Store does this with the database
+type Users interface {
+	FindOrCreate(ctx context.Context, provider, providerID, email, name string) (string, error)
+}
+
+// User struct - Will be stored in the signed cookie
+type User struct {
+	RktubeID string `json:"rktube_id"`
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+}
+
+// Checks for valid session cookie (User struct), sets user key if signed in
+// This is used by Gin to gatekeep for signed-in users on a per-request basis
+func (a *Auth) RequireUser() gin.HandlerFunc {
+
+	return func(c *gin.Context) {
+
+		// Cookies from before RktubeID existed decode with it empty, treat them as signed out
+		var u User
+		if err := a.readCookie(c, sessionCookie, &u); err != nil || u.RktubeID == "" {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "not signed in"})
+			return
+		}
+
+		c.Set(userKey, u)
+		c.Next()
+	}
+}
+
+// Rreturns the signed-in user, inside a handler behind RequireUser.
+func CurrentUser(c *gin.Context) User {
+	return c.MustGet(userKey).(User)
+}

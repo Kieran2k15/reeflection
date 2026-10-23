@@ -1,4 +1,4 @@
-// Auth package, handles "Sign in with Google" and keeps maintains user sign-in state
+// Auth package, handles sign-in (Google, in google.go) and keeps maintains user sign-in state
 //
 //	Endpoints:
 //
@@ -11,7 +11,6 @@ package auth
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -20,7 +19,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/securecookie"
 	"golang.org/x/oauth2"
-	"golang.org/x/oauth2/endpoints"
 )
 
 const (
@@ -29,8 +27,6 @@ const (
 	sessionAge    = 30 * 24 * time.Hour // 30 days
 	stateAge      = 10 * time.Minute    // 10 minutes
 	userKey       = "user"
-
-	googleUserInfoURL = "https://openidconnect.googleapis.com/v1/userinfo"
 )
 
 type Config struct {
@@ -38,19 +34,14 @@ type Config struct {
 	GoogleClientID     string // Stored in rktube.service, passed in
 	GoogleClientSecret string // Sekrit, stored in paramaemeter store, passed in
 	SessionKey         []byte // for signing, generated in scripts/setup.sh and passed in
-}
-
-// User struct - Will be stored in the signed cookie
-type User struct {
-	ID    string `json:"id"` // This is the Google ID for this user
-	Email string `json:"email"`
-	Name  string `json:"name"`
+	Users              Users  // finds or creates the rktube user at sign-in (users.Store)
 }
 
 type Auth struct {
 	googleAuthConfig *oauth2.Config
 	cookies          *securecookie.SecureCookie
 	secure           bool
+	users            Users
 }
 
 func New(cfg Config) (*Auth, error) {
@@ -60,53 +51,24 @@ func New(cfg Config) (*Auth, error) {
 		return nil, errors.New("session key must be at least 32 bytes")
 	}
 
-	/*
-		For reference, Google endpoints:
-			https://accounts.google.com/o/oauth2/auth
-			https://oauth2.googleapis.com/token
-			https://oauth2.googleapis.com/device/code
-	*/
+	if cfg.Users == nil {
+		return nil, errors.New("users store is required")
+	}
 
 	return &Auth{
-		googleAuthConfig: &oauth2.Config{
-			ClientID:     cfg.GoogleClientID,
-			ClientSecret: cfg.GoogleClientSecret,
-			Endpoint:     endpoints.Google,
-			RedirectURL:  cfg.BaseURL + "/auth/google/callback",
-			Scopes:       []string{"openid", "email", "profile"},
-		},
-		cookies: securecookie.New(cfg.SessionKey, nil),
-		secure:  len(cfg.BaseURL) >= 8 && cfg.BaseURL[:8] == "https://",
+		googleAuthConfig: newGoogleConfig(cfg),
+		cookies:          securecookie.New(cfg.SessionKey, nil),
+		secure:           len(cfg.BaseURL) >= 8 && cfg.BaseURL[:8] == "https://",
+		users:            cfg.Users,
 	}, nil
 }
 
 // Adds the rktube/auth routes to a router group
 func (a *Auth) Register(rg *gin.RouterGroup) {
-	rg.GET("/google/login", a.login)
-	rg.GET("/google/callback", a.callback)
+	rg.GET("/google/login", a.googleLogin)
+	rg.GET("/google/callback", a.googleCallback)
 	rg.GET("/me", a.RequireUser(), a.me)
 	rg.POST("/logout", a.logout)
-}
-
-// Checks for valid session cookie (User struct), sets user key if signed in
-// This is used by Gin to gatekeep for signed-in users on a per-request basis
-func (a *Auth) RequireUser() gin.HandlerFunc {
-
-	return func(c *gin.Context) {
-
-		var u User
-		if err := a.readCookie(c, sessionCookie, &u); err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "not signed in"})
-			return
-		}
-		c.Set(userKey, u)
-		c.Next()
-	}
-}
-
-// CurrentUser returns the signed-in user, inside a handler behind RequireUser.
-func CurrentUser(c *gin.Context) User {
-	return c.MustGet(userKey).(User)
 }
 
 // Generates a random 32-byte string
@@ -118,55 +80,6 @@ func randomString() string {
 
 // Endpoint Handlers
 
-// ENDPOINT: /auth/google/login
-// Kicks off login process.
-func (a *Auth) login(c *gin.Context) {
-
-	// Generate a random state value and store
-	state := randomString()
-	a.writeCookie(c, stateCookie, state, stateAge)
-
-	// Redirect to Google
-	c.Redirect(http.StatusFound, a.googleAuthConfig.AuthCodeURL(state))
-}
-
-// ENDPOINT: /auth/google/callback
-// Handler for callback API
-func (a *Auth) callback(c *gin.Context) {
-
-	// Read-back the state,must match the one saved previously (in login above)
-	var state string
-	err := a.readCookie(c, stateCookie, &state)
-
-	// Clear it
-	a.clearCookie(c, stateCookie)
-
-	if err != nil || c.Query("state") != state {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "login expired or invalid, try again"})
-		return
-	}
-
-	// Swap the one-time code for an access token (consumes google/rktube client secret)
-	token, err := a.googleAuthConfig.Exchange(c.Request.Context(), c.Query("code"))
-	if err != nil {
-		log.Printf("ERROR auth code exchange failed: %v", err)
-		c.JSON(http.StatusBadGateway, gin.H{"error": "could not complete sign-in"})
-		return
-	}
-
-	// Fetch Google user info so we can enter logged in state
-	u, err := a.fetchGoogleUser(c, token)
-	if err != nil {
-		log.Printf("ERROR auth userinfo failed: %v", err)
-		c.JSON(http.StatusBadGateway, gin.H{"error": "could not read profile"})
-		return
-	}
-
-	// Write back the signed-in cookie
-	a.writeCookie(c, sessionCookie, u, sessionAge)
-	c.Redirect(http.StatusFound, "/auth/me")
-}
-
 // ENDPOINT: /auth/me
 func (a *Auth) me(c *gin.Context) {
 	c.JSON(http.StatusOK, CurrentUser(c))
@@ -176,41 +89,6 @@ func (a *Auth) me(c *gin.Context) {
 func (a *Auth) logout(c *gin.Context) {
 	a.clearCookie(c, sessionCookie)
 	c.Status(http.StatusNoContent)
-}
-
-func (a *Auth) fetchGoogleUser(c *gin.Context, token *oauth2.Token) (User, error) {
-
-	// Add the token to requests
-	client := a.googleAuthConfig.Client(c.Request.Context(), token)
-
-	resp, err := client.Get(googleUserInfoURL)
-	if err != nil {
-		return User{}, err
-	}
-
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return User{}, errors.New("userinfo returned " + resp.Status)
-	}
-
-	var info struct {
-		Sub           string `json:"sub"`
-		Email         string `json:"email"`
-		EmailVerified bool   `json:"email_verified"`
-		Name          string `json:"name"`
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
-		return User{}, err
-	}
-
-	u := User{ID: info.Sub, Name: info.Name}
-	if info.EmailVerified {
-		u.Email = info.Email
-	}
-
-	return u, nil
 }
 
 // Cookie helpers.

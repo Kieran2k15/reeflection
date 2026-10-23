@@ -171,7 +171,72 @@ if ! aws ssm get-parameter --name "/$NAME/session/key" >/dev/null 2>&1; then
     --value "$(openssl rand -base64 32)" >/dev/null
 fi
 
-# STEP 7 - Wait for server to check in with SSM
+# STEP 7 - Database (RDS Postgres)
+step "Checking database security group"
+
+# Look up the database security group by name, "None" if it doesn't exist
+DB_SG=$(aws ec2 describe-security-groups --filters Name=group-name,Values="$NAME-db" \
+  --query 'SecurityGroups[0].GroupId' --output text)
+
+if [[ "$DB_SG" == "None" ]]; then
+  
+  step "Creating database security group"
+  
+  DB_SG=$(aws ec2 create-security-group --group-name "$NAME-db" \
+    --description "Postgres from the rktube server" --query GroupId --output text)
+  
+  # Postgres port 5432, only from instances in the server's security group
+  aws ec2 authorize-security-group-ingress --group-id "$DB_SG" \
+    --protocol tcp --port 5432 --source-group "$SG" >/dev/null
+fi
+
+# Database password - created once, not overwritten
+step "Checking database password"
+
+if ! aws ssm get-parameter --name "/$NAME/db/password" >/dev/null 2>&1; then
+  
+  step "Creating database password"
+  
+  aws ssm put-parameter --name "/$NAME/db/password" --type SecureString \
+    --value "$(openssl rand -hex 24)" >/dev/null
+fi
+
+step "Checking database"
+
+# Create the database if it doesn't exist
+if ! aws rds describe-db-instances --db-instance-identifier "$NAME" >/dev/null 2>&1; then
+  
+  step "Creating database (NOTE: takes about 10 minutes, this will block)"
+  
+  # Read the password back from Parameter Store to give to RDS
+  DB_PASSWORD=$(aws ssm get-parameter --name "/$NAME/db/password" --with-decryption \
+    --query Parameter.Value --output text)
+  
+  # Smallest Postgres instance, private, encrypted, 7 days of backups
+  aws rds create-db-instance \
+    --db-instance-identifier "$NAME" \
+    --engine postgres \
+    --db-instance-class db.t4g.micro \
+    --allocated-storage 20 \
+    --storage-type gp3 \
+    --storage-encrypted \
+    --db-name "$NAME" \
+    --master-username "$NAME" \
+    --master-user-password "$DB_PASSWORD" \
+    --vpc-security-group-ids "$DB_SG" \
+    --no-publicly-accessible \
+    --backup-retention-period 7 \
+    --deletion-protection >/dev/null
+fi
+
+# Blocking call, waits until the database is ready
+aws rds wait db-instance-available --db-instance-identifier "$NAME"
+
+# Database hostname, the server uses this to connect
+DB_HOST=$(aws rds describe-db-instances --db-instance-identifier "$NAME" \
+  --query 'DBInstances[0].Endpoint.Address' --output text)
+
+# STEP 8 - Wait for server to check in with SSM
 step "Waiting for the instance to check in with SSM"
 
 PING=""
@@ -190,3 +255,4 @@ fi
 echo
 echo "Setup complete"
 echo "IP: $IP"
+echo "Database: $DB_HOST"
