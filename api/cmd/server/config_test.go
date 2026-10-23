@@ -1,0 +1,97 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+// A valid session key: 32 bytes, base64 encoded
+const testSessionKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+
+// Settings for a server with sign-in turned on, tests change one thing at a time
+func signInEnv() map[string]string {
+	return map[string]string{
+		"GOOGLE_CLIENT_ID":     "client-id",
+		"GOOGLE_CLIENT_SECRET": "client-secret",
+		"SESSION_KEY":          testSessionKey,
+		"DATABASE_URL":         "postgres:///rktube",
+	}
+}
+
+// Turns a map into a getenv function, missing keys read as ""
+func getenvFrom(env map[string]string) func(string) string {
+	return func(key string) string { return env[key] }
+}
+
+// No settings at all is valid: plain HTTP on 8080, sign-in off
+func TestLoadConfigDefaults(t *testing.T) {
+
+	cfg, err := loadConfig(getenvFrom(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if cfg.Port != "8080" || cfg.BaseURL != "http://localhost:8080" || cfg.signInEnabled() {
+		t.Fatalf("unexpected defaults: %+v", cfg)
+	}
+}
+
+// Full sign-in settings load, and the session key is decoded
+func TestLoadConfigSignIn(t *testing.T) {
+
+	cfg, err := loadConfig(getenvFrom(signInEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !cfg.signInEnabled() || len(cfg.SessionKey) != 32 {
+		t.Fatalf("unexpected config: %+v", cfg)
+	}
+}
+
+// Each broken setting is reported, by name
+func TestLoadConfigErrors(t *testing.T) {
+
+	tests := []struct {
+		name    string
+		change  map[string]string // applied on top of signInEnv(), "" removes a setting
+		wantErr string
+	}{
+		{"missing client secret", map[string]string{"GOOGLE_CLIENT_SECRET": ""}, "GOOGLE_CLIENT_SECRET is required"},
+		{"missing database", map[string]string{"DATABASE_URL": ""}, "DATABASE_URL is required"},
+		{"missing session key", map[string]string{"SESSION_KEY": ""}, "SESSION_KEY is required"},
+		{"session key not base64", map[string]string{"SESSION_KEY": "not base64!"}, "SESSION_KEY must be base64"},
+		{"session key too short", map[string]string{"SESSION_KEY": "c2hvcnQ="}, "at least 32 bytes"},
+		{"cert without key", map[string]string{"TLS_CERT_FILE": "cert.pem"}, "must be set together"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+
+			env := signInEnv()
+			for k, v := range tt.change {
+				env[k] = v
+			}
+
+			_, err := loadConfig(getenvFrom(env))
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("got error %v, want one containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// Several problems are all reported in one error, not just the first
+func TestLoadConfigReportsAllProblems(t *testing.T) {
+
+	_, err := loadConfig(getenvFrom(map[string]string{"GOOGLE_CLIENT_ID": "client-id"}))
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+
+	for _, want := range []string{"GOOGLE_CLIENT_SECRET", "DATABASE_URL", "SESSION_KEY"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q doesn't mention %s", err, want)
+		}
+	}
+}

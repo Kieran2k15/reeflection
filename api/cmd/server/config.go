@@ -1,0 +1,89 @@
+package main
+
+// Server settings, read from environment variables.
+//
+// On the server they come from deploy/rktube.service and /etc/rktube/secrets.env (written by deploy.sh).
+// Locally they come from scripts/run_local.sh, or nothing at all for a plain HTTP server.
+
+import (
+	"encoding/base64"
+	"errors"
+	"strings"
+)
+
+type config struct {
+	Port     string // PORT, default 8080
+	CertFile string // TLS_CERT_FILE, serves HTTPS when set, plain HTTP otherwise
+	KeyFile  string // TLS_KEY_FILE, must be set together with TLS_CERT_FILE
+	BaseURL  string // BASE_URL, public address of the API, default http://localhost:<port>
+
+	// Sign-in. Turned on by GOOGLE_CLIENT_ID, and then everything below is required.
+	GoogleClientID     string // GOOGLE_CLIENT_ID, from rktube.service
+	GoogleClientSecret string // GOOGLE_CLIENT_SECRET, from Parameter Store
+	SessionKey         []byte // SESSION_KEY, base64, at least 32 bytes once decoded, from Parameter Store
+	DatabaseURL        string // DATABASE_URL, e.g. postgres:///rktube locally
+}
+
+// Sign-in (and the database it needs) is only set up when a Google client ID is configured
+func (c config) signInEnabled() bool {
+	return c.GoogleClientID != ""
+}
+
+// Reads the settings and checks them, reporting every problem at once instead of one per restart.
+// getenv is os.Getenv in main, and a fake in tests.
+func loadConfig(getenv func(string) string) (config, error) {
+
+	cfg := config{
+		Port:               getenv("PORT"),
+		CertFile:           getenv("TLS_CERT_FILE"),
+		KeyFile:            getenv("TLS_KEY_FILE"),
+		BaseURL:            getenv("BASE_URL"),
+		GoogleClientID:     getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
+		DatabaseURL:        getenv("DATABASE_URL"),
+	}
+
+	// Defaults
+	if cfg.Port == "" {
+		cfg.Port = "8080"
+	}
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = "http://localhost:" + cfg.Port
+	}
+
+	// Everything wrong with the settings, reported together at the end
+	var problems []string
+
+	// HTTPS needs both the certificate and its key
+	if (cfg.CertFile == "") != (cfg.KeyFile == "") {
+		problems = append(problems, "TLS_CERT_FILE and TLS_KEY_FILE must be set together")
+	}
+
+	if cfg.signInEnabled() {
+
+		if cfg.GoogleClientSecret == "" {
+			problems = append(problems, "GOOGLE_CLIENT_SECRET is required for sign-in")
+		}
+
+		if cfg.DatabaseURL == "" {
+			problems = append(problems, "DATABASE_URL is required for sign-in")
+		}
+
+		// Session key is stored base64 encoded, the decoded bytes are the actual key
+		if key := getenv("SESSION_KEY"); key == "" {
+			problems = append(problems, "SESSION_KEY is required for sign-in")
+		} else if decoded, err := base64.StdEncoding.DecodeString(key); err != nil {
+			problems = append(problems, "SESSION_KEY must be base64")
+		} else if len(decoded) < 32 {
+			problems = append(problems, "SESSION_KEY must be at least 32 bytes")
+		} else {
+			cfg.SessionKey = decoded
+		}
+	}
+
+	if len(problems) > 0 {
+		return config{}, errors.New(strings.Join(problems, "; "))
+	}
+
+	return cfg, nil
+}

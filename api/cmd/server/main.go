@@ -8,7 +8,6 @@ package main
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"log"
 	"net/http"
@@ -24,18 +23,22 @@ import (
 
 func main() {
 
-	// Get environment variables.
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	if err := run(); err != nil {
+		log.Fatalf("FATAL main %v", err)
+	}
+}
+
+// Sets up the server from the config and serves until it stops
+func run() error {
+
+	// Create/verify server configuration
+	cfg, err := loadConfig(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("invalid config: %w", err)
 	}
 
-	// path comes from rktube.service, content stored in parameter store
-	certFile := os.Getenv("TLS_CERT_FILE")
-	keyFile := os.Getenv("TLS_KEY_FILE")
-
-	// Set logging mode based on presence of cert
-	if certFile != "" {
+	// Release mode in production if there's cert, debug mode locally
+	if cfg.CertFile != "" {
 		gin.SetMode(gin.ReleaseMode)
 	} else {
 		log.Printf("DEBUG main running in debug mode")
@@ -50,48 +53,29 @@ func main() {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
-	// Google sign-in.
-	// GOOGLE_CLIENT_ID defined in deploy/rktube.service
-	if clientID := os.Getenv("GOOGLE_CLIENT_ID"); clientID != "" {
-
-		// AKA https://api.rktube.io or http://localhost:8080
-		baseURL := os.Getenv("BASE_URL")
-		if baseURL == "" {
-			baseURL = "http://localhost:" + port
-		}
-
-		// Fetch session key (from environment variables) and validate
-		// Session key is initially generated in scripts/setup.sh
-		// Stored in parameter store
-		sessionKey, err := base64.StdEncoding.DecodeString(os.Getenv("SESSION_KEY"))
-		if err != nil {
-			log.Fatalf("FATAL main invalid SESSION_KEY format, must be base64: %v", err)
-		}
-
-		// Database, holds users and their login methods.
-		// postgres:///rktube locally, built by deploy.sh on the server.
-		dbURL := os.Getenv("DATABASE_URL")
-		if dbURL == "" {
-			log.Fatalf("FATAL main DATABASE_URL env var required for sign-in")
-		}
+	// Google sign-in, turned on by GOOGLE_CLIENT_ID (defined in deploy/rktube.service)
+	if cfg.signInEnabled() {
 
 		// Connects and creates any missing tables (internal/db/schema.sql)
-		pool, err := db.Open(context.Background(), dbURL)
+		pool, err := db.Open(context.Background(), cfg.DatabaseURL)
 		if err != nil {
-			log.Fatalf("FATAL main database setup failed: %v", err)
+			return fmt.Errorf("database setup failed: %w", err)
 		}
+
+		// Closes database connections when run returns
+		defer pool.Close()
 
 		// Pass everything to the auth package
 		a, err := auth.New(auth.Config{
-			BaseURL:            baseURL,
-			GoogleClientID:     clientID,
-			GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
-			SessionKey:         sessionKey,
+			BaseURL:            cfg.BaseURL,
+			GoogleClientID:     cfg.GoogleClientID,
+			GoogleClientSecret: cfg.GoogleClientSecret,
+			SessionKey:         cfg.SessionKey,
 			Users:              users.NewStore(pool), // Wrapper around db w/ users table, passed into auth
 		})
 
 		if err != nil {
-			log.Fatalf("FATAL main auth setup failed: %v", err)
+			return fmt.Errorf("auth setup failed: %w", err)
 		}
 
 		// Handle auth stuff in the auth package from here
@@ -102,7 +86,7 @@ func main() {
 	}
 
 	srv := &http.Server{
-		Addr:              ":" + port,
+		Addr:              ":" + cfg.Port,
 		Handler:           r,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -111,14 +95,15 @@ func main() {
 	}
 
 	// Use HTTPS when a certificate is configured
-	if certFile != "" {
-		log.Printf("INFO main listening (TLS) on :%s", port)
-		log.Fatalf("FATAL main server stopped: %v", srv.ListenAndServeTLS(certFile, keyFile))
+	if cfg.CertFile != "" {
+		log.Printf("INFO main listening (TLS) on :%s", cfg.Port)
+		err = srv.ListenAndServeTLS(cfg.CertFile, cfg.KeyFile)
+	} else {
+		log.Printf("INFO main listening on :%s", cfg.Port)
+		err = srv.ListenAndServe()
 	}
 
-	// HTTP otherwise (local debug)
-	log.Printf("INFO main listening on :%s", port)
-	log.Fatalf("FATAL main server stopped: %v", srv.ListenAndServe())
+	return fmt.Errorf("server stopped: %w", err)
 }
 
 // Strips query string from request string.
