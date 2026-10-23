@@ -5,9 +5,25 @@ A Go API hosted on AWS, served at **https://api.rktube.io**
 ## Layout
 
 ```
-api/       Go API (api/cmd/server/main.go)
-deploy/    systemd service file
-scripts/   setup, deploy, and certificate scripts
+api/
+  cmd/server/          main.go: reads config, connects to the database, starts the HTTPS server
+  internal/
+    auth/              sign-in and sessions
+      auth.go            Auth management, top level package
+      user.go            User struct
+      google.go          Google OAuth login
+    db/                Postgres connection, schema.sql
+    users/             rktube users and their login methods (users, identities tables)
+
+deploy/
+  rktube.service       systemd service that runs the API on the server
+
+scripts/
+  deploy.sh                        build, upload, restart on the server, health check
+  run_local.sh                     run the API locally
+  cert_update.sh                   store the Cloudflare origin certificate in Parameter Store
+  google_auth_secrets_update.sh    store the Google client secret in Parameter Store
+  setup.sh                         one-time AWS setup: bucket, IAM role, firewall, server, IP, database
 ```
 
 ## Endpoints
