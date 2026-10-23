@@ -14,5 +14,26 @@ ExecStart=/usr/local/bin/rktube
 Restart=always
 RestartSec=2
 
+# Run as unprivileged 'rktube' user (see scripts/setup.sh), instead of root
+# EnvironmentFile above is still read by systemd as root
+User=rktube
+Group=rktube
+
+# Unprivileged user needs access to listening on port 443
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Prevents gaining more privileges
+NoNewPrivileges=true
+
+# Lock down other permissions. The server only reads its binary and TLS files, and never writes to disk.
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
 [Install]
 WantedBy=multi-user.target

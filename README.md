@@ -21,6 +21,7 @@ deploy/
 scripts/
   deploy.sh                        build, upload, restart on the server, health check
   run_local.sh                     run the API locally
+  server_shell.sh                  open a shell on the server through SSM
   cert_update.sh                   store the Cloudflare origin certificate in Parameter Store
   google_auth_secrets_update.sh    store the Google client secret in Parameter Store
   setup.sh                         one-time AWS setup: bucket, IAM role, firewall, server, IP, database
@@ -111,11 +112,8 @@ Run tests (database tests are skipped if TEST_DATABASE_URL isn't set):
 cd api && TEST_DATABASE_URL=postgres:///rktube_test go test ./...
 ```
 
-Open a shell on the server
+Open a shell on the server through SSM
 
 ```bash
-aws ec2 describe-instances --filters Name=tag:Name,Values=rktube \
-  --query 'Reservations[].Instances[].InstanceId' --output text
-
-aws ssm start-session --target <instance-id>
+./scripts/server_shell.sh
 ```

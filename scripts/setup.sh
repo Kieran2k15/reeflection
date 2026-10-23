@@ -252,6 +252,26 @@ if [[ "$PING" != "Online" ]]; then
   exit 1
 fi
 
+# STEP 9 - Server user name. The API server runs as this unprivileged user, not root (see deploy/rktube.service)
+step "Checking server user $NAME"
+
+# Runs on the server through SSM. Only creates the user if it doesn't exist yet.
+# --system: service account, --no-create-home and nologin: nobody can sign in as it
+USER_CMD=$(aws ssm send-command --instance-ids "$ID" \
+  --document-name AWS-RunShellScript \
+  --comment "setup $NAME user" \
+  --parameters "{\"commands\": [
+    \"id -u $NAME >/dev/null 2>&1 || useradd --system --no-create-home --shell /sbin/nologin $NAME\",
+    \"id $NAME\"
+  ]}" \
+  --query Command.CommandId --output text)
+
+# Blocks until the command is done, fails if it failed
+if ! aws ssm wait command-executed --command-id "$USER_CMD" --instance-id "$ID" 2>/dev/null; then
+  echo "Creating user $NAME on the server failed. See: aws ssm get-command-invocation --command-id $USER_CMD --instance-id $ID" >&2
+  exit 1
+fi
+
 echo
 echo "Setup complete"
 echo "IP: $IP"

@@ -62,6 +62,7 @@ CMD=$(aws ssm send-command --instance-ids "$ID" \
   --comment "deploy $NAME" \
   --parameters "{\"commands\": [
     \"set -e\",
+    \"id -u $NAME >/dev/null || (echo 'User $NAME missing on the server, run scripts/setup.sh' >&2; exit 1)\",
     \"aws s3 cp s3://$BUCKET/rktube.service /etc/systemd/system/rktube.service\",
     \"aws s3 cp s3://$BUCKET/server /usr/local/bin/rktube.new\",
     \"chmod 755 /usr/local/bin/rktube.new\",
@@ -70,6 +71,7 @@ CMD=$(aws ssm send-command --instance-ids "$ID" \
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/tls/cert --with-decryption --query Parameter.Value --output text > /etc/rktube/tls/cert.pem\",
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/tls/key --with-decryption --query Parameter.Value --output text > /etc/rktube/tls/key.pem\",
     \"chmod 600 /etc/rktube/tls/cert.pem /etc/rktube/tls/key.pem\",
+    \"chown $NAME:$NAME /etc/rktube/tls/cert.pem /etc/rktube/tls/key.pem\",
     \"umask 077\",
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/google/client_secret --with-decryption --query Parameter.Value --output text | sed 's/^/GOOGLE_CLIENT_SECRET=/' > /etc/rktube/secrets.env\",
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/session/key --with-decryption --query Parameter.Value --output text | sed 's/^/SESSION_KEY=/' >> /etc/rktube/secrets.env\",
