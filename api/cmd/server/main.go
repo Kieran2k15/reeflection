@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -41,8 +42,9 @@ func main() {
 		gin.SetMode(gin.DebugMode)
 	}
 
-	// Router setup
-	r := gin.Default()
+	// Router setup. Uses logRequest logger instead of the one from gin.Default()
+	r := gin.New()
+	r.Use(gin.LoggerWithFormatter(logRequest), gin.Recovery())
 
 	r.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
@@ -117,4 +119,18 @@ func main() {
 	// HTTP otherwise (local debug)
 	log.Printf("INFO main listening on :%s", port)
 	log.Fatalf("FATAL main server stopped: %v", srv.ListenAndServe())
+}
+
+// Strips query string from request string.
+// Query strings can carry secrets
+func logRequest(p gin.LogFormatterParams) string {
+	return fmt.Sprintf("[GIN] %v | %3d | %13v | %15s | %-7s %q\n%s",
+		p.TimeStamp.Format("2006/01/02 - 15:04:05"),
+		p.StatusCode,
+		p.Latency,
+		p.ClientIP,
+		p.Method,
+		p.Request.URL.Path, // avoids query string
+		p.ErrorMessage,
+	)
 }
