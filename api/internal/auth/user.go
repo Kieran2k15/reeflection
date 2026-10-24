@@ -35,9 +35,15 @@ func (a *Auth) RequireUser() gin.HandlerFunc {
 			return
 		}
 
-		c.Set(userKey, u)
+		SetUser(c, u)
 		c.Next()
 	}
+}
+
+// Marks the request as signed in as u.
+// Used by RequireUser, and by other packages' tests to fake a signed-in user.
+func SetUser(c *gin.Context, u User) {
+	c.Set(userKey, u)
 }
 
 // Rreturns the signed-in user, inside a handler behind RequireUser.

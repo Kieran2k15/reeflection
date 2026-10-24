@@ -14,6 +14,7 @@ api/
       google.go          Google OAuth login
     db/                Postgres connection, schema.sql
     users/             rktube users and their login methods (users, identities tables)
+    dive/              dive features, including log upload endpoint
 
 deploy/
   rktube.service       systemd service that runs the API on the server
@@ -24,7 +25,7 @@ scripts/
   server_shell.sh                  open a shell on the server through SSM
   cert_update.sh                   store the Cloudflare origin certificate in Parameter Store
   google_auth_secrets_update.sh    store the Google client secret in Parameter Store
-  setup.sh                         one-time AWS setup: bucket, IAM role, firewall, server, IP, database
+  setup.sh                         one-time AWS setup: buckets, IAM role, firewall, server, IP, database, server user
 ```
 
 ## Endpoints
@@ -35,6 +36,7 @@ GET  /auth/google/login       sign in with Google
 GET  /auth/google/callback    Google redirects back here after sign-in
 GET  /auth/me                 current user (401 if not signed in)
 POST /auth/logout             sign out
+POST /dive/upload             upload dive log files
 ```
 
 ## Dev machine setup (macOS)

@@ -19,14 +19,24 @@ if ! ACCOUNT=$(aws sts get-caller-identity --query Account --output text 2>/dev/
   exit 1
 fi
 
-# STEP 1 - S3 Bucket. Binary is uploaded here.
+# STEP 1 - S3 Bucket. Go binary is uploaded here.
 step "Checking for S3 Bucket"
 
-BUCKET="$NAME-artifacts-$ACCOUNT"
+ARTIFACTS_BUCKET="$NAME-artifacts-$ACCOUNT"
 
-if ! aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
-  step "Creating bucket $BUCKET"
-  aws s3 mb "s3://$BUCKET"
+if ! aws s3api head-bucket --bucket "$ARTIFACTS_BUCKET" 2>/dev/null; then
+  step "Creating bucket $ARTIFACTS_BUCKET"
+  aws s3 mb "s3://$ARTIFACTS_BUCKET"
+fi
+
+# Dive log uploads bucket.
+DIVE_BUCKET="$NAME-dive-$ACCOUNT"
+
+if ! aws s3api head-bucket --bucket "$DIVE_BUCKET" 2>/dev/null; then
+  
+  step "Creating bucket $DIVE_BUCKET"
+  
+  aws s3 mb "s3://$DIVE_BUCKET"
 fi
 
 # STEP 2 - IAM role
@@ -47,13 +57,19 @@ fi
 # Grants read access to bucket for the role
 aws iam put-role-policy --role-name "$ROLE" --policy-name read-artifacts --policy-document "{
   \"Version\": \"2012-10-17\",
-  \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::$BUCKET/*\"}]
+  \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::$ARTIFACTS_BUCKET/*\"}]
 }"
 
 # Grants read access to this project's secrets in Parameter Store (TLS certificate, keys)
 aws iam put-role-policy --role-name "$ROLE" --policy-name read-secrets --policy-document "{
   \"Version\": \"2012-10-17\",
   \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"ssm:GetParameter\", \"Resource\": \"arn:aws:ssm:$AWS_DEFAULT_REGION:$ACCOUNT:parameter/$NAME/*\"}]
+}"
+
+# Grants read/write access to the dive log uploads bucket for the role
+aws iam put-role-policy --role-name "$ROLE" --policy-name dive-uploads --policy-document "{
+  \"Version\": \"2012-10-17\",
+  \"Statement\": [{\"Effect\": \"Allow\", \"Action\": [\"s3:PutObject\", \"s3:GetObject\"], \"Resource\": \"arn:aws:s3:::$DIVE_BUCKET/*\"}]
 }"
 
 # Create instance profile if it doesn't exist

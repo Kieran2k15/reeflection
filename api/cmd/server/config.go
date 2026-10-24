@@ -22,11 +22,19 @@ type config struct {
 	GoogleClientSecret string // GOOGLE_CLIENT_SECRET, from Parameter Store
 	SessionKey         []byte // SESSION_KEY, base64, at least 32 bytes once decoded, from Parameter Store
 	DatabaseURL        string // DATABASE_URL, e.g. postgres:///rktube locally
+
+	// Dive APIs (/dive/*). Turned on by DIVE_BUCKET (coming from rktube.service)
+	DiveBucket string // DIVE_BUCKET, S3 bucket for the original uploaded files
 }
 
 // Sign-in (and the database it needs) is only set up when a Google client ID is configured
 func (c config) signInEnabled() bool {
 	return c.GoogleClientID != ""
+}
+
+// The dive APIs are only set up when their S3 bucket is configured
+func (c config) diveEnabled() bool {
+	return c.DiveBucket != ""
 }
 
 // Reads the settings and checks them, reporting every problem at once instead of one per restart.
@@ -41,6 +49,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		GoogleClientID:     getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
 		DatabaseURL:        getenv("DATABASE_URL"),
+		DiveBucket:         getenv("DIVE_BUCKET"),
 	}
 
 	// Defaults
@@ -79,6 +88,11 @@ func loadConfig(getenv func(string) string) (config, error) {
 		} else {
 			cfg.SessionKey = decoded
 		}
+	}
+
+	// Dive data belongs to a user, so the dive APIs need sign-in turned on
+	if cfg.diveEnabled() && !cfg.signInEnabled() {
+		problems = append(problems, "DIVE_BUCKET needs sign-in (GOOGLE_CLIENT_ID)")
 	}
 
 	if len(problems) > 0 {

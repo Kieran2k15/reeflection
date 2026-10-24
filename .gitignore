@@ -37,3 +37,6 @@ go.work.sum
 # Build output
 dist/
 api/server
+
+# Delve debug binaries (VS Code debugging)
+__debug_bin*

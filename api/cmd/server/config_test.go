@@ -63,6 +63,7 @@ func TestLoadConfigErrors(t *testing.T) {
 		{"session key not base64", map[string]string{"SESSION_KEY": "not base64!"}, "SESSION_KEY must be base64"},
 		{"session key too short", map[string]string{"SESSION_KEY": "c2hvcnQ="}, "at least 32 bytes"},
 		{"cert without key", map[string]string{"TLS_CERT_FILE": "cert.pem"}, "must be set together"},
+		{"dive without sign-in", map[string]string{"GOOGLE_CLIENT_ID": "", "DIVE_BUCKET": "bucket"}, "DIVE_BUCKET needs sign-in"},
 	}
 
 	for _, tt := range tests {

@@ -32,10 +32,10 @@ mkdir -p dist
 step "Uploading binary and service file"
 
 NAME=rktube
-BUCKET="$NAME-artifacts-$ACCOUNT"
+ARTIFACTS_BUCKET="$NAME-artifacts-$ACCOUNT"
 
-aws s3 cp dist/server "s3://$BUCKET/server"
-aws s3 cp deploy/rktube.service "s3://$BUCKET/rktube.service"
+aws s3 cp dist/server "s3://$ARTIFACTS_BUCKET/server"
+aws s3 cp deploy/rktube.service "s3://$ARTIFACTS_BUCKET/rktube.service"
 
 # STEP 3 - Find the server
 step "Finding the server ID"
@@ -63,8 +63,8 @@ CMD=$(aws ssm send-command --instance-ids "$ID" \
   --parameters "{\"commands\": [
     \"set -e\",
     \"id -u $NAME >/dev/null || (echo 'User $NAME missing on the server, run scripts/setup.sh' >&2; exit 1)\",
-    \"aws s3 cp s3://$BUCKET/rktube.service /etc/systemd/system/rktube.service\",
-    \"aws s3 cp s3://$BUCKET/server /usr/local/bin/rktube.new\",
+    \"aws s3 cp s3://$ARTIFACTS_BUCKET/rktube.service /etc/systemd/system/rktube.service\",
+    \"aws s3 cp s3://$ARTIFACTS_BUCKET/server /usr/local/bin/rktube.new\",
     \"chmod 755 /usr/local/bin/rktube.new\",
     \"mv /usr/local/bin/rktube.new /usr/local/bin/rktube\",
     \"mkdir -p /etc/rktube/tls\",

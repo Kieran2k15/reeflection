@@ -4,6 +4,7 @@
 //
 //		GET  /healthz				Health check
 //		*** /auth/*					Google auth, handled by auth package.
+//		*** /dive/*					Dive logs, handled by dive package
 package main
 
 import (
@@ -14,10 +15,14 @@ import (
 	"os"
 	"time"
 
+	// awsconfig, because this package already has its own config type
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Kieran2k15/rktube/internal/auth"
 	"github.com/Kieran2k15/rktube/internal/db"
+	"github.com/Kieran2k15/rktube/internal/dive"
 	"github.com/Kieran2k15/rktube/internal/users"
 )
 
@@ -49,6 +54,7 @@ func run() error {
 	r := gin.New()
 	r.Use(gin.LoggerWithFormatter(logRequest), gin.Recovery())
 
+	// Server health endpoint
 	r.GET("/healthz", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
@@ -80,6 +86,27 @@ func run() error {
 
 		// Handle auth stuff in the auth package from here
 		a.Register(r.Group("/auth"))
+
+		// Dive APIs (/dive/*), turned on by DIVE_BUCKET (defined in deploy/rktube.service).
+		// Also needs sign-in, so it's set up inside this block.
+		if cfg.diveEnabled() {
+
+			// AWS credentials: the server's IAM role on EC2, your AWS_PROFILE locally
+			awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
+			if err != nil {
+				return fmt.Errorf("AWS config failed: %w", err)
+			}
+
+			// Dive log files go to S3, everything under /dive needs a signed-in user
+			client := s3.NewFromConfig(awsCfg)
+			store := dive.NewS3Store(client, cfg.DiveBucket)
+
+			// Dive package handles /dive endpoints
+			dive.New(store).Register(r.Group("/dive"), a.RequireUser())
+
+		} else {
+			log.Printf("WARNING main DIVE_BUCKET env var not available, dive APIs disabled")
+		}
 
 	} else {
 		log.Printf("WARNING main GOOGLE_CLIENT_ID env var not available, Google sign-in APIs disabled")

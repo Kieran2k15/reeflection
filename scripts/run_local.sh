@@ -4,8 +4,23 @@
 # Run the rktube API locally with Google sign-in, on http://localhost:8080
 # Uses the local Postgres database (see README)
 #
+# Usage:
+#   scripts/run_local.sh                                      sign-in only
+#   DIVE_BUCKET=rktube-dive-<account> scripts/run_local.sh    enables dive APIs, uploads go to S3 bucket
+#   scripts/run_local.sh -h                                   show this help
+#
 
 set -euo pipefail
+
+# Prints the Usage section from the top of this file
+usage() { sed -n '/^# Usage:/,/^#$/p' "$0" | sed 's/^# \{0,1\}//'; }
+
+# No arguments runs the server, -h shows help, anything else is a mistake
+case "${1:-}" in
+  "") ;;
+  -h|--help) usage; exit 0 ;;
+  *) echo "Unknown argument: $1" >&2; usage >&2; exit 1 ;;
+esac
 
 export AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-west-2}
 
@@ -62,7 +77,13 @@ SESSION_KEY=$(openssl rand -base64 32)
 # Local database
 DATABASE_URL="postgres:///$NAME"
 
-export GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_KEY DATABASE_URL
+# See usage
+DIVE_BUCKET=${DIVE_BUCKET:-}
+
+# Region for the AWS SDK
+AWS_REGION=${AWS_REGION:-$AWS_DEFAULT_REGION}
+
+export GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_KEY DATABASE_URL DIVE_BUCKET AWS_REGION
 
 # STEP 3 - Run the server (Ctrl-C to stop)
 step "Starting server, sign in at http://localhost:8080/auth/google/login"
