@@ -84,6 +84,12 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) SaveFile(ctx context.Context, key string, body []byte, contentType string) error {
+
+	// Refuse to overwrite an existing key
+	if _, exists := f.saved[key]; exists {
+		return ErrFileExists
+	}
+
 	f.saved[key] = body
 	return nil
 }
@@ -172,14 +178,36 @@ func TestUploadStoresValidFilesAndRejectsOthers(t *testing.T) {
 	}
 }
 
-func TestSameFileTwiceGetsSameKey(t *testing.T) {
+func TestSameFileTwiceIsDuplicate(t *testing.T) {
 	store, r := testServer(true)
-	testUpload(r, map[string][]byte{"a.fit": fitData})
-	testUpload(r, map[string][]byte{"renamed.fit": fitData})
+
+	first := uploadResults(t, testUpload(r, map[string][]byte{"a.fit": fitData}))
+	second := uploadResults(t, testUpload(r, map[string][]byte{"b.fit": fitData}))
+
+	if first[0].Status != "stored" || second[0].Status != "duplicate" {
+		t.Fatalf("got statuses %q then %q, want stored then duplicate", first[0].Status, second[0].Status)
+	}
+
+	// The duplicate points at the file that's already there
+	if second[0].Key != first[0].Key {
+		t.Errorf("duplicate key %q, want %q", second[0].Key, first[0].Key)
+	}
 
 	if len(store.saved) != 1 {
 		t.Fatalf("got %d stored objects, want 1", len(store.saved))
 	}
+}
+
+// Decodes the JSON list of results from an upload response
+func uploadResults(t *testing.T, w *httptest.ResponseRecorder) []UploadResult {
+	t.Helper()
+
+	var results []UploadResult
+	if err := json.Unmarshal(w.Body.Bytes(), &results); err != nil {
+		t.Fatalf("bad response %q: %v", w.Body.String(), err)
+	}
+
+	return results
 }
 
 func TestUploadWithNoFilesIs400(t *testing.T) {

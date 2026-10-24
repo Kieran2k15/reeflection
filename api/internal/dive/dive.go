@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"log"
 	"mime/multipart"
@@ -24,6 +25,9 @@ const (
 type Store interface {
 	SaveFile(ctx context.Context, key string, body []byte, contentType string) error
 }
+
+// Returned by Store.SaveFile when a file with that key is already saved
+var ErrFileExists = errors.New("file already exists")
 
 type Handler struct {
 	store Store
@@ -45,7 +49,7 @@ type UploadResult struct {
 	Format   Format `json:"format"`
 	Size     int64  `json:"size"`
 	Key      string `json:"key,omitempty"` // where it was stored
-	Status   string `json:"status"`        // "stored" or "rejected"
+	Status   string `json:"status"`        // "stored", "duplicate" or "rejected"
 	Error    string `json:"error,omitempty"`
 }
 
@@ -103,7 +107,16 @@ func (h *Handler) upload(c *gin.Context) {
 		sum := sha256.Sum256(data)
 		res.Key = "uploads/" + user.RktubeID + "/" + hex.EncodeToString(sum[:]) + "." + string(res.Format)
 
-		if err := h.store.SaveFile(c.Request.Context(), res.Key, data, res.Format.ContentType()); err != nil {
+		err = h.store.SaveFile(c.Request.Context(), res.Key, data, res.Format.ContentType())
+
+		// Avoids duplicate upload for the same file
+		if errors.Is(err, ErrFileExists) {
+			res.Status = "duplicate"
+			results = append(results, res)
+			continue
+		}
+
+		if err != nil {
 			log.Printf("ERROR dive store failed for %s: %v", res.Key, err)
 			res.Key, res.Status, res.Error = "", "rejected", "could not store file"
 			results = append(results, res)

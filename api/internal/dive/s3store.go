@@ -3,9 +3,11 @@ package dive
 import (
 	"bytes"
 	"context"
+	"errors"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go"
 )
 
 type S3Store struct {
@@ -18,11 +20,23 @@ func NewS3Store(client *s3.Client, bucket string) *S3Store {
 }
 
 func (s *S3Store) SaveFile(ctx context.Context, key string, body []byte, contentType string) error {
+
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:      aws.String(s.bucket),
 		Key:         aws.String(key),
 		Body:        bytes.NewReader(body),
 		ContentType: aws.String(contentType),
+
+		// Conditional write: only save if nothing exists at this key yet.
+		// S3 checks and writes in one step, so two uploads at once can't both write.
+		IfNoneMatch: aws.String("*"),
 	})
+
+	// S3 refuses the write with "PreconditionFailed" when the file is already there
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) && apiErr.ErrorCode() == "PreconditionFailed" {
+		return ErrFileExists
+	}
+
 	return err
 }
