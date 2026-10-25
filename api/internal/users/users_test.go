@@ -2,8 +2,10 @@ package users
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/Kieran2k15/rktube/internal/db"
 )
@@ -12,7 +14,8 @@ import (
 //
 //	TEST_DATABASE_URL=postgres:///rktube_test go test ./...
 //
-// They delete all users first, so never point this at a database you care about.
+// Each test uses login IDs unique to the run, so tests never see each other's users.
+// Never point this at a database you care about, test users are left behind.
 func testStore(t *testing.T) *Store {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -26,12 +29,12 @@ func testStore(t *testing.T) *Store {
 	}
 	t.Cleanup(pool.Close)
 
-	// Start each test with empty tables. CASCADE also empties identities.
-	if _, err := pool.Exec(ctx, "TRUNCATE users CASCADE"); err != nil {
-		t.Fatal(err)
-	}
-
 	return NewStore(pool)
+}
+
+// A login ID nobody has used before, e.g. "g-111-1792820000123456789"
+func uniqueID(id string) string {
+	return fmt.Sprintf("%s-%d", id, time.Now().UnixNano())
 }
 
 // First sign-in creates a user, the next sign-in finds the same one
@@ -39,12 +42,14 @@ func TestFindOrCreateSameLogin(t *testing.T) {
 	ctx := context.Background()
 	s := testStore(t)
 
-	first, err := s.FindOrCreate(ctx, "google", "g-111", "kieran@example.com", "Kieran")
+	googleID := uniqueID("g-111")
+
+	first, err := s.FindOrCreate(ctx, "google", googleID, "kieran@example.com", "Kieran")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	second, err := s.FindOrCreate(ctx, "google", "g-111", "kieran@example.com", "Kieran")
+	second, err := s.FindOrCreate(ctx, "google", googleID, "kieran@example.com", "Kieran")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,15 +74,18 @@ func TestFindOrCreateDifferentLogins(t *testing.T) {
 	ctx := context.Background()
 	s := testStore(t)
 
-	a, err := s.FindOrCreate(ctx, "google", "123", "a@example.com", "A")
+	// Same ID number at two providers: still two different logins
+	id123, id456 := uniqueID("123"), uniqueID("456")
+
+	a, err := s.FindOrCreate(ctx, "google", id123, "a@example.com", "A")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := s.FindOrCreate(ctx, "google", "456", "b@example.com", "B")
+	b, err := s.FindOrCreate(ctx, "google", id456, "b@example.com", "B")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.FindOrCreate(ctx, "github", "123", "c@example.com", "C")
+	c, err := s.FindOrCreate(ctx, "github", id123, "c@example.com", "C")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,3 +20,23 @@ CREATE TABLE IF NOT EXISTS identities (
 
 -- Fast lookup of all login methods for a user
 CREATE INDEX IF NOT EXISTS identities_user_id ON identities (user_id);
+
+CREATE TABLE IF NOT EXISTS dives (
+    id                uuid             PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id           uuid             NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    file_key          text             NOT NULL,     -- S3 key of the original file
+    file_dive_index   int              NOT NULL,     -- which dive in that file, from 0
+    filename          text             NOT NULL DEFAULT '',
+    format            text             NOT NULL,     -- "fit" or "uddf"
+    start_time        timestamptz      NOT NULL,
+    duration_seconds  int              NOT NULL,
+    max_depth_m       double precision NOT NULL,
+    min_temp_c        double precision,              -- NULL if the file has no temperatures
+    samples           jsonb            NOT NULL,     -- [{"t": 0, "depth_m": 0, "temp_c": 28}, ...]
+    created_at        timestamptz      NOT NULL DEFAULT now(),
+    
+    UNIQUE (user_id, file_key, file_dive_index)
+);
+
+-- Fast list of dives
+CREATE INDEX IF NOT EXISTS dives_user_start ON dives (user_id, start_time DESC);

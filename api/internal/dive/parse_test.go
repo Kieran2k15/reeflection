@@ -1,0 +1,147 @@
+package dive
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// A small UDDF file with two dives: the first has temperatures and a duration,
+// the second has neither and a date without a time zone.
+var twoDiveUDDF = []byte(`<?xml version="1.0" encoding="utf-8"?>
+<uddf version="3.2.0" xmlns="http://www.streit.cc/uddf/3.2/">
+  <profiledata>
+    <repetitiongroup>
+      <dive id="first">
+        <informationbeforedive><datetime>2026-06-22T10:00:00Z</datetime></informationbeforedive>
+        <samples>
+          <waypoint><depth>0</depth><divetime>0</divetime><temperature>300.15</temperature></waypoint>
+          <waypoint><depth>12.5</depth><divetime>60</divetime><temperature>298.15</temperature></waypoint>
+          <waypoint><depth>0</depth><divetime>120</divetime></waypoint>
+        </samples>
+        <informationafterdive><diveduration>125</diveduration></informationafterdive>
+      </dive>
+      <dive id="second">
+        <informationbeforedive><datetime>2026-06-22T14:00:00</datetime></informationbeforedive>
+        <samples>
+          <waypoint><depth>0</depth><divetime>0</divetime></waypoint>
+          <waypoint><depth>5</depth><divetime>30</divetime></waypoint>
+          <waypoint><depth>0</depth><divetime>90</divetime></waypoint>
+        </samples>
+      </dive>
+    </repetitiongroup>
+  </profiledata>
+</uddf>`)
+
+func TestParseUDDF(t *testing.T) {
+
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(dives) != 2 {
+		t.Fatalf("got %d dives, want 2", len(dives))
+	}
+
+	// First dive: values from the file, Kelvin turned into °C
+	first := dives[0]
+	if !first.StartTime.Equal(time.Date(2026, 6, 22, 10, 0, 0, 0, time.UTC)) {
+		t.Errorf("start %v", first.StartTime)
+	}
+	if first.DurationSeconds != 125 || first.MaxDepthM != 12.5 || len(first.Samples) != 3 {
+		t.Errorf("got duration %d, max depth %v, %d samples", first.DurationSeconds, first.MaxDepthM, len(first.Samples))
+	}
+	if first.MinTempC == nil || *first.MinTempC != 25 {
+		t.Errorf("min temp %v, want 25", first.MinTempC)
+	}
+	if first.Samples[0].TempC == nil || *first.Samples[0].TempC != 27 {
+		t.Errorf("first sample temp %v, want 27", first.Samples[0].TempC)
+	}
+
+	// Second dive: no temperatures, duration taken from the last sample
+	second := dives[1]
+	if second.MinTempC != nil || second.DurationSeconds != 90 || second.MaxDepthM != 5 {
+		t.Errorf("got min temp %v, duration %d, max depth %v", second.MinTempC, second.DurationSeconds, second.MaxDepthM)
+	}
+}
+
+// Real dive files in testdata. Each case is skipped if its file isn't there.
+func TestParseRealFiles(t *testing.T) {
+
+	tests := []struct {
+		file         string
+		format       Format
+		start        time.Time
+		minMaxDepthM float64 // the deepest point should be at least this
+	}{
+		// Garmin
+		{"24583342849_ACTIVITY.fit", FormatFIT, time.Time{}, 1},
+
+		// Shearwater Cloud UDDF export, 41.5 m max according to the dive computer
+		{"Peregrine TX[9FF9BEC7]#132 2026-6-22 10-28-23.uddf", FormatUDDF,
+			time.Date(2026, 6, 22, 10, 28, 23, 0, time.UTC), 41},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.file, func(t *testing.T) {
+
+			data, err := os.ReadFile(filepath.Join("testdata", tt.file))
+			if err != nil {
+				t.Skipf("testdata/%s not present", tt.file)
+			}
+
+			dives, err := ParseFile(tt.format, data)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if len(dives) != 1 {
+				t.Fatalf("got %d dives, want 1", len(dives))
+			}
+
+			d := dives[0]
+			t.Logf("start %v, %d s, max %.1f m, min temp %v °C, %d samples",
+				d.StartTime, d.DurationSeconds, d.MaxDepthM, deref(d.MinTempC), len(d.Samples))
+
+			if !tt.start.IsZero() && !d.StartTime.Equal(tt.start) {
+				t.Errorf("start %v, want %v", d.StartTime, tt.start)
+			}
+			if d.MaxDepthM < tt.minMaxDepthM || d.DurationSeconds <= 0 || len(d.Samples) < 10 {
+				t.Errorf("unexpected dive: %+v", d)
+			}
+		})
+	}
+}
+
+// Files that can't be read return an error instead of empty dives
+func TestParseFileErrors(t *testing.T) {
+
+	tests := []struct {
+		name   string
+		format Format
+		data   []byte
+	}{
+		{"FIT header only", FormatFIT, fitData},
+		{"UDDF without dives", FormatUDDF, uddfData},
+		{"broken XML", FormatUDDF, []byte("<uddf><profiledata>")},
+		{"unknown format", FormatUnknown, []byte("hello")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if dives, err := ParseFile(tt.format, tt.data); err == nil {
+				t.Fatalf("expected an error, got %d dives", len(dives))
+			}
+		})
+	}
+}
+
+// For logging optional values
+func deref(v *float64) any {
+	if v == nil {
+		return "none"
+	}
+	return *v
+}

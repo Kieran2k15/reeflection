@@ -22,25 +22,35 @@ const (
 	maxFileBytes    = 20 << 20  // 20 MB per file
 )
 
-type Store interface {
+type FileStore interface {
 	SaveFile(ctx context.Context, key string, body []byte, contentType string) error
 }
 
-// Returned by Store.SaveFile when a file with that key is already saved
+// Returned by FileStore.SaveFile when a file with that key is already saved
 var ErrFileExists = errors.New("file already exists")
 
-type Handler struct {
-	store Store
+// DB interface for parsed dive data
+type DiveStore interface {
+	SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error
+	ListDives(ctx context.Context, userID string) ([]Dive, error)
+	GetDive(ctx context.Context, userID, diveID string) (Dive, error)
 }
 
-func New(store Store) *Handler {
-	return &Handler{store: store}
+type Handler struct {
+	fileStore FileStore
+	diveStore DiveStore
+}
+
+func New(fileStore FileStore, diveStore DiveStore) *Handler {
+	return &Handler{fileStore: fileStore, diveStore: diveStore}
 }
 
 // Register the dive routes
 func (h *Handler) Register(rg *gin.RouterGroup, requireUser gin.HandlerFunc) {
 	rg.Use(requireUser)
 	rg.POST("/upload", h.upload)
+	rg.GET("/dives", h.listDives)
+	rg.GET("/dives/:id", h.getDive)
 }
 
 // UploadResult reports what happened to each uploaded file.
@@ -50,6 +60,7 @@ type UploadResult struct {
 	Size     int64  `json:"size"`
 	Key      string `json:"key,omitempty"` // where it was stored
 	Status   string `json:"status"`        // "stored", "duplicate" or "rejected"
+	Dives    int    `json:"dives"`         // how many dives were read from the file
 	Error    string `json:"error,omitempty"`
 }
 
@@ -107,27 +118,79 @@ func (h *Handler) upload(c *gin.Context) {
 		sum := sha256.Sum256(data)
 		res.Key = "uploads/" + user.RktubeID + "/" + hex.EncodeToString(sum[:]) + "." + string(res.Format)
 
-		err = h.store.SaveFile(c.Request.Context(), res.Key, data, res.Format.ContentType())
+		err = h.fileStore.SaveFile(c.Request.Context(), res.Key, data, res.Format.ContentType())
 
 		// Avoids duplicate upload for the same file
 		if errors.Is(err, ErrFileExists) {
 			res.Status = "duplicate"
-			results = append(results, res)
-			continue
-		}
-
-		if err != nil {
+		} else if err != nil {
 			log.Printf("ERROR dive store failed for %s: %v", res.Key, err)
 			res.Key, res.Status, res.Error = "", "rejected", "could not store file"
 			results = append(results, res)
 			continue
+		} else {
+			res.Status = "stored"
 		}
 
-		res.Status = "stored"
+		// Read the dives out of the file and save them. Also done for duplicates,
+		// so files uploaded before dives were saved get their dives too.
+		res.Dives, res.Error = h.parseAndSaveDives(c.Request.Context(), user.RktubeID, res, data)
+
 		results = append(results, res)
 	}
 
 	c.JSON(http.StatusOK, results)
+}
+
+// Reads the dives in an uploaded file and parses/saves them, returns how many there were.
+func (h *Handler) parseAndSaveDives(ctx context.Context, userID string, res UploadResult, data []byte) (int, string) {
+
+	dives, err := ParseFile(res.Format, data)
+	if err != nil {
+		log.Printf("WARNING dive could not read dives from %s: %v", res.Key, err)
+		return 0, "file saved, but no dives could be read from it"
+	}
+
+	if err := h.diveStore.SaveDives(ctx, userID, res.Key, res.Filename, res.Format, dives); err != nil {
+		log.Printf("ERROR dive saving dives from %s failed: %v", res.Key, err)
+		return 0, "file saved, but its dives could not be saved"
+	}
+
+	return len(dives), ""
+}
+
+// ENDPOINT: GET /dive/dives
+// The signed-in user's dives, newest first, without samples
+func (h *Handler) listDives(c *gin.Context) {
+
+	dives, err := h.diveStore.ListDives(c.Request.Context(), auth.CurrentUser(c).RktubeID)
+	if err != nil {
+		log.Printf("ERROR dive list dives failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load dives"})
+		return
+	}
+
+	c.JSON(http.StatusOK, dives)
+}
+
+// ENDPOINT: GET /dive/dives/:id
+// One of the signed-in user's dives, with its samples (the depth profile)
+func (h *Handler) getDive(c *gin.Context) {
+
+	d, err := h.diveStore.GetDive(c.Request.Context(), auth.CurrentUser(c).RktubeID, c.Param("id"))
+
+	if errors.Is(err, ErrDiveNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})
+		return
+	}
+
+	if err != nil {
+		log.Printf("ERROR dive get dive failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load dive"})
+		return
+	}
+
+	c.JSON(http.StatusOK, d)
 }
 
 func readFile(fh *multipart.FileHeader) ([]byte, error) {

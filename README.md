@@ -15,6 +15,9 @@ api/
     db/                Postgres connection, schema.sql
     users/             rktube users and their login methods (users, identities tables)
     dive/              dive features, including log upload endpoint
+      handler.go         endpoints: upload, list dives, get dive
+      parse.go           parses raw dive files
+      postgres.go        saves and loads dives
 
 deploy/
   rktube.service       systemd service that runs the API on the server
@@ -37,6 +40,8 @@ GET  /auth/google/callback    Google redirects back here after sign-in
 GET  /auth/me                 current user (401 if not signed in)
 POST /auth/logout             sign out
 POST /dive/upload             upload dive log files
+GET  /dive/dives              lists stored dives
+GET  /dive/dives/:id          returns a particular dive
 ```
 
 ## Dev machine setup (macOS)

@@ -99,10 +99,12 @@ func run() error {
 
 			// Dive log files go to S3, everything under /dive needs a signed-in user
 			client := s3.NewFromConfig(awsCfg)
-			store := dive.NewS3Store(client, cfg.DiveBucket)
+			fileStore := dive.NewS3Store(client, cfg.DiveBucket)
+			diveStore := dive.NewPostgresStore(pool)
 
 			// Dive package handles /dive endpoints
-			dive.New(store).Register(r.Group("/dive"), a.RequireUser())
+			diveHandler := dive.New(fileStore, diveStore)
+			diveHandler.Register(r.Group("/dive"), a.RequireUser())
 
 		} else {
 			log.Printf("WARNING main DIVE_BUCKET env var not available, dive APIs disabled")
