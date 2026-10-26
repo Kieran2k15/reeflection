@@ -87,6 +87,14 @@ func parseFIT(data []byte) ([]Dive, error) {
 			s.TempC = ptr(float64(rec.Temperature))
 		}
 
+		if rec.NdlTime != basetype.Uint32Invalid {
+			s.NDLSeconds = ptr(float64(rec.NdlTime))
+		}
+
+		if rec.Po2 != basetype.Uint8Invalid {
+			s.PPO2Bar = ptr(float64(rec.Po2) / 100) // stored in hundredths of a bar
+		}
+
 		d.Samples = append(d.Samples, s)
 	}
 
