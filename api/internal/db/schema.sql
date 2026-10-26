@@ -32,10 +32,33 @@ CREATE TABLE IF NOT EXISTS dives (
     duration_seconds  int              NOT NULL,
     max_depth_m       double precision NOT NULL,
     min_temp_c        double precision,              -- NULL if the file has no temperatures
-    samples           jsonb            NOT NULL,     -- [{"t": 0, "depth_m": 0, "temp_c": 28}, ...]
     created_at        timestamptz      NOT NULL DEFAULT now(),
     
     UNIQUE (user_id, file_key, file_dive_index)
+);
+
+-- Removes legacy column for sample data
+ALTER TABLE dives DROP COLUMN IF EXISTS samples;
+
+CREATE TABLE IF NOT EXISTS samples (
+    dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
+    seconds         int                 NOT NULL,
+    depth_m         double precision    NOT NULL,
+    temp_c          double precision,
+    ppo2_bar        double precision,
+    ndl_seconds     int,
+
+    PRIMARY KEY (dive_id, seconds)
+);
+
+CREATE TABLE IF NOT EXISTS sample_tank_pressures (
+    dive_id      uuid               NOT NULL,
+    seconds      int                NOT NULL,
+    ref          text               NOT NULL,
+    pressure_bar double precision   NOT NULL,
+
+    PRIMARY KEY (dive_id, seconds, ref),
+    FOREIGN KEY (dive_id, seconds) REFERENCES samples (dive_id, seconds) ON DELETE CASCADE
 );
 
 -- Fast list of dives

@@ -28,6 +28,9 @@ go.work.sum
 # env file
 .env
 
+# Local session key (scripts/run_local.sh)
+.session_key
+
 # Editor/IDE
 # .idea/
 # .vscode/

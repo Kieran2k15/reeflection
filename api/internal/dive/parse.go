@@ -29,9 +29,17 @@ type Dive struct {
 
 // Dive profile sample point
 type Sample struct {
-	Seconds int      `json:"t"`
-	DepthM  float64  `json:"depth_m"`
-	TempC   *float64 `json:"temp_c,omitempty"`
+	Seconds       int                  `json:"t"`
+	DepthM        float64              `json:"depth_m"`
+	TempC         *float64             `json:"temp_c,omitempty"`
+	PPO2Bar       *float64             `json:"ppo2_bar,omitempty"`
+	NDLSeconds    *float64             `json:"ndl_s,omitempty"`
+	TankPressures []SampleTankPressure `json:"tank_pressures,omitempty"`
+}
+
+type SampleTankPressure struct {
+	Ref      string  `json:"ref"` // Tank ID, Shearwater is "T1"
+	Pressure float64 `json:"pressure_bar"`
 }
 
 // Reads every dive in a file. FIT files hold one dive, UDDF files can hold many.
@@ -92,13 +100,25 @@ func parseFIT(data []byte) ([]Dive, error) {
 	return []Dive{d}, nil
 }
 
+func pascalsToBar(pa float64) float64 {
+	return round2(pa / 100000)
+}
+
+type uddfTankPressure struct {
+	Ref             string  `xml:"ref,attr"`  // Tank ID (ex. T1)
+	PressurePascals float64 `xml:",chardata"` // Pascals
+}
+
 type uddfFile struct {
 	Dives []struct {
 		DateTime  string `xml:"informationbeforedive>datetime"`
 		Waypoints []struct {
-			Depth       float64  `xml:"depth"`       // meters
-			DiveTime    float64  `xml:"divetime"`    // seconds
-			Temperature *float64 `xml:"temperature"` // Kelvin
+			Depth          float64            `xml:"depth"`         // meters
+			DiveTime       float64            `xml:"divetime"`      // seconds
+			Temperature    *float64           `xml:"temperature"`   // Kelvin
+			CalculatedPPO2 *float64           `xml:"calculatedpo2"` // PPO2 in bar (0.21 at suface for air)
+			TankPressures  []uddfTankPressure `xml:"tankpressure"`
+			NDL            *float64           `xml:"nodecotime"` // Seconds, capped at 99 minutes, 5940 seconds
 		} `xml:"samples>waypoint"`
 		Duration float64 `xml:"informationafterdive>diveduration"` // seconds
 	} `xml:"profiledata>repetitiongroup>dive"`
@@ -122,12 +142,30 @@ func parseUDDF(data []byte) ([]Dive, error) {
 
 		d := Dive{StartTime: start, DurationSeconds: int(ud.Duration)}
 
+		// Parse the samples
 		for _, wp := range ud.Waypoints {
 
-			s := Sample{Seconds: int(wp.DiveTime), DepthM: wp.Depth}
+			s := Sample{Seconds: int(wp.DiveTime), DepthM: wp.Depth, NDLSeconds: wp.NDL, PPO2Bar: wp.CalculatedPPO2}
 
 			if wp.Temperature != nil {
 				s.TempC = ptr(round2(*wp.Temperature - 273.15)) // Kelvin to celcius
+			}
+
+			// Log may or may not have tank pressures, and there could be more than one transmitter
+			if len(wp.TankPressures) > 0 {
+
+				pressures := make([]SampleTankPressure, 0, len(wp.TankPressures))
+				for _, tank := range wp.TankPressures {
+
+					// Handles case where transmitter is configured, but the transmitter isn't in use
+					if tank.PressurePascals <= 0 {
+						continue
+					}
+
+					pressures = append(pressures, SampleTankPressure{Ref: tank.Ref, Pressure: pascalsToBar(tank.PressurePascals)})
+				}
+
+				s.TankPressures = pressures
 			}
 
 			d.Samples = append(d.Samples, s)

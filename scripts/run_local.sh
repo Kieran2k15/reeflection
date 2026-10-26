@@ -71,8 +71,18 @@ if [[ -z "$GOOGLE_CLIENT_ID" || -z "$GOOGLE_CLIENT_SECRET" ]]; then
   exit 1
 fi
 
-# New random session key each run, so restarting signs you out locally
-SESSION_KEY=$(openssl rand -base64 32)
+# Local session key, made on the first run
+SESSION_KEY_FILE=.session_key
+
+if [[ ! -s "$SESSION_KEY_FILE" ]]; then
+
+  step "Creating local session key in $SESSION_KEY_FILE"
+
+  # this makes the file readable by current user
+  (umask 077 && openssl rand -base64 32 > "$SESSION_KEY_FILE")
+fi
+
+SESSION_KEY=$(cat "$SESSION_KEY_FILE")
 
 # Local database
 DATABASE_URL="postgres:///$NAME"
