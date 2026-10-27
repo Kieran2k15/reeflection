@@ -78,6 +78,7 @@ func run() error {
 			GoogleClientSecret: cfg.GoogleClientSecret,
 			SessionKey:         cfg.SessionKey,
 			Users:              users.NewStore(pool), // Wrapper around db w/ users table, passed into auth
+			Frontends:          cfg.FrontendURLs,
 		})
 
 		if err != nil {

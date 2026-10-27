@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -49,6 +50,23 @@ func TestLoadConfigSignIn(t *testing.T) {
 	}
 }
 
+// FRONTEND_URLS is a comma separated list, spaces and a trailing / are fine
+func TestLoadConfigFrontends(t *testing.T) {
+
+	env := signInEnv()
+	env["FRONTEND_URLS"] = "https://dive.rktube.io/, http://localhost:5173"
+
+	cfg, err := loadConfig(getenvFrom(env))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"https://dive.rktube.io", "http://localhost:5173"}
+	if !slices.Equal(cfg.FrontendURLs, want) {
+		t.Fatalf("got %q, want %q", cfg.FrontendURLs, want)
+	}
+}
+
 // Each broken setting is reported, by name
 func TestLoadConfigErrors(t *testing.T) {
 
@@ -64,6 +82,8 @@ func TestLoadConfigErrors(t *testing.T) {
 		{"session key too short", map[string]string{"SESSION_KEY": "c2hvcnQ="}, "at least 32 bytes"},
 		{"cert without key", map[string]string{"TLS_CERT_FILE": "cert.pem"}, "must be set together"},
 		{"dive without sign-in", map[string]string{"GOOGLE_CLIENT_ID": "", "DIVE_BUCKET": "bucket"}, "DIVE_BUCKET needs sign-in"},
+		{"frontend with a path", map[string]string{"FRONTEND_URLS": "https://dive.rktube.io/app"}, "FRONTEND_URLS"},
+		{"frontend without scheme", map[string]string{"FRONTEND_URLS": "dive.rktube.io"}, "FRONTEND_URLS"},
 	}
 
 	for _, tt := range tests {

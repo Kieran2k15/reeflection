@@ -29,6 +29,7 @@ func testServer(t *testing.T) (*Auth, *gin.Engine) {
 		GoogleClientID: "test-client",
 		SessionKey:     []byte("0123456789abcdef0123456789abcdef"),
 		Users:          fakeUsers{},
+		Frontends:      []string{"https://dive.example.com", "http://localhost:5173"},
 	})
 
 	if err != nil {
@@ -98,17 +99,74 @@ func TestLoginRedirectsToGoogleWithState(t *testing.T) {
 	}
 
 	// Cookie should decode correctly
-	var cookieState string
+	ls := loginStateCookie(t, a, w)
+	if ls.State != urlState {
+		t.Fatalf("state cookie %q does not match URL state %q", ls.State, urlState)
+	}
+
+	// No return_to, so the callback will go to /auth/me
+	if ls.ReturnTo != "" {
+		t.Fatalf("got return_to %q, want none", ls.ReturnTo)
+	}
+}
+
+// Reads the state cookie set by a login response
+func loginStateCookie(t *testing.T, a *Auth, w *httptest.ResponseRecorder) loginState {
+
+	var ls loginState
 	for _, ck := range w.Result().Cookies() {
 		if ck.Name == stateCookie {
-			if err := a.cookies.Decode(stateCookie, ck.Value, &cookieState); err != nil {
+			if err := a.cookies.Decode(stateCookie, ck.Value, &ls); err != nil {
 				t.Fatalf("state cookie did not decode: %v", err)
 			}
 		}
 	}
+	return ls
+}
 
-	if cookieState != urlState {
-		t.Fatalf("state cookie %q does not match URL state %q", cookieState, urlState)
+// return_to is kept for the callback only when it's one of the frontends.
+// Anything else is refused before going to Google, so sign-in can't end on another site.
+func TestLoginReturnTo(t *testing.T) {
+
+	a, r := testServer(t)
+
+	tests := []struct {
+		name     string
+		returnTo string
+		allowed  bool
+	}{
+		{"frontend", "https://dive.example.com/", true},
+		{"frontend page", "https://dive.example.com/dives/123?x=1", true},
+		{"local frontend", "http://localhost:5173/", true},
+		{"upper case host", "https://DIVE.example.com/", true},
+		{"other site", "https://evil.example/", false},
+		{"http instead of https", "http://dive.example.com/", false},
+		{"other port", "http://localhost:5174/", false},
+		{"user part hides the host", "https://dive.example.com@evil.example/", false},
+		{"no scheme", "//evil.example/", false},
+		{"relative path", "/somewhere", false},
+		{"javascript", "javascript:alert(1)", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+
+			w := get(r, "/auth/google/login?return_to="+url.QueryEscape(tt.returnTo))
+
+			if !tt.allowed {
+				if w.Code != http.StatusBadRequest {
+					t.Fatalf("got %d, want 400", w.Code)
+				}
+				return
+			}
+
+			if w.Code != http.StatusFound {
+				t.Fatalf("got %d, want 302", w.Code)
+			}
+			if ls := loginStateCookie(t, a, w); ls.ReturnTo != tt.returnTo {
+				t.Fatalf("saved return_to %q, want %q", ls.ReturnTo, tt.returnTo)
+			}
+		})
 	}
 }
 
@@ -117,7 +175,7 @@ func TestCallbackWithWrongStateIsRejected(t *testing.T) {
 	a, r := testServer(t)
 
 	// Different stored state vs callback should fail
-	saved, _ := a.cookies.Encode(stateCookie, "state_one")
+	saved, _ := a.cookies.Encode(stateCookie, loginState{State: "state_one"})
 	w := get(r, "/auth/google/callback?state=state_two&code=x",
 		&http.Cookie{Name: stateCookie, Value: saved})
 

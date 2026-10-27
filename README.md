@@ -22,6 +22,11 @@ api/
 deploy/
   rktube.service       systemd service that runs the API on the server
 
+web/                   web frontend(s)
+  dive/                dive frontend (React + TypeScript + Vite)
+    src/App.tsx          main landing page
+    vite.config.ts       dev server on :5173
+
 scripts/
   deploy.sh                        build, upload, restart on the server, health check
   run_local.sh                     run the API locally
@@ -49,7 +54,7 @@ GET  /dive/dives/:id          returns a particular dive
 1. Install tools
 
     ```bash
-    brew install go awscli
+    brew install go awscli node
     brew install --cask session-manager-plugin
     ```
 
@@ -101,10 +106,11 @@ GET  /dive/dives/:id          returns a particular dive
 ./scripts/deploy.sh                         # build, upload, restart, health check
 ```
 
-Run locally with Google sign-in (http://localhost:8080):
+Run locally with Google sign-in, dive APIs and the frontend (http://localhost:5173):
 
 ```bash
-./scripts/run_local.sh
+DIVE_BUCKET=rktube-dive-494170326739 ./scripts/run_local.sh
+cd web/dive && npm install && npm run dev
 ```
 
 Run locally without sign-in (only /healthz):

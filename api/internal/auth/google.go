@@ -42,16 +42,28 @@ func newGoogleConfig(cfg Config) *oauth2.Config {
 	}
 }
 
-// ENDPOINT: /auth/google/login
-// Kicks off login process.
+// Kept in the state cookie between login and callback
+type loginState struct {
+	State    string // random, Google sends it back unchanged, proves the callback is for this browser's login
+	ReturnTo string // the frontend page to go back to afterwards, "" means /auth/me
+}
+
+// ENDPOINT: /auth/google/login?return_to=https://dive.rktube.io/
+// Kicks off login process. Return address is specified, must match endpoint list
 func (a *Auth) googleLogin(c *gin.Context) {
 
-	// Generate a random state value and store
-	state := randomString()
-	a.writeCookie(c, stateCookie, state, stateAge)
+	returnTo := c.Query("return_to")
+	if returnTo != "" && !a.allowedReturnTo(returnTo) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "return_to is not an allowed frontend"})
+		return
+	}
+
+	// Generate a random state value and store it, with where to go afterwards
+	ls := loginState{State: randomString(), ReturnTo: returnTo}
+	a.writeCookie(c, stateCookie, ls, stateAge)
 
 	// Redirect to Google
-	c.Redirect(http.StatusFound, a.googleAuthConfig.AuthCodeURL(state))
+	c.Redirect(http.StatusFound, a.googleAuthConfig.AuthCodeURL(ls.State))
 }
 
 // ENDPOINT: /auth/google/callback
@@ -59,13 +71,13 @@ func (a *Auth) googleLogin(c *gin.Context) {
 func (a *Auth) googleCallback(c *gin.Context) {
 
 	// Read-back the state,must match the one saved previously (in googleLogin above)
-	var state string
-	err := a.readCookie(c, stateCookie, &state)
+	var ls loginState
+	err := a.readCookie(c, stateCookie, &ls)
 
 	// Clear it
 	a.clearCookie(c, stateCookie)
 
-	if err != nil || c.Query("state") != state {
+	if err != nil || ls.State == "" || c.Query("state") != ls.State {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "login expired or invalid, try again"})
 		return
 	}
@@ -101,8 +113,12 @@ func (a *Auth) googleCallback(c *gin.Context) {
 	// Write back the signed-in cookie
 	a.writeCookie(c, sessionCookie, u, sessionAge)
 
-	// TODO this will do something useful later
-	c.Redirect(http.StatusFound, "/auth/me")
+	// Back to the frontend
+	if ls.ReturnTo == "" {
+		ls.ReturnTo = "/auth/me"
+	}
+
+	c.Redirect(http.StatusFound, ls.ReturnTo)
 }
 
 func (a *Auth) fetchGoogleUser(c *gin.Context, token *oauth2.Token) (googleUser, error) {

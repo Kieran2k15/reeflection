@@ -8,6 +8,8 @@ package main
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -22,6 +24,9 @@ type config struct {
 	GoogleClientSecret string // GOOGLE_CLIENT_SECRET, from Parameter Store
 	SessionKey         []byte // SESSION_KEY, base64, at least 32 bytes once decoded, from Parameter Store
 	DatabaseURL        string // DATABASE_URL, e.g. postgres:///rktube locally
+
+	// Frontends sign-in can send the browser back to (ex https://dive.rktube.io)
+	FrontendURLs []string // FRONTEND_URLS
 
 	// Dive APIs (/dive/*). Turned on by DIVE_BUCKET (coming from rktube.service)
 	DiveBucket string // DIVE_BUCKET, S3 bucket for the original uploaded files
@@ -88,6 +93,23 @@ func loadConfig(getenv func(string) string) (config, error) {
 		} else {
 			cfg.SessionKey = decoded
 		}
+	}
+
+	// Get frontend URLs from environment variable
+	for _, f := range strings.Split(getenv("FRONTEND_URLS"), ",") {
+
+		f = strings.TrimSuffix(strings.TrimSpace(f), "/")
+		if f == "" {
+			continue
+		}
+
+		u, err := url.Parse(f)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.User != nil {
+			problems = append(problems, fmt.Sprintf("FRONTEND_URLS: %q should look like https://dive.rktube.io", f))
+			continue
+		}
+
+		cfg.FrontendURLs = append(cfg.FrontendURLs, f)
 	}
 
 	// Dive data belongs to a user, so the dive APIs need sign-in turned on

@@ -14,6 +14,8 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -35,6 +37,7 @@ type Config struct {
 	GoogleClientSecret string // Sekrit, stored in paramaemeter store, passed in
 	SessionKey         []byte // for signing, generated in scripts/setup.sh and passed in
 	Users              Users  // finds or creates the rktube user at sign-in (users.Store)
+	Frontends          []string
 }
 
 type Auth struct {
@@ -42,6 +45,7 @@ type Auth struct {
 	cookies          *securecookie.SecureCookie
 	secure           bool
 	users            Users
+	frontends        map[string]bool
 }
 
 func New(cfg Config) (*Auth, error) {
@@ -55,12 +59,31 @@ func New(cfg Config) (*Auth, error) {
 		return nil, errors.New("users store is required")
 	}
 
+	frontends := map[string]bool{}
+	for _, f := range cfg.Frontends {
+		frontends[strings.ToLower(f)] = true
+	}
+
 	return &Auth{
 		googleAuthConfig: newGoogleConfig(cfg),
 		cookies:          securecookie.New(cfg.SessionKey, nil),
 		secure:           len(cfg.BaseURL) >= 8 && cfg.BaseURL[:8] == "https://",
 		users:            cfg.Users,
+		frontends:        frontends,
 	}, nil
+}
+
+// Checks a sign-in return_to address against the list of valid frontends.
+func (a *Auth) allowedReturnTo(returnTo string) bool {
+
+	u, err := url.Parse(returnTo)
+
+	// Must be a full address, http(s), without a user part
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+		return false
+	}
+
+	return a.frontends[strings.ToLower(u.Scheme+"://"+u.Host)]
 }
 
 // Adds the rktube/auth routes to a router group

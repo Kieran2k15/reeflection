@@ -90,13 +90,16 @@ DATABASE_URL="postgres:///$NAME"
 # See usage
 DIVE_BUCKET=${DIVE_BUCKET:-}
 
+# Local frontends for sign in return, comma separated
+FRONTEND_URLS=${FRONTEND_URLS:-http://localhost:5173}
+
 # Region for the AWS SDK
 AWS_REGION=${AWS_REGION:-$AWS_DEFAULT_REGION}
 
-export GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_KEY DATABASE_URL DIVE_BUCKET AWS_REGION
+export GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_KEY DATABASE_URL DIVE_BUCKET AWS_REGION FRONTEND_URLS
 
 # STEP 3 - Run the server (Ctrl-C to stop)
-step "Starting server, sign in at http://localhost:8080/auth/google/login"
+step "Starting server on http://localhost:8080, frontends: $FRONTEND_URLS"
 
 cd api
 exec go run ./cmd/server
