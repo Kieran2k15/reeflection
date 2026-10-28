@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 
 #
-# Quick checks against production, to catch a broken deploy.
+# Quick checks against production (API and frontend), to catch a broken deploy.
+# Both deploy.sh and deploy_frontend.sh run it at the end.
 # For now, only checking non-sign-in things
 # Exits 1 if any check fails
 #
@@ -32,6 +33,21 @@ expect_status() {
   if [[ "$got" == "$want" ]]; then pass "$name"; else fail "$name" "status $got, want $want"; fi
 }
 
+# Checks the response body contains some text. Fails on 4xx/5xx too (-f)
+#   expect_body NAME TEXT CURL_ARGS...
+expect_body() {
+  local name=$1 want=$2
+  shift 2
+
+  local body
+  if ! body=$(curl -fsS --max-time 10 "$@"); then
+    fail "$name" "request failed"
+    return
+  fi
+
+  if [[ "$body" == *"$want"* ]]; then pass "$name"; else fail "$name" "response doesn't contain '$want'"; fi
+}
+
 # Checks one response header. WANT can be a pattern (https://accounts.google.com/*),
 # and "" means the header must be missing
 #   expect_header NAME HEADER WANT CURL_ARGS...
@@ -57,7 +73,7 @@ expect_header() {
   if [[ "$got" == $want ]]; then pass "$name"; else fail "$name" "$header is '$got', want '$want'"; fi
 }
 
-step "Smoke testing $API (frontend $FRONTEND)"
+step "API $API"
 
 # Healthz heck post-deploy
 expect_status "healthz is up" 200 --retry 5 --retry-delay 2 --retry-connrefused "$API/healthz"
@@ -88,6 +104,21 @@ for o in "${BAD_ORIGINS[@]}"; do
   expect_header "preflight blocks $o" Access-Control-Allow-Origin "" -X OPTIONS \
     -H "Origin: $o" -H "Access-Control-Request-Method: POST" "$API/dive/upload"
 done
+
+step "Frontend $FRONTEND"
+
+# The page loads. index.html has the element React draws into
+expect_body "frontend serves the app" '<div id="root">' "$FRONTEND/"
+
+# Single page app fallback: a path with no file behind it still gets the app
+# (CloudFront turns S3's 403 into index.html, setup_frontend.sh step 4)
+expect_body "unknown path serves the app" '<div id="root">' "$FRONTEND/some/page"
+
+# http:// is sent to https://
+expect_status "http redirects to https" 301 "http://${FRONTEND#https://}/"
+
+# index.html is never cached, so a new deploy shows up straight away (deploy_frontend.sh step 2)
+expect_header "index.html not cached" Cache-Control "no-cache" "$FRONTEND/"
 
 echo
 if ((FAILED > 0)); then
