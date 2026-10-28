@@ -21,6 +21,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Kieran2k15/rktube/internal/auth"
+	"github.com/Kieran2k15/rktube/internal/cors"
 	"github.com/Kieran2k15/rktube/internal/db"
 	"github.com/Kieran2k15/rktube/internal/dive"
 	"github.com/Kieran2k15/rktube/internal/users"
@@ -53,6 +54,11 @@ func run() error {
 	// Router setup. Uses logRequest logger instead of the one from gin.Default()
 	r := gin.New()
 	r.Use(gin.LoggerWithFormatter(logRequest), gin.Recovery())
+
+	// Pass in the acceptable frontned URLs.
+	// This tells gin to use CORS headers with these values
+	// Enables cross-origin access to APIs
+	r.Use(cors.New(cfg.FrontendURLs))
 
 	// Server health endpoint
 	r.GET("/healthz", func(c *gin.Context) {

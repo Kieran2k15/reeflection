@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { API_URL, apiFetch } from './api'
 
 // /auth/me contents
 type User = {
@@ -29,7 +30,7 @@ export default function App() {
 
   // Dive load function, fetches from /dive/dives
   async function loadDives() {
-    const res = await fetch('/dive/dives')
+    const res = await apiFetch('/dive/dives')
     if (res.ok) {
       setDives(await res.json())
     }
@@ -37,7 +38,7 @@ export default function App() {
 
   // On page load: check login status
   useEffect(() => {
-    fetch('/auth/me')
+    apiFetch('/auth/me')
       .then(async (res) => {
         if (res.ok) {
 
@@ -69,7 +70,7 @@ export default function App() {
     setResult('Uploading...')
 
     try {
-      const res = await fetch('/dive/upload', { method: 'POST', body: form })
+      const res = await apiFetch('/dive/upload', { method: 'POST', body: form })
       setResult(JSON.stringify(await res.json(), null, 2))
       loadDives()
     } catch (err) {
@@ -78,7 +79,7 @@ export default function App() {
   }
 
   async function signOut() {
-    await fetch('/auth/logout', { method: 'POST' })
+    await apiFetch('/auth/logout', { method: 'POST' })
     setUser(null)
     setDives([])
     setResult('')
@@ -90,7 +91,7 @@ export default function App() {
 
   // Login button, kicks off Google auth flow
   if (user === null) {
-    const login = `/auth/google/login?return_to=${encodeURIComponent(window.location.href)}`
+    const login = `${API_URL}/auth/google/login?return_to=${encodeURIComponent(window.location.href)}`
     return <a href={login}>Sign in with Google</a>
   }
 
@@ -127,7 +128,7 @@ export default function App() {
           <li key={d.id}>
 
             {/* The API's JSON for one dive, samples included, opened in a new tab */}
-            <a href={`/dive/dives/${d.id}`} target="_blank">
+            <a href={`${API_URL}/dive/dives/${d.id}`} target="_blank">
               {new Date(d.start_time).toLocaleString()}
             </a>{' '}
 

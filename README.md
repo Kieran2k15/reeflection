@@ -12,6 +12,7 @@ api/
       auth.go            Auth management, top level package
       user.go            User struct
       google.go          Google OAuth login
+    cors/              lets the frontends call the API
     db/                Postgres connection, schema.sql
     users/             rktube users and their login methods (users, identities tables)
     dive/              dive features, including log upload endpoint
@@ -28,7 +29,8 @@ web/                   web frontend(s)
     vite.config.ts       dev server on :5173
 
 scripts/
-  deploy.sh                        build, upload, restart on the server, health check
+  deploy.sh                        build, upload, restart on the server, smoke test
+  smoke_test.sh                    checks production: health, sign-in, CORS
   run_local.sh                     run the API locally
   server_shell.sh                  open a shell on the server through SSM
   cert_update.sh                   store the Cloudflare origin certificate in Parameter Store
@@ -103,7 +105,8 @@ GET  /dive/dives/:id          returns a particular dive
 ```bash
 ./scripts/setup.sh                          # one time: bucket, IAM role, firewall, server, IP, database
 ./scripts/cert_update.sh cert.pem key.pem   # one time (mostly): store/replace the TLS certificate
-./scripts/deploy.sh                         # build, upload, restart, health check
+./scripts/deploy.sh                         # build, upload, restart, smoke test
+./scripts/smoke_test.sh                     # Runs checks against production
 ```
 
 Run locally with Google sign-in, dive APIs and the frontend (http://localhost:5173):

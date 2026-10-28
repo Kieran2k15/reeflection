@@ -1,27 +1,35 @@
 # RKTube dive frontend (dive.rktube.io)
 
-React + TypeScript, built with Vite. Talks to the Go API in `../../api`.
-
-## Dev machine setup (macOS)
+## Setup (macOS, one time)
 
 ```bash
-brew install node                      # one time
-cd web/dive && npm install             # one time, and after package.json changes
+brew install node
+cd web/dive
+npm install
 ```
 
 ## Run locally
 
-### Run API
+Run local API server http://localhost:8080
 
-```
-DIVE_BUCKET=rktube-dive-494170326739
-scripts/run_local.sh
+```bash
+DIVE_BUCKET=rktube-dive-494170326739 scripts/run_local.sh
 ```
 
-### Run Frontend
-# http://localhost:5173
+Run local frontend http://localhost:5173
 
-```
+```bash
 cd web/dive
-npm run dev            
+npm run dev
 ```
+
+Open http://localhost:5173
+
+## Build for production
+
+```bash
+cd web/dive
+npm run build
+```
+
+Output goes to `web/dive/dist/`.

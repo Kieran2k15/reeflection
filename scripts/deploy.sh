@@ -22,6 +22,13 @@ if ! ACCOUNT=$(aws sts get-caller-identity --query Account --output text 2>/dev/
   exit 1
 fi
 
+# Confirm before touching production. Anything but y cancels, including just Enter
+read -r -p "Deploy to production (AWS account $ACCOUNT)? [y/N] " REPLY
+if [[ ! "$REPLY" =~ ^[Yy]$ ]]; then
+  echo "Cancelled"
+  exit 1
+fi
+
 # STEP 1 - Go Build
 step "Building for Linux on ARM..."
 
@@ -97,7 +104,5 @@ if [[ "$RESULT" != Success* ]]; then
   exit 1
 fi
 
-# STEP 5 - Verify
-step "Testing https://api.rktube.io/healthz"
-curl -fsS --retry 5 --retry-delay 2 https://api.rktube.io/healthz
-echo
+# STEP 5 - Smoke test: health, sign-in and CORS checks against production
+scripts/smoke_test.sh
