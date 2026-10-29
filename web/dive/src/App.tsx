@@ -1,142 +1,92 @@
 import { useEffect, useState } from 'react'
-import { API_URL, apiFetch } from './api'
-
-// /auth/me contents
-type User = {
-  rktube_id: string
-  email: string
-  name: string
-}
-
-// GET /dive/dives content
-type Dive = {
-  id: string
-  start_time: string // ISO 8601, UTC
-  duration_seconds: number
-  max_depth_m: number
-  min_temp_c: number | null
-  format: string
-  filename: string
-}
+import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
+import { getMe, signOut, type User } from './api'
+import { Logo } from './components/Logo'
+import DiveList from './pages/DiveList'
+import DivePage from './pages/DivePage'
+import SignIn from './pages/SignIn'
+import Upload from './pages/Upload'
 
 export default function App() {
 
+  // Possible states:
+  // undefined = still checking
+  // null = signed out
+  // User = signed in
   const [user, setUser] = useState<User | null | undefined>(undefined)
-  const [dives, setDives] = useState<Dive[]>([])
-  const [files, setFiles] = useState<File[]>([])
+  const [signOutError, setSignOutError] = useState('')
 
-  // File upload response
-  const [result, setResult] = useState('')
-
-  // Dive load function, fetches from /dive/dives
-  async function loadDives() {
-    const res = await apiFetch('/dive/dives')
-    if (res.ok) {
-      setDives(await res.json())
-    }
-  }
-
-  // On page load: check login status
   useEffect(() => {
-    apiFetch('/auth/me')
-      .then(async (res) => {
-        if (res.ok) {
-
-          // Load dives if logged in
-          setUser(await res.json())
-          loadDives()
-
-        } else {
-          setUser(null)
-        }
-      })
+    getMe()
+      .then(setUser)
       .catch(() => setUser(null))
   }, [])
 
-  // Upload dives to /dive/upload
-  async function upload() {
-
-    // curl -s -b "$COOKIE" https://api.rktube.io/dive/upload \
-    // -F "files=@<filename>.fit" \
-    // -F "files=@<filename>.uddf"
-
-    // multipart/form-data request
-
-    const form = new FormData()
-    for (const f of files) {
-      form.append('files', f)
-    }
-
-    setResult('Uploading...')
-
+  // Only show the sign-in page once the API has actually signed us out.
+  // Otherwise a refresh would quietly sign us straight back in
+  async function handleSignOut() {
+    setSignOutError('')
     try {
-      const res = await apiFetch('/dive/upload', { method: 'POST', body: form })
-      setResult(JSON.stringify(await res.json(), null, 2))
-      loadDives()
-    } catch (err) {
-      setResult(`Upload failed: ${err}`)
+      await signOut()
+      setUser(null)
+    } catch {
+      setSignOutError("Couldn't sign out")
     }
-  }
-
-  async function signOut() {
-    await apiFetch('/auth/logout', { method: 'POST' })
-    setUser(null)
-    setDives([])
-    setResult('')
   }
 
   if (user === undefined) {
-    return <p>Loading...</p>
+    return <p className="page-status">Loading...</p>
   }
 
-  // Login button, kicks off Google auth flow
   if (user === null) {
-    const login = `${API_URL}/auth/google/login?return_to=${encodeURIComponent(window.location.href)}`
-    return <a href={login}>Sign in with Google</a>
+    return <SignIn />
   }
 
   return (
     <>
-      <p>
-        Signed in as {user.name} ({user.email}) <button onClick={signOut}>Sign out</button>
-      </p>
+      {/* HEADER */}
+      <header className="topbar">
+        <div className="topbar-inner">
+          <Link to="/" className="brand">
+            <Logo height={28} />
+          </Link>
 
-      <h2>Upload</h2>
+          {/* HEADER CONTENT */}
+          {/* NavLink adds class="active" to the link for the current page */}
+          <nav className="nav">
+            <NavLink to="/dives">Dives</NavLink>
+            <NavLink to="/upload">Upload</NavLink>
+          </nav>
 
-      <input
-        type="file"
-        multiple
-        accept=".fit,.uddf"
-        onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-      />
-      
-      {/* File picker button to start upload */}
-      <button onClick={upload} disabled={files.length === 0}>
-        Upload
-      </button>
+          {/* ACCOUNT INFO */}
+          <div className="account">
+            {signOutError && <span className="error">{signOutError}</span>}
+            <span className="account-name">{user.name}</span>
+            <button className="link-button" onClick={handleSignOut}>Sign out</button>
+          </div>
+        </div>
+      </header>
 
-      {result && <pre>{result}</pre>}
-
-      <h2>Dives</h2>
-
-      {dives.length === 0 && <p>No dives yet</p>}
-
-      <ul>
-        {dives.map((d) => (
-
-          // Key is the dive ID
-          <li key={d.id}>
-
-            {/* The API's JSON for one dive, samples included, opened in a new tab */}
-            <a href={`${API_URL}/dive/dives/${d.id}`} target="_blank">
-              {new Date(d.start_time).toLocaleString()}
-            </a>{' '}
-
-            {/* Depth, duration (min), filename */}
-            {d.max_depth_m} m, {Math.round(d.duration_seconds / 60)} min, {d.filename}
-          </li>
-        ))}
-      </ul>
+      {/* PAGES - One route per page */}
+      <main className="page">
+        <Routes>
+          {/* Home goes to the dive list for now (a Summary page could live here later) */}
+          <Route path="/" element={<Navigate to="/dives" replace />} />
+          <Route path="/dives" element={<DiveList />} />
+          <Route path="/dives/:id" element={<DivePage />} />
+          <Route path="/upload" element={<Upload />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
     </>
+  )
+}
+
+function NotFound() {
+  return (
+    <div className="empty">
+      <p>Page not found.</p>
+      <Link to="/dives">Back to your dives</Link>
+    </div>
   )
 }

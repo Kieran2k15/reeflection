@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  
+
   plugins: [react()],
 
   server: {
@@ -12,8 +12,8 @@ export default defineConfig({
     strictPort: true,
 
     proxy: {
-      '/auth': 'http://localhost:8080',
-      '/dive': 'http://localhost:8080',
+      '/auth/': 'http://localhost:8080',
+      '/dive/': 'http://localhost:8080',
     },
   },
 })

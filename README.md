@@ -25,7 +25,14 @@ deploy/
 
 web/                   web frontend(s)
   dive/                dive frontend (React + TypeScript + Vite)
-    src/App.tsx          main landing page
+    src/App.tsx          sign-in check, top bar, and routes
+    src/api.ts           API wrapper
+    src/format.ts        formats for dates, depths, durations for display
+    src/pages/           Frontend pages
+    src/components/      Frontend UI components
+    src/assets/          Assets
+    public/              Resources
+    src/styles.css       CSS Styles
     vite.config.ts       dev server on :5173
 
 scripts/

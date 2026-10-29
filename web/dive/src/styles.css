@@ -1,0 +1,265 @@
+/*
+ * All the app's styles. Plain CSS, no framework.
+ * Colours are variables, so dark mode only has to change them in one place.
+ */
+
+:root {
+  --bg: #ffffff;
+  --bg-subtle: #f6f7f8;
+  --border: #e2e5e9;
+  --text: #1d2125;
+  --muted: #5f6670;
+  /* Brand: deep reef teal */
+  --link: #0b6b7a;
+  --accent: #0b6b7a;
+  --accent-text: #ffffff;
+  --error: #b42318;
+  --ok: #157f3c;
+  --warn: #946200;
+
+  --chart-line: #0b6b7a;
+  --chart-fill: rgba(11, 107, 122, 0.09);
+  --chart-grid: #eceef1;
+  --chart-temp: #c2560f; /* warm orange, so temperature reads as a different thing from depth */
+
+  /* System fonts: what the OS uses, looks native everywhere */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15181c;
+    --bg-subtle: #1c2025;
+    --border: #2d333a;
+    --text: #e4e7eb;
+    --muted: #9aa3ad;
+    --link: #5cc6d4;
+    --accent: #2f9fb0;
+    --accent-text: #ffffff;
+    --error: #f97066;
+    --ok: #4cc27a;
+    --warn: #e0b04c;
+
+    --chart-line: #5cc6d4;
+    --chart-fill: rgba(92, 198, 212, 0.12);
+    --chart-grid: #262b31;
+    --chart-temp: #f0a35e;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2 { margin: 0; line-height: 1.25; }
+h1 { font-size: 24px; font-weight: 600; }
+h2 { font-size: 15px; font-weight: 600; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+
+.muted { color: var(--muted); }
+.error { color: var(--error); }
+
+/* ---------- Top bar ---------- */
+
+.topbar {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+.topbar-inner {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 20px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.brand { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.brand:hover { text-decoration: none; }
+
+/* ---------- Logo in the top bar (components/Logo.tsx) ---------- */
+
+/* The dive line hangs below the letters, so nudge the logo down to line its letters up with the nav */
+.brand img { display: block; position: relative; top: 3px; }
+
+.nav { display: flex; gap: 4px; }
+.nav a {
+  color: var(--muted);
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.nav a:hover { color: var(--text); text-decoration: none; background: var(--border); }
+.nav a.active { color: var(--text); font-weight: 500; background: var(--border); }
+
+/* margin-left: auto pushes the account to the right edge */
+.account { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.account-name { color: var(--muted); }
+
+/* ---------- Page ---------- */
+
+.page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.page-status { padding: 40px 20px; text-align: center; color: var(--muted); }
+.page-head { display: flex; flex-direction: column; gap: 4px; }
+.page-head p { margin: 0; }
+.back { font-size: 14px; }
+.footnote { font-size: 14px; margin: 0; }
+
+.empty {
+  padding: 48px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.empty p { margin: 0; color: var(--muted); }
+
+.panel {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------- Buttons ---------- */
+
+.button {
+  display: inline-block;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.button:hover { text-decoration: none; filter: brightness(1.08); }
+.button:disabled { opacity: 0.5; cursor: default; filter: none; }
+
+/* Looks like a link, behaves like a button (sign out is an action, not a page) */
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--link);
+  cursor: pointer;
+}
+.link-button:hover { text-decoration: underline; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Tables ---------- */
+
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.table td { padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.table tbody tr:hover { background: var(--bg-subtle); }
+
+/* Numbers: right-aligned, equal-width digits so columns line up */
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table th.num { text-align: right; }
+
+/* ---------- Dive page ---------- */
+
+.stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.stats > div { padding: 14px 16px; border-left: 1px solid var(--border); }
+.stats > div:first-child { border-left: 0; }
+.stats dt { font-size: 13px; color: var(--muted); }
+.stats dd { margin: 2px 0 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Recharts draws SVG with its own class names; these give it the app's colours */
+.dive-profile-chart { font-size: 12px; font-variant-numeric: tabular-nums; }
+.dive-profile-chart .recharts-cartesian-grid line { stroke: var(--chart-grid); }
+.dive-profile-chart .recharts-cartesian-axis-line { stroke: var(--border); }
+.dive-profile-chart .recharts-cartesian-axis-tick-value { fill: var(--muted); }
+.dive-profile-chart .recharts-area-area { fill: var(--chart-fill); fill-opacity: 1; }
+.dive-profile-chart .recharts-area-curve { stroke: var(--chart-line); }
+.dive-profile-chart .recharts-active-dot circle { fill: var(--chart-line); stroke: var(--bg); }
+.dive-profile-chart .recharts-tooltip-cursor { stroke: var(--muted); stroke-dasharray: 3 3; }
+.dive-profile-chart .depth-max circle, .dive-profile-chart circle.depth-max { fill: var(--chart-line); stroke: none; }
+.dive-profile-chart .depth-max-label { fill: var(--text); font-weight: 600; }
+/* Temperature: line and its axis labels in the same colour, so it's clear which axis is which */
+.dive-profile-chart .temp-line .recharts-line-curve { stroke: var(--chart-temp); }
+.dive-profile-chart .temp-tick { fill: var(--chart-temp); }
+
+.chart-tooltip {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.chart-tooltip-value { font-weight: 600; }
+
+/* ---------- Upload ---------- */
+
+.upload-form { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.upload-form input[type="file"] { flex: 1; min-width: 0; }
+
+.status { font-weight: 500; text-transform: capitalize; }
+.status-stored { color: var(--ok); }
+.status-duplicate { color: var(--warn); }
+.status-rejected { color: var(--error); }
+
+/* ---------- Sign in ---------- */
+
+/* Two columns on a wide screen (text | sample profile), stacked on a phone */
+.signin {
+  max-width: 960px;
+  margin: 12vh auto 48px;
+  padding: 0 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+}
+.signin-text { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; }
+.signin .gsi-material-button { margin-top: 16px; }
+
+/* The image is its own card (border and all), so no frame here. <picture> is inline by default */
+.signin-art { display: block; width: 100%; max-width: 420px; justify-self: center; }
+.signin-art img { display: block; width: 100%; height: auto; }
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 640px) {
+  .topbar-inner { gap: 16px; padding: 0 16px; }
+  .account-name { display: none; }
+  .page { padding: 20px 16px 48px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .stats > div:nth-child(3) { border-left: 0; }
+  .stats > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
+  .signin { grid-template-columns: 1fr; gap: 28px; margin-top: 8vh; }
+}

@@ -120,6 +120,13 @@ expect_status "http redirects to https" 301 "http://${FRONTEND#https://}/"
 # index.html is never cached, so a new deploy shows up straight away (deploy_frontend.sh step 2)
 expect_header "index.html not cached" Cache-Control "no-cache" "$FRONTEND/"
 
+step "Domain https://reeflection.ai"
+
+# For now the brand domain is a temporary (302) redirect to the app, keeping the path.
+# Set up in Cloudflare (DNS + Redirect Rule), see README
+expect_status "reeflection.ai redirects (302)" 302 "https://reeflection.ai/some/page"
+expect_header "reeflection.ai goes to the app" Location "$FRONTEND/some/page" "https://reeflection.ai/some/page"
+
 echo
 if ((FAILED > 0)); then
   echo "$FAILED check(s) failed" >&2
