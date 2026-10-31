@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS dives (
 -- Removes legacy column for sample data
 ALTER TABLE dives DROP COLUMN IF EXISTS samples;
 
+-- Adds delete_at column to the table
+-- This is necessary because there is potentially a one-to-many relationship from files in S3 to dives in the db
+-- Once this is set, re-processing the dive at a later point (like uploading it again) doesn't re-add a previously
+-- deleted dive
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
 CREATE TABLE IF NOT EXISTS samples (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
     seconds         int                 NOT NULL,

@@ -152,6 +152,27 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .button:hover { text-decoration: none; filter: brightness(1.08); }
 .button:disabled { opacity: 0.5; cursor: default; filter: none; }
 
+/* Quieter button, e.g. Cancel next to the main action */
+.button-secondary { background: var(--bg-subtle); color: var(--text); border: 1px solid var(--border); }
+
+/* Spicy button, for actions that can't be undone, e.g. Delete */
+.button-danger { background: var(--error); color: #fff; }
+
+/* Modal dialog (components/ConfirmDialog.tsx). ::backdrop is the dimmed page behind it */
+.dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dialog-body { margin-top: 8px; font-size: 14px; }
+.dialog-body p { margin: 0; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
 /* Looks like a link, behaves like a button (sign out is an action, not a page) */
 .link-button {
   background: none;
@@ -183,6 +204,20 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 /* Numbers: right-aligned, equal-width digits so columns line up */
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .table th.num { text-align: right; }
+
+/* X button at the end of a row, quiet until hovered */
+.table td.row-action { width: 1%; text-align: right; padding-top: 6px; padding-bottom: 6px; }
+.delete-button {
+  background: none;
+  border: 0;
+  padding: 0 6px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 4px;
+}
+.delete-button:hover { color: var(--error); background: var(--bg-subtle); }
 
 /* ---------- Dive page ---------- */
 

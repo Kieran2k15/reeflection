@@ -88,6 +88,12 @@ export async function getDive(id: string): Promise<Dive | null> {
   return res.json()
 }
 
+// Deletes one of your dives (DELETE /dive/dives/:id)
+export async function deleteDive(id: string): Promise<void> {
+  const res = await apiFetch(`/dive/dives/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!res.ok) throw await failure(res)
+}
+
 // multipart/form-data upload
 // ex. curl -b "$COOKIE" https://api.rktube.io/dive/upload -F "files=@dive.fit" -F "files=@dive.uddf"
 export async function uploadFiles(files: File[]): Promise<UploadResult[]> {

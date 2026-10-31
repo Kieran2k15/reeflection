@@ -111,8 +111,9 @@ func saveSamples(ctx context.Context, tx pgx.Tx, diveID string, samples []Sample
 // Returns the user's dives, newest first, without samples
 func (s *PostgresStore) ListDives(ctx context.Context, userID string) ([]Dive, error) {
 
+	// Fetch dives, ignore entries that have deleted_at set
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+diveColumns+` FROM dives WHERE user_id = $1 ORDER BY start_time DESC`,
+		`SELECT `+diveColumns+` FROM dives WHERE user_id = $1 AND deleted_at IS NULL ORDER BY start_time DESC`,
 		userID)
 
 	if err != nil {
@@ -141,7 +142,7 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID string) ([]Dive, e
 func (s *PostgresStore) GetDive(ctx context.Context, userID, diveID string) (Dive, error) {
 
 	row := s.pool.QueryRow(ctx,
-		`SELECT `+diveColumns+` FROM dives WHERE id = $1 AND user_id = $2`,
+		`SELECT `+diveColumns+` FROM dives WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
 		diveID, userID)
 
 	var d Dive
@@ -163,6 +164,117 @@ func (s *PostgresStore) GetDive(ctx context.Context, userID, diveID string) (Div
 	}
 
 	return d, nil
+}
+
+// 'Deletes' one of the user's dives.
+//
+// CASE 1: All db entries for the source file have been marked deleted.
+//
+//	All db entries for this source file will be removed now
+//
+// CASE 2: The source file has other associated db entries that have NOT been marked deleted.
+//
+//	This dive will be marked 'deleted' but not actually removed.
+//
+// Returns fileKey and lastInFile, which tells the caller that this is the last undeleted db entry
+// that was sourced from 'fileKey'. This lets the caller delete the associated file, since it's no longer needed.
+func (s *PostgresStore) DeleteDive(ctx context.Context, userID, diveID string) (fileKey string, lastInFile bool, err error) {
+
+	// The check and the delete happen together, so two deletes at once can't both think they're "not last"
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", false, fmt.Errorf("begin: %w", err)
+	}
+
+	// Roll back transaction on error
+	defer tx.Rollback(ctx)
+
+	// It's importiant to lock ALL rows from the same file key to avoid concurrency issues
+	// when multiple dives are deleted from the same file concurrently
+	// Ex DELETE(d1, f1) + DELETE(d2, f1) -> both may return lastInFile = false
+	_, err = tx.Exec(ctx,
+		`SELECT id, deleted_at IS NOT NULL FROM dives
+		WHERE user_id = $1 AND file_key = (SELECT file_key FROM dives WHERE id = $2 AND user_id = $1)
+		ORDER BY id FOR UPDATE`,
+		userID, diveID)
+
+	// 22P02 - not a valid UUID (22P02)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+		return "", false, ErrDiveNotFound
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("lock file's dives: %w", err)
+	}
+
+	// Find the specific row for this dive
+	// Populate fileKey with the associated file from FileStore
+	// FOR UPDATE locks the row until the transaction ends
+	err = tx.QueryRow(ctx,
+		`SELECT file_key FROM dives WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL FOR UPDATE`,
+		diveID, userID).Scan(&fileKey)
+
+	// Couldn't find dive, or otherwise invalid request
+
+	if errors.Is(err, pgx.ErrNoRows) || (errors.As(err, &pgErr) && pgErr.Code == "22P02") {
+		return "", false, ErrDiveNotFound
+	}
+
+	if err != nil {
+		return "", false, fmt.Errorf("couldn't find dive: %w", err)
+	}
+
+	// Check if the file has other associated dives
+	var otherFileDivesExist bool
+	err = tx.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM dives
+		                WHERE user_id = $1 AND file_key = $2 AND id <> $3 AND deleted_at IS NULL)`,
+		userID, fileKey, diveID).Scan(&otherFileDivesExist)
+
+	if err != nil {
+		return "", false, fmt.Errorf("check file's other dives: %w", err)
+	}
+
+	if otherFileDivesExist {
+		// Just set deleted_at column, don't remove the row
+		_, err = tx.Exec(ctx, `UPDATE dives SET deleted_at = now() WHERE id = $1`, diveID)
+	} else {
+		// Remove the rows for ALL associated rows for the file 'fileKey'
+		_, err = tx.Exec(ctx, `DELETE FROM dives WHERE user_id = $1 AND file_key = $2`, userID, fileKey)
+	}
+
+	if err != nil {
+		return "", false, fmt.Errorf("delete dive: %w", err)
+	}
+
+	// Commit the db changes
+	if err := tx.Commit(ctx); err != nil {
+		return "", false, fmt.Errorf("commit: %w", err)
+	}
+
+	return fileKey, !otherFileDivesExist, nil
+}
+
+// Restores previously-deleted dives that weren't actually removed from the database because
+// the source file (in S3) had other, non-deleted dives contained in it. The dives need to
+// stay in the db, marked with a deleted flag, to avoid them being re-added to the db in a
+// valid state should there ever be some kind of re-processing on the source files for
+// whatever reason
+//
+// This function just un-sets the deleted flag in the DB column, useful only in the case
+// where the original source file is re-uploaded. The intent of the user is assumed to be
+// to restore the dive.
+func (s *PostgresStore) RestoreDives(ctx context.Context, userID, fileKey string) error {
+
+	_, err := s.pool.Exec(ctx,
+		`UPDATE dives SET deleted_at = NULL WHERE user_id = $1 AND file_key = $2 AND deleted_at IS NOT NULL`,
+		userID, fileKey)
+
+	if err != nil {
+		return fmt.Errorf("restore dives: %w", err)
+	}
+
+	return nil
 }
 
 // Reads a dive's samples in time order, with their tank pressures

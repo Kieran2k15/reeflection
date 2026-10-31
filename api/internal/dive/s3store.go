@@ -19,6 +19,17 @@ func NewS3Store(client *s3.Client, bucket string) *S3Store {
 	return &S3Store{client: client, bucket: bucket}
 }
 
+// Deletes a file. Deleting a file that isn't there is not an error
+func (s *S3Store) DeleteFile(ctx context.Context, key string) error {
+
+	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+
+	return err
+}
+
 func (s *S3Store) SaveFile(ctx context.Context, key string, body []byte, contentType string) error {
 
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{

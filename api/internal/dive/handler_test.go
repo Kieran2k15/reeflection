@@ -27,6 +27,7 @@ type fakeStore struct {
 type fakeDive struct {
 	userID, fileKey string
 	index           int
+	deleted         bool // soft-deleted, like deleted_at in Postgres
 	Dive
 }
 
@@ -68,7 +69,7 @@ func (f *fakeStore) hasDive(userID, fileKey string, index int) bool {
 func (f *fakeStore) ListDives(ctx context.Context, userID string) ([]Dive, error) {
 	dives := []Dive{}
 	for _, fd := range f.dives {
-		if fd.userID == userID {
+		if fd.userID == userID && !fd.deleted {
 			d := fd.Dive
 			d.Samples = nil // the list doesn't include samples
 			dives = append(dives, d)
@@ -79,11 +80,52 @@ func (f *fakeStore) ListDives(ctx context.Context, userID string) ([]Dive, error
 
 func (f *fakeStore) GetDive(ctx context.Context, userID, diveID string) (Dive, error) {
 	for _, fd := range f.dives {
-		if fd.userID == userID && fd.ID == diveID {
+		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
 			return fd.Dive, nil
 		}
 	}
 	return Dive{}, ErrDiveNotFound
+}
+
+// Same rules as PostgresStore.DeleteDive: hide it if the file has other dives showing,
+// otherwise remove all of the file's rows
+func (f *fakeStore) DeleteDive(ctx context.Context, userID, diveID string) (string, bool, error) {
+	for i, fd := range f.dives {
+		if fd.userID != userID || fd.ID != diveID || fd.deleted {
+			continue
+		}
+
+		for _, other := range f.dives {
+			if other.userID == userID && other.fileKey == fd.fileKey && other.ID != diveID && !other.deleted {
+				f.dives[i].deleted = true
+				return fd.fileKey, false, nil
+			}
+		}
+
+		kept := f.dives[:0]
+		for _, d := range f.dives {
+			if d.userID != userID || d.fileKey != fd.fileKey {
+				kept = append(kept, d)
+			}
+		}
+		f.dives = kept
+		return fd.fileKey, true, nil
+	}
+	return "", false, ErrDiveNotFound
+}
+
+func (f *fakeStore) RestoreDives(ctx context.Context, userID, fileKey string) error {
+	for i := range f.dives {
+		if f.dives[i].userID == userID && f.dives[i].fileKey == fileKey {
+			f.dives[i].deleted = false
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) DeleteFile(ctx context.Context, key string) error {
+	delete(f.saved, key)
+	return nil
 }
 
 // testServer builds the dive routes with a fake store, and a fake
@@ -283,5 +325,59 @@ func TestGetUnknownDiveIs404(t *testing.T) {
 
 	if code := testGet(t, r, "/dive/dives/nope", nil); code != http.StatusNotFound {
 		t.Fatalf("got %d, want 404", code)
+	}
+}
+
+// Sends a DELETE request, returns the status code
+func testDelete(r *gin.Engine, path string) int {
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, path, nil))
+	return w.Code
+}
+
+func TestDeleteDive(t *testing.T) {
+	store, r := testServer(true)
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
+
+	var list []Dive
+	testGet(t, r, "/dive/dives", &list)
+
+	// One of the file's two dives: hidden, and the file stays for the other one
+	if code := testDelete(r, "/dive/dives/"+list[0].ID); code != http.StatusNoContent {
+		t.Fatalf("delete: got %d, want 204", code)
+	}
+	if code := testGet(t, r, "/dive/dives/"+list[0].ID, nil); code != http.StatusNotFound {
+		t.Errorf("get after delete: got %d, want 404", code)
+	}
+	var after []Dive
+	testGet(t, r, "/dive/dives", &after)
+	if len(after) != 1 || len(store.saved) != 1 {
+		t.Fatalf("got %d dives and %d files, want 1 and 1", len(after), len(store.saved))
+	}
+
+	// Deleting it again is a 404
+	if code := testDelete(r, "/dive/dives/"+list[0].ID); code != http.StatusNotFound {
+		t.Errorf("second delete: got %d, want 404", code)
+	}
+
+	// Uploading the file again shows the deleted dive again
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
+	testGet(t, r, "/dive/dives", &after)
+	if len(after) != 2 {
+		t.Fatalf("after uploading again: got %d dives, want 2", len(after))
+	}
+
+	// Deleting both: the last one takes the file with it, so uploading again starts fresh
+	for _, d := range after {
+		if code := testDelete(r, "/dive/dives/"+d.ID); code != http.StatusNoContent {
+			t.Fatalf("delete %s: got %d, want 204", d.ID, code)
+		}
+	}
+	if len(store.saved) != 0 || len(store.dives) != 0 {
+		t.Fatalf("got %d files and %d dive rows after deleting both, want none", len(store.saved), len(store.dives))
+	}
+	results := uploadResults(t, testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF}))
+	if results[0].Status != "stored" || results[0].Dives != 2 {
+		t.Errorf("upload again: got %+v, want stored with 2 dives", results[0])
 	}
 }

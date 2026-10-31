@@ -69,7 +69,7 @@ aws iam put-role-policy --role-name "$ROLE" --policy-name read-secrets --policy-
 # Grants read/write access to the dive log uploads bucket for the role
 aws iam put-role-policy --role-name "$ROLE" --policy-name dive-uploads --policy-document "{
   \"Version\": \"2012-10-17\",
-  \"Statement\": [{\"Effect\": \"Allow\", \"Action\": [\"s3:PutObject\", \"s3:GetObject\"], \"Resource\": \"arn:aws:s3:::$DIVE_BUCKET/*\"}]
+  \"Statement\": [{\"Effect\": \"Allow\", \"Action\": [\"s3:PutObject\", \"s3:GetObject\", \"s3:DeleteObject\"], \"Resource\": \"arn:aws:s3:::$DIVE_BUCKET/*\"}]
 }"
 
 # Create instance profile if it doesn't exist

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { listDives, type Dive } from '../api'
+import { deleteDive, listDives, type Dive } from '../api'
+import ConfirmDialog from '../components/ConfirmDialog'
 import { formatDate, formatDepth, formatDuration, formatSource, formatTemp, formatTime } from '../format'
 
 // Home page: every dive in a table, newest first
@@ -11,12 +12,43 @@ export default function DiveList() {
   const [dives, setDives] = useState<Dive[] | null>(null)
 
   const [error, setError] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+
+  // The dive waiting for delete confirmation (null = dialog closed), and whether the delete is running
+  const [toDelete, setToDelete] = useState<Dive | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     listDives()
       .then(setDives)
       .catch((err) => setError(err.message))
   }, [])
+
+  // Confirmed in the dialog: delete, then remove the row once the API has deleted the dive
+  async function confirmDelete() {
+
+    if (!toDelete) return
+
+    // Temporary state while call is being made
+    setDeleting(true)
+    
+    setDeleteError('')
+
+    try {
+
+      // API call to to delete the dive
+      await deleteDive(toDelete.id)
+
+      // Update the table
+      setDives((diveList) => diveList?.filter((x) => x.id !== toDelete.id) ?? null)
+
+    } catch (err) {
+      setDeleteError((err as Error).message)
+    } finally {
+      setDeleting(false)
+      setToDelete(null)
+    }
+  }
 
   // CASE: Error loading
   if (error) {
@@ -44,6 +76,8 @@ export default function DiveList() {
         <h1>Dives</h1>
       </div>
 
+      {deleteError && <p className="error">Couldn't delete the dive: {deleteError}</p>}
+
       {/* Dive Table */}
       <div className="table-wrap">
         <table className="table">
@@ -56,6 +90,7 @@ export default function DiveList() {
               <th className="num">Duration</th>
               <th className="num">Min temp</th>
               <th>Computer</th>
+              <th aria-label="Delete">Delete</th>
             </tr>
           </thead>
           <tbody>
@@ -71,11 +106,33 @@ export default function DiveList() {
                 <td className="num">{formatDuration(d.duration_seconds)}</td>
                 <td className="num">{formatTemp(d.min_temp_c)}</td>
                 <td className="muted">{formatSource(d.format)}</td>
+                <td className="row-action">
+                  <button className="delete-button" onClick={() => setToDelete(d)} aria-label="Delete dive" title="Delete dive">×</button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {/* Confirmation dialogue for the deletion button */}
+      <ConfirmDialog
+        open={toDelete !== null}
+        title="Delete this dive?"
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(null)}
+      >
+        {toDelete && (
+          <p>
+            {formatDate(toDelete.start_time)} · {formatTime(toDelete.start_time)} · {formatDepth(toDelete.max_depth_m)}
+            <br />
+            <span className="muted">This can't be undone.</span>
+          </p>
+        )}
+      </ConfirmDialog>
     </>
   )
 }
