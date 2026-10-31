@@ -94,6 +94,33 @@ export async function deleteDive(id: string): Promise<void> {
   if (!res.ok) throw await failure(res)
 }
 
+// The API takes at most this many IDs per request (maxDeleteIDs in handler.go)
+const MAX_DELETE_IDS = 1000
+
+// Deletes several of your dives (POST /dive/dives/delete {"ids": [...]})
+// Returns how many were deleted. IDs that are already gone are skipped by the API, not an error.
+// More than MAX_DELETE_IDS must be sent as several requests
+export async function deleteDives(ids: string[]): Promise<number> {
+
+  let deleted = 0
+
+  for (let i = 0; i < ids.length; i += MAX_DELETE_IDS) {
+
+    const res = await apiFetch('/dive/dives/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: ids.slice(i, i + MAX_DELETE_IDS) }),
+    })
+
+    if (!res.ok) throw await failure(res)
+
+    const body: { deleted: number } = await res.json()
+    deleted += body.deleted
+  }
+
+  return deleted
+}
+
 // multipart/form-data upload
 // ex. curl -b "$COOKIE" https://api.rktube.io/dive/upload -F "files=@dive.fit" -F "files=@dive.uddf"
 export async function uploadFiles(files: File[]): Promise<UploadResult[]> {

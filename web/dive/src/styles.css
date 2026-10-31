@@ -114,6 +114,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .page-status { padding: 40px 20px; text-align: center; color: var(--muted); }
 .page-head { display: flex; flex-direction: column; gap: 4px; }
 .page-head p { margin: 0; }
+
+/* Page title with a button on the right, e.g. Dives + Select */
+.page-head-row { flex-direction: row; align-items: center; justify-content: space-between; min-height: 36px; }
 .back { font-size: 14px; }
 .footnote { font-size: 14px; margin: 0; }
 
@@ -205,19 +208,17 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .table th.num { text-align: right; }
 
-/* X button at the end of a row, quiet until hovered */
-.table td.row-action { width: 1%; text-align: right; padding-top: 6px; padding-bottom: 6px; }
-.delete-button {
-  background: none;
-  border: 0;
-  padding: 0 6px;
-  font-size: 18px;
-  line-height: 1;
-  color: var(--muted);
-  cursor: pointer;
-  border-radius: 4px;
-}
-.delete-button:hover { color: var(--error); background: var(--bg-subtle); }
+
+/* Checkbox column at the end of each row (the delete column), as narrow as the checkbox */
+.table th.row-select,
+.table td.row-select { width: 1%; text-align: right; }
+.row-select input { width: 16px; height: 16px; margin: 0; vertical-align: middle; accent-color: var(--accent); cursor: pointer; }
+
+/* Checked rows get a light tint of the main colour */
+.table tbody tr.selected { background: var(--chart-fill); }
+
+/* Smaller button, e.g. Delete next to the Dives heading */
+.button-small { padding: 6px 12px; font-size: 14px; white-space: nowrap; }
 
 /* ---------- Dive page ---------- */
 

@@ -87,31 +87,42 @@ func (f *fakeStore) GetDive(ctx context.Context, userID, diveID string) (Dive, e
 	return Dive{}, ErrDiveNotFound
 }
 
-// Same rules as PostgresStore.DeleteDive: hide it if the file has other dives showing,
-// otherwise remove all of the file's rows
-func (f *fakeStore) DeleteDive(ctx context.Context, userID, diveID string) (string, bool, error) {
-	for i, fd := range f.dives {
-		if fd.userID != userID || fd.ID != diveID || fd.deleted {
-			continue
-		}
-
-		for _, other := range f.dives {
-			if other.userID == userID && other.fileKey == fd.fileKey && other.ID != diveID && !other.deleted {
+// Same rules as PostgresStore.DeleteDives: hide each dive, then remove all rows
+// of any file that has no dives left showing
+func (f *fakeStore) DeleteDives(ctx context.Context, userID string, diveIDs []string) (int, []string, error) {
+	deleted := 0
+	touched := map[string]bool{}
+	for _, id := range diveIDs {
+		for i, fd := range f.dives {
+			if fd.userID == userID && fd.ID == id && !fd.deleted {
 				f.dives[i].deleted = true
-				return fd.fileKey, false, nil
+				touched[fd.fileKey] = true
+				deleted++
 			}
 		}
+	}
 
+	var emptied []string
+	for key := range touched {
+		showing := false
+		for _, d := range f.dives {
+			if d.userID == userID && d.fileKey == key && !d.deleted {
+				showing = true
+			}
+		}
+		if showing {
+			continue
+		}
+		emptied = append(emptied, key)
 		kept := f.dives[:0]
 		for _, d := range f.dives {
-			if d.userID != userID || d.fileKey != fd.fileKey {
+			if d.userID != userID || d.fileKey != key {
 				kept = append(kept, d)
 			}
 		}
 		f.dives = kept
-		return fd.fileKey, true, nil
 	}
-	return "", false, ErrDiveNotFound
+	return deleted, emptied, nil
 }
 
 func (f *fakeStore) RestoreDives(ctx context.Context, userID, fileKey string) error {
@@ -379,5 +390,62 @@ func TestDeleteDive(t *testing.T) {
 	results := uploadResults(t, testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF}))
 	if results[0].Status != "stored" || results[0].Dives != 2 {
 		t.Errorf("upload again: got %+v, want stored with 2 dives", results[0])
+	}
+}
+
+// Sends a batch delete with these IDs, returns the status code and how many were deleted
+func testDeleteBatch(t *testing.T, r *gin.Engine, ids []string) (int, int) {
+	t.Helper()
+	body, _ := json.Marshal(map[string][]string{"ids": ids})
+	req := httptest.NewRequest(http.MethodPost, "/dive/dives/delete", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	var res struct{ Deleted int }
+	json.Unmarshal(w.Body.Bytes(), &res)
+	return w.Code, res.Deleted
+}
+
+func TestDeleteDivesBatch(t *testing.T) {
+	store, r := testServer(true)
+	// A second file with the same dives but different bytes, so it's stored separately
+	other := append(append([]byte{}, twoDiveUDDF...), "<!-- another file -->"...)
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF, "other.uddf": other})
+
+	var list []Dive
+	testGet(t, r, "/dive/dives", &list)
+	if len(list) != 4 {
+		t.Fatalf("got %d dives, want 4", len(list))
+	}
+
+	// Both dives from two.uddf, plus IDs that aren't dives: only the 2 real ones count,
+	// and two.uddf has nothing left so its file goes too
+	var ids []string
+	for _, d := range list {
+		if d.Filename == "two.uddf" {
+			ids = append(ids, d.ID)
+		}
+	}
+	code, deleted := testDeleteBatch(t, r, append(ids, "no-such-dive", "nope"))
+	if code != http.StatusOK || deleted != 2 {
+		t.Fatalf("got %d with %d deleted, want 200 with 2", code, deleted)
+	}
+	testGet(t, r, "/dive/dives", &list)
+	if len(list) != 2 || len(store.saved) != 1 {
+		t.Fatalf("got %d dives and %d files, want 2 and 1", len(list), len(store.saved))
+	}
+
+	// Same IDs again: nothing left to delete
+	if code, deleted := testDeleteBatch(t, r, ids); code != http.StatusOK || deleted != 0 {
+		t.Errorf("again: got %d with %d deleted, want 200 with 0", code, deleted)
+	}
+
+	// No IDs, or too many, is a bad request
+	if code, _ := testDeleteBatch(t, r, nil); code != http.StatusBadRequest {
+		t.Errorf("no ids: got %d, want 400", code)
+	}
+	if code, _ := testDeleteBatch(t, r, make([]string, maxDeleteIDs+1)); code != http.StatusBadRequest {
+		t.Errorf("too many ids: got %d, want 400", code)
 	}
 }

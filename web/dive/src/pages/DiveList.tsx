@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { deleteDive, listDives, type Dive } from '../api'
+import { deleteDives, listDives, type Dive } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { formatDate, formatDepth, formatDuration, formatSource, formatTemp, formatTime } from '../format'
 
@@ -14,9 +14,14 @@ export default function DiveList() {
   const [error, setError] = useState('')
   const [deleteError, setDeleteError] = useState('')
 
-  // The dive waiting for delete confirmation (null = dialog closed), and whether the delete is running
-  const [toDelete, setToDelete] = useState<Dive | null>(null)
+  // The dive(s) waiting for delete confirmation (null = dialog closed), and whether the delete is running
+  // Every checked dive, from the Delete button next to the heading
+  const [toDelete, setToDelete] = useState<Dive[] | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  // IDs of the checked dives. A Set, so checking/unchecking and "is this one checked" are quick
+  // React only re-renders when state is a new object, so every change makes a new Set
+  const [selected, setSelected] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     listDives()
@@ -24,23 +29,48 @@ export default function DiveList() {
       .catch((err) => setError(err.message))
   }, [])
 
-  // Confirmed in the dialog: delete, then remove the row once the API has deleted the dive
+  // Checkbox per row in table
+  function toggleOne(id: string) {
+    setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  // Select all checkbox: check every dive, or uncheck them all if they're all checked already
+  function toggleAll() {
+    if (!dives) return
+    setSelected(selected.size === dives.length ? new Set() : new Set(dives.map((d) => d.id)))
+  }
+
+  // Confirmed in the dialog: delete, then remove the row(s) once the API has deleted the dive(s)
   async function confirmDelete() {
 
     if (!toDelete) return
 
     // Temporary state while call is being made
     setDeleting(true)
-    
+
     setDeleteError('')
+
+    const ids = toDelete.map((d) => d.id)
 
     try {
 
-      // API call to to delete the dive
-      await deleteDive(toDelete.id)
+      // API call to to delete the dive(s). Same endpoint for one dive or many
+      await deleteDives(ids)
 
       // Update the table
-      setDives((diveList) => diveList?.filter((x) => x.id !== toDelete.id) ?? null)
+      setDives((diveList) => diveList?.filter((x) => !ids.includes(x.id)) ?? null)
+
+      // Deleted dives can't stay checked
+      setSelected((current) => {
+        const next = new Set(current)
+        ids.forEach((id) => next.delete(id))
+        return next
+      })
 
     } catch (err) {
       setDeleteError((err as Error).message)
@@ -70,13 +100,29 @@ export default function DiveList() {
     )
   }
 
+  const allSelected = selected.size === dives.length
+  const someSelected = selected.size > 0 && !allSelected
+
   return (
     <>
-      <div className="page-head">
+      { /* Page header */ }
+      <div className="page-head page-head-row">
+        
+        { /* Page title */ }
         <h1>Dives</h1>
+
+        {/* Deletion button to the right of the header, only appears when at least one dive is selected */}
+        {selected.size > 0 && (
+          <button
+            className="button button-danger button-small"
+            onClick={() => setToDelete(dives.filter((d) => selected.has(d.id)))}
+          >
+            Delete {selected.size}
+          </button>
+        )}
       </div>
 
-      {deleteError && <p className="error">Couldn't delete the dive: {deleteError}</p>}
+      {deleteError && <p className="error">Couldn't delete: {deleteError}</p>}
 
       {/* Dive Table */}
       <div className="table-wrap">
@@ -90,13 +136,23 @@ export default function DiveList() {
               <th className="num">Duration</th>
               <th className="num">Min temp</th>
               <th>Computer</th>
-              <th aria-label="Delete">Delete</th>
+              {/* Dive selection column */}
+              <th className="row-select">
+                <input
+                  type="checkbox"
+                  aria-label="Select all dives"
+                  title="Select all"
+                  checked={allSelected}
+                  ref={(el) => { if (el) el.indeterminate = someSelected }}
+                  onChange={toggleAll}
+                />
+              </th>
             </tr>
           </thead>
           <tbody>
             {/* Dive content rows */}
             {dives.map((d) => (
-              <tr key={d.id}>
+              <tr key={d.id} className={selected.has(d.id) ? 'selected' : undefined}>
                 {/* Link to individual dive page */}
                 <td>
                   <Link to={`/dives/${d.id}`}>{formatDate(d.start_time)}</Link>
@@ -106,8 +162,13 @@ export default function DiveList() {
                 <td className="num">{formatDuration(d.duration_seconds)}</td>
                 <td className="num">{formatTemp(d.min_temp_c)}</td>
                 <td className="muted">{formatSource(d.format)}</td>
-                <td className="row-action">
-                  <button className="delete-button" onClick={() => setToDelete(d)} aria-label="Delete dive" title="Delete dive">×</button>
+                <td className="row-select">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select dive on ${formatDate(d.start_time)} at ${formatTime(d.start_time)}`}
+                    checked={selected.has(d.id)}
+                    onChange={() => toggleOne(d.id)}
+                  />
                 </td>
               </tr>
             ))}
@@ -118,7 +179,7 @@ export default function DiveList() {
       {/* Confirmation dialogue for the deletion button */}
       <ConfirmDialog
         open={toDelete !== null}
-        title="Delete this dive?"
+        title={toDelete && toDelete.length > 1 ? `Delete ${toDelete.length} dives?` : 'Delete this dive?'}
         confirmLabel="Delete"
         danger
         busy={deleting}
@@ -127,8 +188,13 @@ export default function DiveList() {
       >
         {toDelete && (
           <p>
-            {formatDate(toDelete.start_time)} · {formatTime(toDelete.start_time)} · {formatDepth(toDelete.max_depth_m)}
-            <br />
+            {/* One dive: its date, time and depth. Several: just the count is in the title */}
+            {toDelete.length === 1 && (
+              <>
+                {formatDate(toDelete[0].start_time)} · {formatTime(toDelete[0].start_time)} · {formatDepth(toDelete[0].max_depth_m)}
+                <br />
+              </>
+            )}
             <span className="muted">This can't be undone.</span>
           </p>
         )}

@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"mime/multipart"
@@ -22,6 +23,8 @@ const (
 	maxFileBytes    = 20 << 20  // 20 MB per file
 )
 
+const maxDeleteIDs = 1000
+
 type FileStore interface {
 	SaveFile(ctx context.Context, key string, body []byte, contentType string) error
 	DeleteFile(ctx context.Context, key string) error
@@ -35,7 +38,7 @@ type DiveStore interface {
 	SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error
 	ListDives(ctx context.Context, userID string) ([]Dive, error)
 	GetDive(ctx context.Context, userID, diveID string) (Dive, error)
-	DeleteDive(ctx context.Context, userID, diveID string) (fileKey string, lastInFile bool, err error)
+	DeleteDives(ctx context.Context, userID string, diveIDs []string) (deletedCount int, emptiedFiles []string, err error)
 	RestoreDives(ctx context.Context, userID, fileKey string) error
 }
 
@@ -55,6 +58,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser gin.HandlerFunc) {
 	rg.GET("/dives", h.listDives)
 	rg.GET("/dives/:id", h.getDive)
 	rg.DELETE("/dives/:id", h.deleteDive)
+	rg.POST("/dives/delete", h.deleteDives)
 }
 
 // UploadResult reports what happened to each uploaded file.
@@ -207,32 +211,73 @@ func (h *Handler) getDive(c *gin.Context) {
 
 // ENDPOINT: DELETE /dive/dives/:id
 // Deletes one of the signed-in user's dives.
-// If this dive was the last one showing from its file, the
-// file is deleted from S3 too. Otherwise the dive is only hidden
 func (h *Handler) deleteDive(c *gin.Context) {
 
-	// Update the DB (may or may not remove the row from the table)
-	fileKey, lastInFile, err := h.diveStore.DeleteDive(c.Request.Context(), auth.CurrentUser(c).RktubeID, c.Param("id"))
-
-	if errors.Is(err, ErrDiveNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})
-		return
-	}
+	deletedCount, err := h.deleteInternal(c.Request.Context(), auth.CurrentUser(c).RktubeID, []string{c.Param("id")})
 
 	if err != nil {
-		log.Printf("ERROR dive delete dive failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not delete dive"})
 		return
 	}
 
-	// Remove the S3 file if this was the last associated dive still stored in the db
-	if lastInFile {
-		if err := h.fileStore.DeleteFile(c.Request.Context(), fileKey); err != nil {
-			log.Printf("ERROR dive deleting file %s failed: %v", fileKey, err)
-		}
+	// 0 means it wasn't one of this user's visible dives, or wasn't a valid ID
+	if deletedCount == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})
+		return
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+// ENDPOINT: POST /dive/dives/delete  {"ids": ["...", "..."]}
+// Deletes multiple dives at once
+// Responds with how many were deleted.
+func (h *Handler) deleteDives(c *gin.Context) {
+
+	var req struct {
+		IDs []string `json:"ids"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.IDs) == 0 || len(req.IDs) > maxDeleteIDs {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("send 1 to %d dive ids", maxDeleteIDs)})
+		return
+	}
+
+	deleted, err := h.deleteInternal(c.Request.Context(), auth.CurrentUser(c).RktubeID, req.IDs)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not delete dives"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"deleted": deleted})
+}
+
+// Internal function used by both delete endpoints
+// If this dive was the last one showing from its file, the
+// file is deleted from S3 too. Otherwise the dive is only hidden
+func (h *Handler) deleteInternal(ctx context.Context, userID string, diveIDs []string) (int, error) {
+
+	// Update the DB (may or may not remove the rows from the table)
+	deleted, emptiedFiles, err := h.diveStore.DeleteDives(ctx, userID, diveIDs)
+	if err != nil {
+		log.Printf("ERROR dive delete dives failed: %v", err)
+		return 0, err
+	}
+
+	// makes a copy of the context that ignores cancellation
+	// The DB change is already committed, so finish the S3 cleanup even if the client has gone
+	ctx = context.WithoutCancel(ctx)
+
+	// Remove the S3 file for each file that has no associated dives left in the db.
+	// The dives are already gone from the database, so a failure here only leaves
+	// an unused file behind in S3. Log it rather than fail the request
+	for _, key := range emptiedFiles {
+		if err := h.fileStore.DeleteFile(ctx, key); err != nil {
+			log.Printf("ERROR dive deleting file %s failed: %v", key, err)
+		}
+	}
+
+	return deleted, nil
 }
 
 func readFile(fh *multipart.FileHeader) ([]byte, error) {

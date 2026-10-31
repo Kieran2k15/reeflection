@@ -3,9 +3,13 @@ package dive
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Kieran2k15/rktube/internal/db"
 )
@@ -132,7 +136,7 @@ func TestPostgresGetDiveNotFound(t *testing.T) {
 
 // Deleting one of a file's dives only hides it, and re-processing the file leaves it hidden.
 // Restoring shows it again. Deleting the last one showing removes all of the file's rows.
-// Another user's dive, an unknown ID or a bad ID is "not found"
+// Another user's dive, an unknown ID or a bad ID is skipped
 func TestPostgresDeleteDive(t *testing.T) {
 	ctx := context.Background()
 	s := testPostgres(t)
@@ -152,8 +156,8 @@ func TestPostgresDeleteDive(t *testing.T) {
 		{"unknown ID", owner, "00000000-0000-0000-0000-000000000000"},
 		{"not a UUID", owner, "nope"},
 	} {
-		if _, _, err := s.DeleteDive(ctx, tt.user, tt.id); !errors.Is(err, ErrDiveNotFound) {
-			t.Errorf("%s: got %v, want ErrDiveNotFound", tt.name, err)
+		if n, emptied, err := s.DeleteDives(ctx, tt.user, []string{tt.id}); err != nil || n != 0 || emptied != nil {
+			t.Errorf("%s: got %d deleted, emptied %v, err %v; want nothing deleted", tt.name, n, emptied, err)
 		}
 	}
 
@@ -166,14 +170,14 @@ func TestPostgresDeleteDive(t *testing.T) {
 	}
 
 	// One of two: hidden, not removed
-	if got, last, err := s.DeleteDive(ctx, owner, first); err != nil || got != key || last {
-		t.Fatalf("got key %q last %t err %v, want the file's key and not last", got, last, err)
+	if n, emptied, err := s.DeleteDives(ctx, owner, []string{first}); err != nil || n != 1 || emptied != nil {
+		t.Fatalf("got %d deleted, emptied %v, err %v; want 1 deleted and no file emptied", n, emptied, err)
 	}
 	if _, err := s.GetDive(ctx, owner, first); !errors.Is(err, ErrDiveNotFound) {
 		t.Fatalf("after delete: got %v, want ErrDiveNotFound", err)
 	}
-	if _, _, err := s.DeleteDive(ctx, owner, first); !errors.Is(err, ErrDiveNotFound) {
-		t.Fatalf("deleting it again: got %v, want ErrDiveNotFound", err)
+	if n, _, err := s.DeleteDives(ctx, owner, []string{first}); err != nil || n != 0 {
+		t.Fatalf("deleting it again: got %d deleted, err %v; want 0", n, err)
 	}
 	if n := countRows(); n != 2 {
 		t.Fatalf("got %d rows, want 2 (one hidden)", n)
@@ -196,11 +200,11 @@ func TestPostgresDeleteDive(t *testing.T) {
 	}
 
 	// Delete one, then the last one showing: all of the file's rows go, samples too
-	if _, last, err := s.DeleteDive(ctx, owner, first); err != nil || last {
-		t.Fatalf("got last %t err %v, want not last", last, err)
+	if _, emptied, err := s.DeleteDives(ctx, owner, []string{first}); err != nil || emptied != nil {
+		t.Fatalf("got emptied %v err %v, want no file emptied", emptied, err)
 	}
-	if _, last, err := s.DeleteDive(ctx, owner, second); err != nil || !last {
-		t.Fatalf("got last %t err %v, want last", last, err)
+	if _, emptied, err := s.DeleteDives(ctx, owner, []string{second}); err != nil || len(emptied) != 1 || emptied[0] != key {
+		t.Fatalf("got emptied %v err %v, want [%s]", emptied, err, key)
 	}
 	if n := countRows(); n != 0 {
 		t.Fatalf("got %d rows left, want 0", n)
@@ -208,5 +212,69 @@ func TestPostgresDeleteDive(t *testing.T) {
 	var samples int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM samples WHERE dive_id IN ($1, $2)`, first, second).Scan(&samples); err != nil || samples != 0 {
 		t.Fatalf("got %d samples left (err %v), want 0", samples, err)
+	}
+}
+
+// Deleting dives from two files at once: one file is emptied, the other keeps a dive
+func TestPostgresDeleteDivesBatch(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+
+	dives, _ := ParseFile(FormatUDDF, twoDiveUDDF)
+	for _, key := range []string{"uploads/test/a.uddf", "uploads/test/b.uddf"} {
+		if err := s.SaveDives(ctx, owner, key, "x.uddf", FormatUDDF, dives); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Both of a.uddf's dives and one of b.uddf's
+	rows, _ := s.pool.Query(ctx,
+		`SELECT id FROM dives WHERE user_id = $1 AND (file_key = 'uploads/test/a.uddf' OR file_dive_index = 0)`, owner)
+	ids, _ := pgx.CollectRows(rows, pgx.RowTo[string])
+
+	n, emptied, err := s.DeleteDives(ctx, owner, ids)
+	if err != nil || n != 3 || len(emptied) != 1 || emptied[0] != "uploads/test/a.uddf" {
+		t.Fatalf("got %d deleted, emptied %v, err %v; want 3 deleted and only a.uddf emptied", n, emptied, err)
+	}
+	if l, _ := s.ListDives(ctx, owner); len(l) != 1 {
+		t.Fatalf("got %d dives left, want 1", len(l))
+	}
+}
+
+// Two deletes of a file's two dives at the same time: exactly one of them must empty the file.
+// Without the row locks in DeleteDives, both can decide the other dive is still showing
+func TestPostgresConcurrentDeletes(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+	dives, _ := ParseFile(FormatUDDF, twoDiveUDDF)
+
+	for round := 0; round < 50; round++ {
+		key := fmt.Sprintf("uploads/test/race-%d.uddf", round)
+		if err := s.SaveDives(ctx, owner, key, "race.uddf", FormatUDDF, dives); err != nil {
+			t.Fatal(err)
+		}
+		rows, _ := s.pool.Query(ctx, `SELECT id FROM dives WHERE user_id = $1 AND file_key = $2`, owner, key)
+		ids, _ := pgx.CollectRows(rows, pgx.RowTo[string])
+
+		var wg sync.WaitGroup
+		emptied := make([][]string, 2)
+		errs := make([]error, 2)
+		for i := range 2 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, emptied[i], errs[i] = s.DeleteDives(ctx, owner, []string{ids[i]})
+			}()
+		}
+		wg.Wait()
+
+		if errs[0] != nil || errs[1] != nil {
+			t.Fatalf("round %d: errors %v", round, errs)
+		}
+		if len(emptied[0])+len(emptied[1]) != 1 {
+			t.Fatalf("round %d: emptied %v, want the file emptied exactly once", round, emptied)
+		}
 	}
 }
