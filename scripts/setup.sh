@@ -39,6 +39,30 @@ if ! aws s3api head-bucket --bucket "$DIVE_BUCKET" 2>/dev/null; then
   aws s3 mb "s3://$DIVE_BUCKET"
 fi
 
+# Versioning on the production dive bucket
+# A deleted or overwritten file is kept as an old version
+# The server's role can only add "delete markers", not remove old versions
+aws s3api put-bucket-versioning --bucket "$DIVE_BUCKET" --versioning-configuration Status=Enabled
+
+# Old versions are removed 30 days after being replaced or deleted
+aws s3api put-bucket-lifecycle-configuration --bucket "$DIVE_BUCKET" --lifecycle-configuration '{
+  "Rules": [{
+    "ID": "expire-old-versions",
+    "Status": "Enabled",
+    "Filter": {},
+    "NoncurrentVersionExpiration": {"NoncurrentDays": 30},
+    "Expiration": {"ExpiredObjectDeleteMarker": true}
+  }]
+}'
+
+# Dive log uploads bucket for local development (see scripts/run_local.sh)
+DEV_DIVE_BUCKET="$NAME-dive-dev-$ACCOUNT"
+
+if ! aws s3api head-bucket --bucket "$DEV_DIVE_BUCKET" 2>/dev/null; then
+  step "Creating bucket $DEV_DIVE_BUCKET"
+  aws s3 mb "s3://$DEV_DIVE_BUCKET"
+fi
+
 # STEP 2 - IAM role
 step "Checking IAM role for server"
 
