@@ -5,6 +5,28 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import LatestDivePanel from '../components/LatestDivePanel'
 import { formatDate, formatDepth, formatDuration, formatSource, formatTemp, formatTime } from '../format'
 
+// The columns the table can be sorted by
+type SortKey = 'date' | 'time' | 'depth' | 'duration' | 'temp' | 'computer'
+
+// Ascending or descending direction
+type SortDir = 'asc' | 'desc'
+
+// For each sortable column: its header text, the value it sorts by, and which way the first click sorts.
+// value returns null for "unknown" (e.g. no temperature in the file); those always go last
+const SORT_COLUMNS: Record<SortKey, {
+  label: string
+  num?: boolean // right-aligned number column
+  value: (d: Dive) => number | string | null
+  firstDir: SortDir
+}> = {
+  date: { label: 'Date', value: (d) => d.start_time, firstDir: 'desc' },
+  time: { label: 'Time', value: (d) => minutesPastMidnight(d.start_time), firstDir: 'asc' },
+  depth: { label: 'Max depth', num: true, value: (d) => d.max_depth_m, firstDir: 'desc' },
+  duration: { label: 'Duration', num: true, value: (d) => d.duration_seconds, firstDir: 'desc' },
+  temp: { label: 'Min temp', num: true, value: (d) => d.min_temp_c, firstDir: 'asc' },
+  computer: { label: 'Computer', value: (d) => formatSource(d.format), firstDir: 'asc' },
+}
+
 // Home page: every dive in a table, newest first
 export default function DiveList() {
 
@@ -23,6 +45,9 @@ export default function DiveList() {
   // IDs of the checked dives. A Set, so checking/unchecking and "is this one checked" are quick
   // React only re-renders when state is a new object, so every change makes a new Set
   const [selected, setSelected] = useState<Set<string>>(new Set())
+
+  // Which column the table is sorted by. Newest first to start with, the order the API sends
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'date', dir: 'desc' })
 
   useEffect(() => {
     listDives()
@@ -44,6 +69,15 @@ export default function DiveList() {
   function toggleAll() {
     if (!dives) return
     setSelected(selected.size === dives.length ? new Set() : new Set(dives.map((d) => d.id)))
+  }
+
+  // Handle header click: sort/reorder based on key
+  function sortBy(key: SortKey) {
+    setSort((current) => current.key === key
+      // Same key, just flip the direction
+      ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+      // Different key, update what we're sorting with
+      : { key, dir: SORT_COLUMNS[key].firstDir })
   }
 
   // Confirmed in the dialog: delete, then remove the row(s) once the API has deleted the dive(s)
@@ -104,6 +138,9 @@ export default function DiveList() {
   const allSelected = selected.size === dives.length
   const someSelected = selected.size > 0 && !allSelected
 
+  // The rows in the chosen order
+  const sortedDives = sortDives(dives, sort.key, sort.dir)
+
   return (
     <>
       { /* Page header */ }
@@ -135,12 +172,23 @@ export default function DiveList() {
           <thead>
             <tr>
               {/* Dive column headers */}
-              <th>Date</th>
-              <th>Time</th>
-              <th className="num">Max depth</th>
-              <th className="num">Duration</th>
-              <th className="num">Min temp</th>
-              <th>Computer</th>
+              {(Object.keys(SORT_COLUMNS) as SortKey[]).map((key) => {
+                const active = sort.key === key
+                return (
+                  <th
+                    key={key}
+                    className={SORT_COLUMNS[key].num ? 'num' : undefined}
+                    // Tells screen readers which column is sorted, and which way
+                    aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  >
+                    <button className="sort-button" onClick={() => sortBy(key)}>
+                      {SORT_COLUMNS[key].label}
+                      {/* Always there (empty when not sorted), so the header text doesn't shift when it appears */}
+                      <span className="sort-arrow" aria-hidden="true">{active ? (sort.dir === 'asc' ? '↑' : '↓') : ''}</span>
+                    </button>
+                  </th>
+                )
+              })}
               {/* Dive selection column */}
               <th className="row-select">
                 <input
@@ -156,7 +204,7 @@ export default function DiveList() {
           </thead>
           <tbody>
             {/* Dive content rows */}
-            {dives.map((d) => (
+            {sortedDives.map((d) => (
               <tr key={d.id} className={selected.has(d.id) ? 'selected' : undefined}>
                 {/* Link to individual dive page */}
                 <td>
@@ -206,4 +254,30 @@ export default function DiveList() {
       </ConfirmDialog>
     </>
   )
+}
+
+// Minutes since midnight in the browser's time zone, e.g. 10:28 AM = 628. For sorting by time of day
+function minutesPastMidnight(iso: string) {
+  const t = new Date(iso)
+  return t.getHours() * 60 + t.getMinutes()
+}
+
+// A sorted copy of dives
+function sortDives(dives: Dive[], key: SortKey, dir: SortDir) {
+
+  const value = SORT_COLUMNS[key].value
+
+  return [...dives].sort((a, b) => {
+
+    const va = value(a)
+    const vb = value(b)
+
+    if (va === null || vb === null) {
+      return va === vb ? 0 : va === null ? 1 : -1
+    }
+
+    const order = va < vb ? -1 : va > vb ? 1 : 0
+    
+    return dir === 'asc' ? order : -order
+  })
 }
