@@ -8,6 +8,7 @@ import (
 	"log"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -85,6 +86,24 @@ func (s *Store) CreateUser(ctx context.Context, provider, providerID, email, nam
 
 	log.Printf("INFO users created user %s (%s login)", id, provider)
 	return id, nil
+}
+
+// Returns a user's email and name
+func (s *Store) GetUser(ctx context.Context, id string) (email, name string, found bool, err error) {
+
+	err = s.pool.QueryRow(ctx, `SELECT email, name FROM users WHERE id = $1`, id).Scan(&email, &name)
+
+	// No such user, or the ID isn't even a valid UUID (Postgres error 22P02)
+	var pgErr *pgconn.PgError
+	if errors.Is(err, pgx.ErrNoRows) || (errors.As(err, &pgErr) && pgErr.Code == "22P02") {
+		return "", "", false, nil
+	}
+
+	if err != nil {
+		return "", "", false, fmt.Errorf("get user: %w", err)
+	}
+
+	return email, name, true, nil
 }
 
 // Returns the rktube user ID for a login, creating a new user on first sign-in.

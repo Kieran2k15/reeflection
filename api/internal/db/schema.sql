@@ -8,6 +8,10 @@ CREATE TABLE IF NOT EXISTS users (
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- The read-only demo account
+INSERT INTO users (id, name) VALUES ('00000000-0000-0000-5afe-00000000dec0', 'Barry Cuda')
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
+
 -- Many-to-one mapping from identies to user, in order to support more
 -- login methods in the future
 CREATE TABLE IF NOT EXISTS identities (

@@ -63,3 +63,20 @@ func TestOpenUnreachable(t *testing.T) {
 		t.Fatal("expected an error for an unreachable database")
 	}
 }
+
+// schema.sql creates the demo account (auth/demo.go has the same ID)
+func TestOpenCreatesDemoAccount(t *testing.T) {
+	ctx := context.Background()
+
+	pool, err := Open(ctx, testURL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	var name string
+	err = pool.QueryRow(ctx, "SELECT name FROM users WHERE id = '00000000-0000-0000-5afe-00000000dec0'").Scan(&name)
+	if err != nil || name != "Barry Cuda" {
+		t.Fatalf("got %q, %v, want the demo account Barry Cuda", name, err)
+	}
+}

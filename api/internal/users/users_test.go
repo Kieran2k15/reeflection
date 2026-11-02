@@ -94,3 +94,25 @@ func TestFindOrCreateDifferentLogins(t *testing.T) {
 		t.Errorf("expected three different users, got %s %s %s", a, b, c)
 	}
 }
+
+// GetUser finds a user by ID. Unknown IDs and IDs that aren't UUIDs are "not found", not errors
+func TestGetUser(t *testing.T) {
+	ctx := context.Background()
+	s := testStore(t)
+
+	id, err := s.FindOrCreate(ctx, "google", uniqueID("g-333"), "get@example.com", "Getter")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	email, name, found, err := s.GetUser(ctx, id)
+	if err != nil || !found || email != "get@example.com" || name != "Getter" {
+		t.Errorf("got %q %q found=%v err=%v", email, name, found, err)
+	}
+
+	for _, missing := range []string{"00000000-0000-0000-0000-000000000000", "not-a-uuid"} {
+		if _, _, found, err := s.GetUser(ctx, missing); found || err != nil {
+			t.Errorf("%s: got found=%v err=%v, want not found", missing, found, err)
+		}
+	}
+}

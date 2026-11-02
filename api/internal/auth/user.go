@@ -13,6 +13,9 @@ import (
 // users.Store does this with the database
 type Users interface {
 	FindOrCreate(ctx context.Context, provider, providerID, email, name string) (string, error)
+
+	// A user's email and name by rktube ID
+	GetUser(ctx context.Context, id string) (email, name string, found bool, err error)
 }
 
 // User struct - Will be stored in the signed cookie

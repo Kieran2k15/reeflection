@@ -19,6 +19,17 @@ func (fakeUsers) FindOrCreate(ctx context.Context, provider, providerID, email, 
 	return "rktube-" + providerID, nil
 }
 
+// Users that exist, for GetUser: "diver" and the demo account
+func (fakeUsers) GetUser(ctx context.Context, id string) (string, string, bool, error) {
+	switch id {
+	case "diver":
+		return "diver@example.com", "Diver", true, nil
+	case demoUserID:
+		return "", "Barry Cuda", true, nil
+	}
+	return "", "", false, nil
+}
+
 // Setup - Returns a test struct with dummy URL
 func testServer(t *testing.T) (*Auth, *gin.Engine) {
 
@@ -253,8 +264,19 @@ func TestCookieSignedWithAnotherKeyIsRejected(t *testing.T) {
 
 // Sends a POST, returns the response
 func post(r *gin.Engine, path string) *httptest.ResponseRecorder {
+	return postFrom(r, path, "")
+}
+
+// Sends a POST from a web page at origin (the Origin header browsers add), or none if origin is empty
+func postFrom(r *gin.Engine, path, origin string) *httptest.ResponseRecorder {
+
+	req := httptest.NewRequest(http.MethodPost, path, nil)
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+
 	w := httptest.NewRecorder()
-	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, nil))
+	r.ServeHTTP(w, req)
 	return w
 }
 
@@ -282,5 +304,52 @@ func TestRequireWritable(t *testing.T) {
 				t.Fatalf("got %d, want %d", w.Code, tt.want)
 			}
 		})
+	}
+}
+
+// The demo signs in as the demo account, read-only, with the name from the database
+func TestDemoSignsInReadOnly(t *testing.T) {
+
+	a, r := testServer(t)
+
+	w := postFrom(r, "/auth/demo", "https://dive.example.com")
+	if w.Code != http.StatusOK {
+		t.Fatalf("got %d %s, want 200", w.Code, w.Body.String())
+	}
+
+	// The session cookie is the demo user, marked read-only
+	var session *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == sessionCookie {
+			session = c
+		}
+	}
+	if session == nil {
+		t.Fatal("no session cookie")
+	}
+
+	var u User
+	if err := a.cookies.Decode(sessionCookie, session.Value, &u); err != nil {
+		t.Fatal(err)
+	}
+	if u.RktubeID != demoUserID || u.Name != "Barry Cuda" || !u.ReadOnly {
+		t.Fatalf("got %+v, want the demo user (Barry Cuda), read-only", u)
+	}
+
+	// /auth/me tells the frontend it's read-only
+	if w := get(r, "/auth/me", session); !strings.Contains(w.Body.String(), `"read_only":true`) {
+		t.Fatalf("got %s, want read_only:true", w.Body.String())
+	}
+}
+
+// Other websites can't start a demo session (it would replace the visitor's real one)
+func TestDemoFromOtherSitesIsRejected(t *testing.T) {
+
+	_, r := testServer(t)
+
+	for _, origin := range []string{"", "https://evil.example.com", "https://dive.example.com.evil.com", "null"} {
+		if w := postFrom(r, "/auth/demo", origin); w.Code != http.StatusForbidden {
+			t.Errorf("origin %q: got %d, want 403", origin, w.Code)
+		}
 	}
 }

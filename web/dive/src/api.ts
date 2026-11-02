@@ -148,6 +148,13 @@ export async function uploadFiles(files: File[]): Promise<UploadResult[]> {
   return res.json()
 }
 
+// Signs in to the read-only demo account (POST /auth/demo), returns the demo user
+export async function startDemo(): Promise<User> {
+  const res = await apiFetch('/auth/demo', { method: 'POST' })
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
 // Throws if the API didn't sign us out (the cookie would still work)
 export async function signOut() {
   const res = await apiFetch('/auth/logout', { method: 'POST' })

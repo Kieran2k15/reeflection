@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
+import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
 import { getMe, signOut, type User } from './api'
 import { Logo } from './components/Logo'
 import Summary from './pages/Summary'
@@ -17,6 +17,8 @@ export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [signOutError, setSignOutError] = useState('')
 
+  const navigate = useNavigate()
+
   useEffect(() => {
     getMe()
       .then(setUser)
@@ -29,6 +31,10 @@ export default function App() {
     setSignOutError('')
     try {
       await signOut()
+
+      // Back to the home page first
+      // Updates the address bar
+      navigate('/', { replace: true })
       setUser(null)
     } catch {
       setSignOutError("Couldn't sign out")
@@ -40,7 +46,7 @@ export default function App() {
   }
 
   if (user === null) {
-    return <SignIn />
+    return <SignIn onDemo={setUser} />
   }
 
   // Read-only session
@@ -49,6 +55,14 @@ export default function App() {
 
   return (
     <>
+      {/* DEMO BANNER */}
+      {readOnly && (
+        <div className="banner">
+          You're looking around {user.name}'s dives.{' '}
+          <button className="link-button" onClick={handleSignOut}>Sign in</button> to log your own.
+        </div>
+      )}
+
       {/* HEADER */}
       <header className="topbar">
         <div className="topbar-inner">
@@ -68,7 +82,7 @@ export default function App() {
           <div className="account">
             {signOutError && <span className="error">{signOutError}</span>}
             <span className="account-name">{user.name}</span>
-            <button className="link-button" onClick={handleSignOut}>Sign out</button>
+            <button className="link-button" onClick={handleSignOut}>{readOnly ? 'Exit' : 'Sign out'}</button>
           </div>
         </div>
       </header>

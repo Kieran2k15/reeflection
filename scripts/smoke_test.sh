@@ -3,7 +3,7 @@
 #
 # Quick checks against production (API and frontend), to catch a broken deploy.
 # Both deploy.sh and deploy_frontend.sh run it at the end.
-# For now, only checking non-sign-in things
+# Doesn't sign in with Google, but does use the read-only demo account
 # Exits 1 if any check fails
 #
 
@@ -103,7 +103,24 @@ for o in "${BAD_ORIGINS[@]}"; do
   expect_header "CORS blocks $o" Access-Control-Allow-Origin "" -H "Origin: $o" "$API/healthz"
   expect_header "preflight blocks $o" Access-Control-Allow-Origin "" -X OPTIONS \
     -H "Origin: $o" -H "Access-Control-Request-Method: POST" "$API/dive/upload"
+  expect_status "demo sign-in rejects $o" 403 -X POST -H "Origin: $o" "$API/auth/demo"
 done
+
+step "Demo account"
+
+# Cookie jar for the demo session, deleted when the script ends
+JAR=$(mktemp)
+trap 'rm -f "$JAR"' EXIT
+
+# Sign in to the demo from the frontend (-c saves the session cookie into the jar)
+expect_body "demo sign-in" '"read_only":true' -X POST -H "Origin: $FRONTEND" -c "$JAR" "$API/auth/demo"
+
+# With the demo cookie (-b): signed in and read-only, can read dives, can't change anything
+expect_body "demo session is read-only" '"read_only":true' -b "$JAR" "$API/auth/me"
+expect_status "demo can list dives" 200 -b "$JAR" "$API/dive/dives"
+expect_status "demo can't upload" 403 -X POST -b "$JAR" "$API/dive/upload"
+expect_status "demo can't delete" 403 -X POST -b "$JAR" -H "Content-Type: application/json" \
+  -d '{"ids":["00000000-0000-0000-0000-000000000000"]}' "$API/dive/dives/delete"
 
 step "Frontend $FRONTEND"
 

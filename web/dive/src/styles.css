@@ -71,6 +71,16 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .muted { color: var(--muted); }
 .error { color: var(--error); }
 
+/* ---------- Banner above the top bar (a read-only session, e.g. the demo) ---------- */
+
+.banner {
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 14px;
+  background: var(--chart-fill);
+  border-bottom: 1px solid var(--border);
+}
+
 /* ---------- Top bar ---------- */
 
 .topbar {
@@ -363,6 +373,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 }
 .signin-text { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; }
 .signin .gsi-material-button { margin-top: 16px; }
+.signin .link-button { font-size: 14px; }
+.signin .link-button:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.signin .error { margin: 0; font-size: 14px; }
 
 /* The image is its own card (border and all), so no frame here. <picture> is inline by default */
 .signin-art { display: block; width: 100%; max-width: 420px; justify-self: center; }

@@ -6,6 +6,7 @@
 //		GET  /auth/google/callback  Google sends the browser back here
 //		GET  /auth/me               who is signed in (401 if nobody)
 //		POST /auth/logout           sign out
+//		POST /auth/demo             sign in to the read-only demo account
 package auth
 
 import (
@@ -92,6 +93,7 @@ func (a *Auth) Register(rg *gin.RouterGroup) {
 	rg.GET("/google/callback", a.googleCallback)
 	rg.GET("/me", a.RequireUser(), a.me)
 	rg.POST("/logout", a.logout)
+	rg.POST("/demo", a.demo)
 }
 
 // Generates a random 32-byte string
