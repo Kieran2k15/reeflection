@@ -167,6 +167,35 @@ func (s *PostgresStore) GetDive(ctx context.Context, userID, diveID string) (Div
 	return d, nil
 }
 
+// Returns the user's most recent dive
+// ErrDiveNotFound if the user has no dives showing
+func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive, error) {
+
+	// Same as GetDive, but picks the newest dive instead of by ID
+	row := s.pool.QueryRow(ctx,
+		`SELECT `+diveColumns+` FROM dives WHERE user_id = $1 AND deleted_at IS NULL
+		 ORDER BY start_time DESC LIMIT 1`,
+		userID)
+
+	var d Dive
+	err := scanDive(row, &d)
+
+	// No dives yet
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Dive{}, ErrDiveNotFound
+	}
+
+	if err != nil {
+		return Dive{}, fmt.Errorf("get latest dive: %w", err)
+	}
+
+	if d.Samples, err = s.getSamples(ctx, d.ID); err != nil {
+		return Dive{}, err
+	}
+
+	return d, nil
+}
+
 // 'Deletes' one or more of the user's dives, all in one transaction
 //
 // Each dive is first marked 'deleted' (deleted_at is set). Then, for each source file those dives came from:
@@ -377,5 +406,6 @@ func scanDive(row pgx.Row, d *Dive) error {
 	// Postgres returns times in the server's time zone, always use UTC in the API
 	d.StartTime = d.StartTime.UTC()
 	d.Format = Format(format)
+
 	return nil
 }

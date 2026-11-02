@@ -88,6 +88,15 @@ export async function getDive(id: string): Promise<Dive | null> {
   return res.json()
 }
 
+// Get most recent dive
+// Returns null if there are no dives stored
+export async function getLatestDive(): Promise<Dive | null> {
+  const res = await apiFetch('/dive/dives/latest')
+  if (res.status === 404) return null
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
 // Deletes one of your dives (DELETE /dive/dives/:id)
 export async function deleteDive(id: string): Promise<void> {
   const res = await apiFetch(`/dive/dives/${encodeURIComponent(id)}`, { method: 'DELETE' })

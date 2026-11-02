@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { deleteDives, listDives, type Dive } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog'
+import LatestDivePanel from '../components/LatestDivePanel'
 import { formatDate, formatDepth, formatDuration, formatSource, formatTemp, formatTime } from '../format'
 
 // Home page: every dive in a table, newest first
@@ -123,6 +124,10 @@ export default function DiveList() {
       </div>
 
       {deleteError && <p className="error">Couldn't delete: {deleteError}</p>}
+
+      {/* Chart showing latest dive */}
+      {/* If dives[0] changes, chart will reload */}
+      <LatestDivePanel key={dives[0].id} />
 
       {/* Dive Table */}
       <div className="table-wrap">

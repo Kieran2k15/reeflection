@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getDive, type Dive } from '../api'
 import DiveProfileChart from '../components/DiveProfileChart'
-import { formatDate, formatDepth, formatDuration, formatSource, formatTemp, formatTime } from '../format'
+import DiveStats from '../components/DiveStats'
+import { formatDate, formatSource, formatTime } from '../format'
 
 // Displays /dives/:id content for a particular dive
 export default function DivePage() {
@@ -55,11 +56,6 @@ export default function DivePage() {
 
   const samples = dive.samples ?? []
 
-  // Average depth for this dive (sum of depths / number of samples)
-  const avgDepth = samples.length > 0
-    ? samples.reduce((sum, s) => sum + s.depth_m, 0) / samples.length
-    : null
-
   return (
     <>
       {/* Link to return to main page */}
@@ -73,25 +69,8 @@ export default function DivePage() {
         </p>
       </div>
 
-      {/* Dive stats summary */}
-      <dl className="stats">
-        <div>
-          <dt>Max depth</dt>
-          <dd>{formatDepth(dive.max_depth_m)}</dd>
-        </div>
-        <div>
-          <dt>Average depth</dt>
-          <dd>{avgDepth === null ? 'Unknown' : formatDepth(avgDepth)}</dd>
-        </div>
-        <div>
-          <dt>Duration</dt>
-          <dd>{formatDuration(dive.duration_seconds)}</dd>
-        </div>
-        <div>
-          <dt>Min temp</dt>
-          <dd>{formatTemp(dive.min_temp_c)}</dd>
-        </div>
-      </dl>
+      {/* Dive stats summary block */}
+      <DiveStats dive={dive} />
 
       {/* The dive chart */}
       <section className="panel">

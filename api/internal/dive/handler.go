@@ -38,6 +38,7 @@ type DiveStore interface {
 	SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error
 	ListDives(ctx context.Context, userID string) ([]Dive, error)
 	GetDive(ctx context.Context, userID, diveID string) (Dive, error)
+	GetLatestDive(ctx context.Context, userID string) (Dive, error)
 	DeleteDives(ctx context.Context, userID string, diveIDs []string) (deletedCount int, emptiedFiles []string, err error)
 	RestoreDives(ctx context.Context, userID, fileKey string) error
 }
@@ -56,6 +57,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser gin.HandlerFunc) {
 	rg.Use(requireUser)
 	rg.POST("/upload", h.upload)
 	rg.GET("/dives", h.listDives)
+	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)
 	rg.DELETE("/dives/:id", h.deleteDive)
 	rg.POST("/dives/delete", h.deleteDives)
@@ -202,6 +204,28 @@ func (h *Handler) getDive(c *gin.Context) {
 
 	if err != nil {
 		log.Printf("ERROR dive get dive failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load dive"})
+		return
+	}
+
+	c.JSON(http.StatusOK, d)
+}
+
+// ENDPOINT: GET /dive/dives/latest
+// Get the latest dive, with its samples
+func (h *Handler) getLatestDive(c *gin.Context) {
+
+	// The store picks the latest dive (newest start time) and loads its samples
+	d, err := h.diveStore.GetLatestDive(c.Request.Context(), auth.CurrentUser(c).RktubeID)
+
+	// No dives yet
+	if errors.Is(err, ErrDiveNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})
+		return
+	}
+
+	if err != nil {
+		log.Printf("ERROR dive get latest dive failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load dive"})
 		return
 	}

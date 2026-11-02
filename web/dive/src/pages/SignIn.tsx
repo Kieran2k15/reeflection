@@ -11,7 +11,7 @@ export default function SignIn() {
 
         <Logo height={72} />
 
-        {/* Kicks off Google auth flow */}
+        {/* Kicks off Google auth flow. Comes back to the page you were on */}
         <GoogleSignInButton href={signInURL(window.location.href)} />
 
       </div>

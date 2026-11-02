@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
 import { getMe, signOut, type User } from './api'
 import { Logo } from './components/Logo'
+import Summary from './pages/Summary'
 import DiveList from './pages/DiveList'
 import DivePage from './pages/DivePage'
 import SignIn from './pages/SignIn'
@@ -54,6 +55,7 @@ export default function App() {
           {/* HEADER CONTENT */}
           {/* NavLink adds class="active" to the link for the current page */}
           <nav className="nav">
+            <NavLink to="/summary">Summary</NavLink>
             <NavLink to="/dives">Dives</NavLink>
             <NavLink to="/upload">Upload</NavLink>
           </nav>
@@ -70,8 +72,9 @@ export default function App() {
       {/* PAGES - One route per page */}
       <main className="page">
         <Routes>
-          {/* Home goes to the dive list for now (a Summary page could live here later) */}
-          <Route path="/" element={<Navigate to="/dives" replace />} />
+          {/* Home goes to the Summary page */}
+          <Route path="/" element={<Navigate to="/summary" replace />} />
+          <Route path="/summary" element={<Summary user={user} />} />
           <Route path="/dives" element={<DiveList />} />
           <Route path="/dives/:id" element={<DivePage />} />
           <Route path="/upload" element={<Upload />} />

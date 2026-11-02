@@ -278,3 +278,32 @@ func TestPostgresConcurrentDeletes(t *testing.T) {
 		}
 	}
 }
+
+// The latest dive is the newest one showing, with samples. A deleted dive is skipped
+func TestPostgresGetLatestDive(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+
+	if _, err := s.GetLatestDive(ctx, owner); !errors.Is(err, ErrDiveNotFound) {
+		t.Fatalf("no dives: got %v, want ErrDiveNotFound", err)
+	}
+
+	dives, _ := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err := s.SaveDives(ctx, owner, "uploads/test/latest.uddf", "latest.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+
+	latest, err := s.GetLatestDive(ctx, owner)
+	if err != nil || latest.StartTime.Hour() != 14 || len(latest.Samples) == 0 {
+		t.Fatalf("got %v at %v with %d samples, want the 14:00 dive with samples", err, latest.StartTime, len(latest.Samples))
+	}
+
+	// Delete it: the 10:00 dive is the latest now
+	if _, _, err := s.DeleteDives(ctx, owner, []string{latest.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := s.GetLatestDive(ctx, owner); err != nil || d.StartTime.Hour() != 10 {
+		t.Fatalf("after delete: got %v at %v, want the 10:00 dive", err, d.StartTime)
+	}
+}

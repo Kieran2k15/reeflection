@@ -87,6 +87,21 @@ func (f *fakeStore) GetDive(ctx context.Context, userID, diveID string) (Dive, e
 	return Dive{}, ErrDiveNotFound
 }
 
+// Newest showing dive for the user, like PostgresStore.GetLatestDive
+func (f *fakeStore) GetLatestDive(ctx context.Context, userID string) (Dive, error) {
+	var latest *Dive
+	for i := range f.dives {
+		fd := &f.dives[i]
+		if fd.userID == userID && !fd.deleted && (latest == nil || fd.StartTime.After(latest.StartTime)) {
+			latest = &fd.Dive
+		}
+	}
+	if latest == nil {
+		return Dive{}, ErrDiveNotFound
+	}
+	return *latest, nil
+}
+
 // Same rules as PostgresStore.DeleteDives: hide each dive, then remove all rows
 // of any file that has no dives left showing
 func (f *fakeStore) DeleteDives(ctx context.Context, userID string, diveIDs []string) (int, []string, error) {
@@ -447,5 +462,25 @@ func TestDeleteDivesBatch(t *testing.T) {
 	}
 	if code, _ := testDeleteBatch(t, r, make([]string, maxDeleteIDs+1)); code != http.StatusBadRequest {
 		t.Errorf("too many ids: got %d, want 400", code)
+	}
+}
+
+func TestGetLatestDive(t *testing.T) {
+	_, r := testServer(true)
+
+	// No dives yet
+	if code := testGet(t, r, "/dive/dives/latest", nil); code != http.StatusNotFound {
+		t.Fatalf("no dives: got %d, want 404", code)
+	}
+
+	// twoDiveUDDF has dives at 10:00 and 14:00: the 14:00 one is the latest, with its samples.
+	// Also checks "latest" isn't treated as a dive ID by the /dives/:id route
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
+	var d Dive
+	if code := testGet(t, r, "/dive/dives/latest", &d); code != http.StatusOK {
+		t.Fatalf("got %d, want 200", code)
+	}
+	if d.StartTime.Hour() != 14 || len(d.Samples) == 0 {
+		t.Errorf("got dive at %v with %d samples, want the 14:00 dive with samples", d.StartTime, len(d.Samples))
 	}
 }
