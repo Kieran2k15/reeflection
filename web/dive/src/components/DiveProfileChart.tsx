@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   Area,
   CartesianGrid,
@@ -15,21 +16,150 @@ import type { Sample } from '../api'
 
 // One point on the chart. Recharts reads fields by name (dataKey="depth")
 type Point = {
+  // x axis
   seconds: number
-  min: number // x axis
-  depth: number // y axis
-  temp?: number // second y axis (right)
+  min: number
+  // y axis
+  depth: number
+  temp?: number
+  pressure?: number
+  ppo2?: number
+  ndl?: number
+}
+
+export type Metric = 'temp' | 'pressure' | 'ppo2' | 'ndl'
+
+export const METRICS: Record<Metric, {
+  label: string
+  axisTitle: string
+  value: (s: Sample) => number | undefined
+  tick: (v: number) => string
+  tooltip: (v: number) => string
+}> = {
+  temp: {
+    label: 'Temperature',
+    axisTitle: 'Temperature (°C)',
+    value: (s) => s.temp_c,
+    tick: (v) => `${v}`,
+    tooltip: (v) => `${Math.round(v)} °C`,
+  },
+  pressure: {
+    label: 'Tank pressure',
+    axisTitle: 'Tank pressure (bar)',
+    value: (s) => s.tank_pressures?.[0]?.pressure_bar,
+    tick: (v) => `${v}`,
+    tooltip: (v) => `${Math.round(v)} bar`,
+  },
+  ppo2: {
+    label: 'PPO2',
+    axisTitle: 'PPO2 (bar)',
+    value: (s) => s.ppo2_bar,
+    tick: (v) => `${Number(v.toFixed(2))}`, // 0.4, or 1.25 when the ticks are closer together
+    tooltip: (v) => `${v.toFixed(2)} bar PPO2`,
+  },
+  ndl: {
+    label: 'NDL',
+    axisTitle: 'NDL (min)',
+    value: (s) => (s.ndl_s != null ? s.ndl_s / 60 : undefined),
+    tick: (v) => `${v}`,
+    tooltip: (v) => `${Math.round(v)} min NDL`,
+  },
+}
+
+// Which metrics this dive actually has data for, e.g. to only offer toggles that would draw something
+export function metricsWithData(samples: Sample[]): Metric[] {
+  return (Object.keys(METRICS) as Metric[]).filter((m) => samples.some((s) => METRICS[m].value(s) != null))
+}
+
+// Store user selection for desired metrics
+const STORED_METRICS_KEY = 'reeflection.chart.metrics'
+
+// Store metrics selection preferences in this browser (localStorage)
+export function useStoredMetricsPreferences(defaults: Metric[]) {
+
+  // A function passed to useState only runs on the first render, so storage is read once, not every render
+  const [metrics, setMetricsPreferences] = useState<Metric[]>(() => readStoredMetricsPreferences() ?? defaults)
+
+  // Same as setMetricsPreferences, but also saves the new choice
+  function update(next: Metric[]) {
+
+    setMetricsPreferences(next)
+    
+    try {
+      localStorage.setItem(STORED_METRICS_KEY, JSON.stringify(next))
+    } catch {
+      // Nothing can be done for now
+    }
+  }
+
+  return [metrics, update] as const
+}
+
+function readStoredMetricsPreferences(): Metric[] | null {
+
+  try {
+
+    const saved: unknown = JSON.parse(localStorage.getItem(STORED_METRICS_KEY) ?? 'null')
+
+    if (!Array.isArray(saved)) return null
+
+    // Keep only names that are still metrics, in case an older version of the app saved something else
+    const known = Object.keys(METRICS)
+
+    return saved.filter((m): m is Metric => known.includes(m))
+
+  } catch {
+    return null
+  }
+}
+
+// On/off buttons for the extra lines, only for metrics this dive has data for.
+// The dot is the line's colour, so the buttons double as the legend.
+// The page keeps the list of metrics that are on (its own state), so each page can pick its default
+export function MetricChips({ samples, metrics, onChange }: {
+  samples: Sample[]
+  metrics: Metric[]
+  onChange: (metrics: Metric[]) => void
+}) {
+
+  // Nothing to toggle without a chart (it needs at least 2 samples to draw a line),
+  // or when the dive has no extra metrics at all (depth only)
+  const available = metricsWithData(samples)
+  
+  if (samples.length < 2 || available.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="chips" role="group" aria-label="Lines on the chart">
+      {available.map((m) => {
+        const on = metrics.includes(m)
+        return (
+          <button
+            key={m}
+            className={`chip ${m}-chip`}
+            aria-pressed={on}
+            onClick={() => onChange(on ? metrics.filter((x) => x !== m) : [...metrics, m])}
+          >
+            {METRICS[m].label}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 // Dive profile chart, drawn with Recharts (https://recharts.org).
-export default function DiveProfileChart({ samples }: { samples: Sample[] }) {
+// metrics: the extra lines to draw over the depth profile, toggled by MetricChips above.
+// An empty list draws the depth profile only
+export default function DiveProfileChart({ samples, metrics = [] }: { samples: Sample[]; metrics?: Metric[] }) {
 
-  const points: Point[] = samples.map((s) => ({
-    seconds: s.t,
-    min: s.t / 60,
-    depth: s.depth_m,
-    temp: s.temp_c,
-  }))
+  const points: Point[] = samples.map((s) => {
+    const p: Point = { seconds: s.t, min: s.t / 60, depth: s.depth_m }
+    // Only the metrics being drawn go into the points, so the tooltip only shows those too
+    for (const m of metrics) p[m] = METRICS[m].value(s)
+    return p
+  })
 
   // Calculate the deepest point in the sample list
   const deepest = points.reduce((a, b) => (b.depth > a.depth ? b : a))
@@ -37,22 +167,34 @@ export default function DiveProfileChart({ samples }: { samples: Sample[] }) {
   // Y-axis scale ticks (depth)
   const depthTicks = roundTicks(deepest.depth, deepest.depth > 30 ? 10 : 5)
 
-  // Y-axis scale ticks (temp)
-  const temps = points.flatMap((p) => (p.temp != null ? [p.temp] : []))
-  const hasTemp = temps.length > 0
-  const tempTicks = hasTemp ? rangeTicks(Math.min(...temps) - 1, Math.max(...temps) + 1) : []
+  // Y-axis scale ticks for each extra metric that has any values.
+  // Temperature keeps its whole-degree ticks, a degree of space above and below.
+  // The others get evenly spaced "nice" ticks over their range
+  const shown = metrics.flatMap((m) => {
+    const values = points.flatMap((p) => (p[m] != null ? [p[m]] : []))
+    if (values.length === 0) return []
+    const ticks = m === 'temp'
+      ? rangeTicks(Math.min(...values) - 1, Math.max(...values) + 1)
+      : niceTicks(Math.min(...values), Math.max(...values))
+    return [{ metric: m, ticks }]
+  })
+
+  // Only show right axist labels when a single metric is selected
+  const showRightAxis = shown.length === 1
 
   // X-axis scale ticks (time)
-  const timeTicks = roundTicks(points[points.length - 1].min, points[points.length - 1].min > 40 ? 10 : 5)
+  // Avoid a gap when the dive doesn't end nicely on a tick
+  const lastMin = points[points.length - 1].min
+  const timeTicks = roundTicks(lastMin, lastMin > 40 ? 10 : 5).filter((t) => t <= lastMin)
 
   return (
-    
+
     <div className="dive-profile-chart">
 
       <ResponsiveContainer width="100%" height={280}>
 
         {/* The chart. Takes array of Points. ComposedChart mixes series types (Area + Line) */}
-        <ComposedChart data={points} margin={{ top: 12, right: hasTemp ? 0 : 16, bottom: 0, left: 0 }}>
+        <ComposedChart data={points} margin={{ top: 12, right: showRightAxis ? 0 : 16, bottom: 4, left: 0 }}>
 
           {/* Vertical + hoizontal grid lines enabled */}
           {/* Horizontal lines follow the depth axis ticks */}
@@ -63,10 +205,11 @@ export default function DiveProfileChart({ samples }: { samples: Sample[] }) {
           <XAxis
             dataKey="min"
             type="number"
-            domain={[0, timeTicks[timeTicks.length - 1]]}
+            domain={[0, lastMin]}
             ticks={timeTicks}
-            tickFormatter={(m: number, i: number) => (i === timeTicks.length - 1 ? `${m} min` : `${m}`)}
             tickLine={false}
+            height={44} // room for the title under the ticks
+            label={{ value: 'Time (min)', position: 'insideBottom', className: 'axis-title' }}
           />
 
           {/* Depth axis (left). See 'Area' below for the values */}
@@ -76,30 +219,35 @@ export default function DiveProfileChart({ samples }: { samples: Sample[] }) {
             domain={[0, depthTicks[depthTicks.length - 1]]}
             ticks={depthTicks}
             interval={0}
-            tickFormatter={(d: number) => `${d} m`}
             tickLine={false}
             axisLine={false}
             width={48}
+            label={{ value: 'Depth (m)', angle: -90, position: 'insideLeft', textAnchor: 'middle', className: 'axis-title' }}
           />
 
-          {/* Temperature axis (right) */}
-          {hasTemp && (
+          {/* Extra metric axes (right). One per metric that's on */}
+          {/* Only drawn when there's just one selected (see showRightAxis) */}
+          {/* Title and ticks are in the line's colour */}
+          {shown.map(({ metric, ticks }) => (
             <YAxis
-              yAxisId="temp"
+              key={metric}
+              yAxisId={metric}
               orientation="right"
-              domain={[tempTicks[0], tempTicks[tempTicks.length - 1]]}
-              ticks={tempTicks}
+              hide={!showRightAxis}
+              domain={[ticks[0], ticks[ticks.length - 1]]}
+              ticks={ticks}
               interval={0}
-              tick={{ className: 'temp-tick' }}
-              tickFormatter={(t: number) => `${t}°`}
+              tick={{ className: `${metric}-tick` }}
+              tickFormatter={METRICS[metric].tick}
               tickLine={false}
               axisLine={false}
-              width={40}
+              width={52}
+              label={{ value: METRICS[metric].axisTitle, angle: 90, position: 'insideRight', textAnchor: 'middle', className: `axis-title ${metric}-tick` }}
             />
-          )}
+          ))}
 
           {/* Hover tooltip on the chart which displays dive profile information for a specific point */}
-          <Tooltip content={(props) => <DiveTooltip {...props} />} />
+          <Tooltip content={(props) => <DiveTooltip {...props} metrics={metrics} />} />
 
           {/* The profile chart itself*/}
           <Area
@@ -112,19 +260,20 @@ export default function DiveProfileChart({ samples }: { samples: Sample[] }) {
             isAnimationActive={true}
           />
 
-          {/* Temperature line. Thinner than the profile, so depth stays the main thing */}
-          {hasTemp && (
+          {/* Extra metric lines */}
+          {shown.map(({ metric }) => (
             <Line
-              yAxisId="temp"
+              key={metric}
+              yAxisId={metric}
               type="monotone"
-              dataKey="temp"
+              dataKey={metric}
               strokeWidth={1.5}
               dot={false}
               activeDot={false}
-              connectNulls // skip samples with no temperature instead of breaking the line
-              className="temp-line"
+              connectNulls
+              className={`${metric}-line`}
             />
-          )}
+          ))}
 
           {/* Deepest point dot. Following the depth line because that's the most relevant and will always be displayed */}
           <ReferenceDot
@@ -170,8 +319,28 @@ function rangeTicks(min: number, max: number) {
   return ticks
 }
 
+// Ticks for any range, at a "nice" step (1, 2 or 5 times a power of ten) aiming for 4 gaps
+// Tank pressure range 60-200 bar, then step 50 (50, 100, 150, 200) 
+// PPO2 range is 0.21-1.1, then step 0.2 (0.2 ... 1.2)
+function niceTicks(min: number, max: number) {
+
+  const span = Math.max(max - min, 1e-6) // a flat line still gets one step
+  const rough = span / 4
+  const power = 10 ** Math.floor(Math.log10(rough))
+  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough)!
+  const start = Math.floor(min / step) * step
+  const end = Math.ceil(max / step) * step
+  const ticks: number[] = []
+  
+  for (let i = 0; start + i * step <= end + step / 2; i++) {
+    ticks.push(Number((start + i * step).toFixed(6)))
+  }
+
+  return ticks
+}
+
 // Hover tooltip for dive profile data at a specific point
-function DiveTooltip({ active, payload }: TooltipContentProps) {
+function DiveTooltip({ active, payload, metrics }: TooltipContentProps & { metrics: Metric[] }) {
 
   if (!active || !payload?.length) return null
 
@@ -180,7 +349,6 @@ function DiveTooltip({ active, payload }: TooltipContentProps) {
   const min = Math.floor(p.seconds / 60)
   const sec = p.seconds % 60
   const depth = p.depth.toFixed(1)
-  const temp = p.temp != null ? Math.round(p.temp) : null
 
   const clockString = `${min}:${String(sec).padStart(2, '0')}`
 
@@ -188,7 +356,11 @@ function DiveTooltip({ active, payload }: TooltipContentProps) {
     <div className="chart-tooltip">
       <div className="muted">{clockString}</div>
       <div className="chart-tooltip-value">{depth} m</div>
-      {temp != null && <div className="muted">{temp} °C</div>}
+      {/* Show all visible metrics int ooltip, colour coded to that particular metric*/}
+      {metrics.map((m) => {
+        const v = p[m]
+        return v != null && <div key={m} className={`${m}-text`}>{METRICS[m].tooltip(v)}</div>
+      })}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getDive, type Dive } from '../api'
-import DiveProfileChart from '../components/DiveProfileChart'
+import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
 import DiveStats from '../components/DiveStats'
 import { formatDate, formatSource, formatTime } from '../format'
 
@@ -13,6 +13,9 @@ export default function DivePage() {
   // undefined = loading, null = not found
   const [dive, setDive] = useState<Dive | null | undefined>(undefined)
   const [error, setError] = useState('')
+
+  // Toggle display of extra data in the dive profile chart
+  const [metrics, setMetrics] = useStoredMetricsPreferences([])
 
   // Update page if dive ID changes
   useEffect(() => {
@@ -74,10 +77,15 @@ export default function DivePage() {
 
       {/* The dive chart */}
       <section className="panel">
-        <h2>Dive profile</h2>
-        {samples.length > 1
-          ? <DiveProfileChart samples={samples} />
-          : <p className="muted">This log has no samples recorded.</p>}
+        <div className="panel-head">
+          <h2>Dive profile</h2>
+
+          {/* On/off buttons for the extra lines */}
+          <MetricChips samples={samples} metrics={metrics} onChange={setMetrics} />
+        </div>
+
+        {/* Only show if there us sample data */}
+        {samples.length > 1 ? <DiveProfileChart samples={samples} metrics={metrics} /> : <p className="muted">This log has no samples recorded.</p>}
       </section>
     </>
   )

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { getLatestDive, type Dive } from '../api'
-import DiveProfileChart from './DiveProfileChart'
+import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from './DiveProfileChart'
 import DiveStats from './DiveStats'
 import { formatDate, formatSource, formatTime } from '../format'
 
@@ -12,6 +12,9 @@ export default function LatestDivePanel() {
   // undefined = loading, null = no dives
   const [dive, setDive] = useState<Dive | null | undefined>(undefined)
   const [error, setError] = useState('')
+
+  // Extra lines drawn on the chart.
+  const [metrics, setMetricsPreferences] = useStoredMetricsPreferences([])
 
   useEffect(() => {
 
@@ -63,8 +66,11 @@ export default function LatestDivePanel() {
       {/* Stats for the dive (depth, temp etc) */}
       <DiveStats dive={dive} />
 
+      {/* On/off buttons for extra dive data. Won't appear if there is no data */}
+      <MetricChips samples={samples} metrics={metrics} onChange={setMetricsPreferences} />
+
       {/* Dive profile chart if the dive contains samples*/}
-      {samples.length > 1 ? <DiveProfileChart samples={samples} /> : <p className="muted">This dive log has no depth data recorded.</p>}
+      {samples.length > 1 ? <DiveProfileChart samples={samples} metrics={metrics} /> : <p className="muted">This dive log has no depth data recorded.</p>}
     </section>
   )
 }
