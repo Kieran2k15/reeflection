@@ -43,6 +43,10 @@ export default function App() {
     return <SignIn />
   }
 
+  // Read-only session
+  // Used to show/hide UI elements
+  const readOnly = user.read_only === true
+
   return (
     <>
       {/* HEADER */}
@@ -57,7 +61,7 @@ export default function App() {
           <nav className="nav">
             <NavLink to="/summary">Summary</NavLink>
             <NavLink to="/dives">Dives</NavLink>
-            <NavLink to="/upload">Upload</NavLink>
+            {!readOnly && <NavLink to="/upload">Upload</NavLink>}
           </nav>
 
           {/* ACCOUNT INFO */}
@@ -75,9 +79,9 @@ export default function App() {
           {/* Home goes to the Summary page */}
           <Route path="/" element={<Navigate to="/summary" replace />} />
           <Route path="/summary" element={<Summary user={user} />} />
-          <Route path="/dives" element={<DiveList />} />
+          <Route path="/dives" element={<DiveList readOnly={readOnly} />} />
           <Route path="/dives/:id" element={<DivePage />} />
-          <Route path="/upload" element={<Upload />} />
+          <Route path="/upload" element={readOnly ? <Navigate to="/summary" replace /> : <Upload />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

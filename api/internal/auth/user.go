@@ -20,6 +20,7 @@ type User struct {
 	RktubeID string `json:"rktube_id"`
 	Email    string `json:"email"`
 	Name     string `json:"name"`
+	ReadOnly bool   `json:"read_only,omitempty"`
 }
 
 // Checks for valid session cookie (User struct), sets user key if signed in
@@ -36,6 +37,20 @@ func (a *Auth) RequireUser() gin.HandlerFunc {
 		}
 
 		SetUser(c, u)
+		c.Next()
+	}
+}
+
+// Checks ReadOnly flag to block write access
+func RequireWritable() gin.HandlerFunc {
+
+	return func(c *gin.Context) {
+
+		if CurrentUser(c).ReadOnly {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "this session is read-only"})
+			return
+		}
+
 		c.Next()
 	}
 }

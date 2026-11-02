@@ -54,13 +54,18 @@ func New(fileStore FileStore, diveStore DiveStore) *Handler {
 
 // Register the dive routes
 func (h *Handler) Register(rg *gin.RouterGroup, requireUser gin.HandlerFunc) {
+
+	// All of these require a user
 	rg.Use(requireUser)
-	rg.POST("/upload", h.upload)
+
 	rg.GET("/dives", h.listDives)
 	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)
-	rg.DELETE("/dives/:id", h.deleteDive)
-	rg.POST("/dives/delete", h.deleteDives)
+
+	// Some routes that change data also need a writable session
+	rg.POST("/upload", auth.RequireWritable(), h.upload)
+	rg.DELETE("/dives/:id", auth.RequireWritable(), h.deleteDive)
+	rg.POST("/dives/delete", auth.RequireWritable(), h.deleteDives)
 }
 
 // UploadResult reports what happened to each uploaded file.

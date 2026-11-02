@@ -28,7 +28,7 @@ const SORT_COLUMNS: Record<SortKey, {
 }
 
 // Home page: every dive in a table, newest first
-export default function DiveList() {
+export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
 
   // Array of Dive type, stores retrieved dives
   // null = still loading
@@ -130,7 +130,7 @@ export default function DiveList() {
     return (
       <div className="empty">
         <p>No dives yet</p>
-        <Link className="button" to="/upload">Upload a dive log</Link>
+        {!readOnly && <Link className="button" to="/upload">Upload a dive log</Link>}
       </div>
     )
   }
@@ -189,17 +189,19 @@ export default function DiveList() {
                   </th>
                 )
               })}
-              {/* Dive selection column */}
-              <th className="row-select">
-                <input
-                  type="checkbox"
-                  aria-label="Select all dives"
-                  title="Select all"
-                  checked={allSelected}
-                  ref={(el) => { if (el) el.indeterminate = someSelected }}
-                  onChange={toggleAll}
-                />
-              </th>
+              {/* Dive selection column, for deleting. Hidden for read-only sessions */}
+              {!readOnly && (
+                <th className="row-select">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all dives"
+                    title="Select all"
+                    checked={allSelected}
+                    ref={(el) => { if (el) el.indeterminate = someSelected }}
+                    onChange={toggleAll}
+                  />
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -215,14 +217,16 @@ export default function DiveList() {
                 <td className="num">{formatDuration(d.duration_seconds)}</td>
                 <td className="num">{formatTemp(d.min_temp_c)}</td>
                 <td className="muted">{formatSource(d.format)}</td>
-                <td className="row-select">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select dive on ${formatDate(d.start_time)} at ${formatTime(d.start_time)}`}
-                    checked={selected.has(d.id)}
-                    onChange={() => toggleOne(d.id)}
-                  />
-                </td>
+                {!readOnly && (
+                  <td className="row-select">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select dive on ${formatDate(d.start_time)} at ${formatTime(d.start_time)}`}
+                      checked={selected.has(d.id)}
+                      onChange={() => toggleOne(d.id)}
+                    />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

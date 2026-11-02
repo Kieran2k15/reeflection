@@ -46,7 +46,7 @@ export default function Summary({ user }: { user: User }) {
     return (
       <div className="empty">
         <p>No dives yet</p>
-        <Link className="button" to="/upload">Upload a dive log</Link>
+        {!user.read_only && <Link className="button" to="/upload">Upload a dive log</Link>}
       </div>
     )
   }

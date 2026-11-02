@@ -19,6 +19,7 @@ export type User = {
   rktube_id: string
   email: string
   name: string
+  read_only?: boolean
 }
 
 // Dive sampes

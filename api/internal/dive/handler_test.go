@@ -157,21 +157,27 @@ func (f *fakeStore) DeleteFile(ctx context.Context, key string) error {
 // testServer builds the dive routes with a fake store, and a fake
 // "signed-in" middleware that sets the same user the auth package would.
 func testServer(signedIn bool) (*fakeStore, *gin.Engine) {
-	gin.SetMode(gin.TestMode)
 	store := &fakeStore{saved: map[string][]byte{}}
+	return store, testRouter(store, signedIn, testUser)
+}
+
+// testRouter builds the dive routes on an existing store, signed in as user.
+// Lets a test look at the same dives as a different session (e.g. a read-only one)
+func testRouter(store *fakeStore, signedIn bool, user auth.User) *gin.Engine {
+	gin.SetMode(gin.TestMode)
 
 	fakeAuth := func(c *gin.Context) {
 		if !signedIn {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "not signed in"})
 			return
 		}
-		auth.SetUser(c, testUser)
+		auth.SetUser(c, user)
 		c.Next()
 	}
 
 	r := gin.New()
 	New(store, store).Register(r.Group("/dive"), fakeAuth)
-	return store, r
+	return r
 }
 
 // upload sends a multipart request with the given files
@@ -482,5 +488,55 @@ func TestGetLatestDive(t *testing.T) {
 	}
 	if d.StartTime.Hour() != 14 || len(d.Samples) == 0 {
 		t.Errorf("got dive at %v with %d samples, want the 14:00 dive with samples", d.StartTime, len(d.Samples))
+	}
+}
+
+// A read-only session can look at dives but every route that changes data is refused,
+// and nothing changes
+func TestReadOnlySessionCantChangeAnything(t *testing.T) {
+
+	// Some dives to look at, saved by the normal session
+	store, r := testServer(true)
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
+	var list []Dive
+	testGet(t, r, "/dive/dives", &list)
+
+	// Same dives, read-only session
+	readOnly := testUser
+	readOnly.ReadOnly = true
+	ro := testRouter(store, true, readOnly)
+
+	// Can look
+	if code := testGet(t, ro, "/dive/dives", nil); code != http.StatusOK {
+		t.Errorf("list: got %d, want 200", code)
+	}
+	if code := testGet(t, ro, "/dive/dives/"+list[0].ID, nil); code != http.StatusOK {
+		t.Errorf("get: got %d, want 200", code)
+	}
+
+	// Can't change
+	files := len(store.saved)
+	upload := httptest.NewRequest(http.MethodPost, "/dive/upload", nil)
+	w := httptest.NewRecorder()
+	ro.ServeHTTP(w, upload)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("upload: got %d, want 403", w.Code)
+	}
+	if code := testDelete(ro, "/dive/dives/"+list[0].ID); code != http.StatusForbidden {
+		t.Errorf("delete: got %d, want 403", code)
+	}
+	batch := httptest.NewRequest(http.MethodPost, "/dive/dives/delete", strings.NewReader(`{"ids":["`+list[0].ID+`"]}`))
+	batch.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	ro.ServeHTTP(w, batch)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("batch delete: got %d, want 403", w.Code)
+	}
+
+	// Nothing changed
+	var after []Dive
+	testGet(t, r, "/dive/dives", &after)
+	if len(after) != len(list) || len(store.saved) != files {
+		t.Errorf("got %d dives and %d files after, want %d and %d", len(after), len(store.saved), len(list), files)
 	}
 }

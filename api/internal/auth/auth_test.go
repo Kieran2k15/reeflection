@@ -250,3 +250,37 @@ func TestCookieSignedWithAnotherKeyIsRejected(t *testing.T) {
 		t.Fatalf("got %d, want 401", w.Code)
 	}
 }
+
+// Sends a POST, returns the response
+func post(r *gin.Engine, path string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, path, nil))
+	return w
+}
+
+func TestRequireWritable(t *testing.T) {
+
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name string
+		user User
+		want int
+	}{
+		{"normal session can change things", User{RktubeID: "123"}, http.StatusOK},
+		{"read-only session can't", User{RktubeID: "123", ReadOnly: true}, http.StatusForbidden},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+
+			r := gin.New()
+			setUser := func(c *gin.Context) { SetUser(c, tt.user) }
+			r.POST("/change", setUser, RequireWritable(), func(c *gin.Context) { c.Status(http.StatusOK) })
+
+			if w := post(r, "/change"); w.Code != tt.want {
+				t.Fatalf("got %d, want %d", w.Code, tt.want)
+			}
+		})
+	}
+}
