@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { listDives, type Dive, type User } from '../api'
 import LatestDivePanel from '../components/LatestDivePanel'
-import { formatDate, formatDepth, formatDuration, formatHours, formatTemp } from '../format'
+import { formatDate, formatDepth, formatDuration, formatHours, formatTemp, firstName } from '../format'
 
 // 20 min dive threshold constant
 const COUNTED_DIVE_SECONDS = 20 * 60
@@ -65,7 +65,7 @@ export default function Summary({ user }: { user: User }) {
     <>
       {/* Page header*/}
       <div className="page-head">
-        <h1>Welcome back, {user.name}</h1>
+        <h1>Welcome back, {firstName(user.name)}</h1>
       </div>
 
       {/* Global dive stats */}

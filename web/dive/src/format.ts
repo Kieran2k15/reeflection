@@ -31,6 +31,11 @@ export function formatHours(seconds: number) {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
+// Split the username and return the first word
+export function firstName(name: string) {
+  return name.trim().split(/\s+/)[0] || name
+}
+
 // File format to something readable
 export function formatSource(format: string) {
   switch (format) {
