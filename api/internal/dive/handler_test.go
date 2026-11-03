@@ -175,8 +175,19 @@ func testRouter(store *fakeStore, signedIn bool, user auth.User) *gin.Engine {
 		c.Next()
 	}
 
+	// Stands in for auth.ResolveOwner: whose dives (the user in the URL, or your own), and whether you can change them.
+	// The real permission rules are tested in the auth package (access_test.go)
+	fakeResolveOwner := func(c *gin.Context) {
+		owner := c.Query(auth.OwnerParam)
+		if owner == "" {
+			owner = user.RktubeID
+		}
+		auth.SetAccess(c, owner, !user.ReadOnly)
+		c.Next()
+	}
+
 	r := gin.New()
-	New(store, store).Register(r.Group("/dive"), fakeAuth)
+	New(store, store).Register(r.Group("/dive"), fakeAuth, fakeResolveOwner)
 	return r
 }
 
@@ -190,7 +201,7 @@ func testUpload(r *gin.Engine, files map[string][]byte) *httptest.ResponseRecord
 	}
 	mw.Close()
 
-	req := httptest.NewRequest(http.MethodPost, "/dive/upload", &body)
+	req := httptest.NewRequest(http.MethodPost, "/dive/dives/upload", &body)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
@@ -516,7 +527,7 @@ func TestReadOnlySessionCantChangeAnything(t *testing.T) {
 
 	// Can't change
 	files := len(store.saved)
-	upload := httptest.NewRequest(http.MethodPost, "/dive/upload", nil)
+	upload := httptest.NewRequest(http.MethodPost, "/dive/dives/upload", nil)
 	w := httptest.NewRecorder()
 	ro.ServeHTTP(w, upload)
 	if w.Code != http.StatusForbidden {
@@ -538,5 +549,51 @@ func TestReadOnlySessionCantChangeAnything(t *testing.T) {
 	testGet(t, r, "/dive/dives", &after)
 	if len(after) != len(list) || len(store.saved) != files {
 		t.Errorf("got %d dives and %d files after, want %d and %d", len(after), len(store.saved), len(list), files)
+	}
+}
+
+// The same routes work on another user's dives with ?user=<id> (e.g. an admin loading the demo account):
+// uploads go into that user's account and their folder in S3, and your own dives are untouched
+func TestAnotherUsersDives(t *testing.T) {
+
+	store, r := testServer(true)
+
+	// Upload into user-456's account
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, _ := mw.CreateFormFile("files", "two.uddf")
+	fw.Write(twoDiveUDDF)
+	mw.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/dive/dives/upload?user=user-456", &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	results := uploadResults(t, w)
+	if len(results) != 1 || !strings.HasPrefix(results[0].Key, "uploads/user-456/") {
+		t.Fatalf("got %+v, want the file stored under uploads/user-456/", results)
+	}
+	if _, ok := store.saved[results[0].Key]; !ok {
+		t.Fatalf("file %s not saved", results[0].Key)
+	}
+
+	// Their dives are there, and yours are still empty
+	var theirs, yours []Dive
+	testGet(t, r, "/dive/dives?user=user-456", &theirs)
+	testGet(t, r, "/dive/dives", &yours)
+	if len(theirs) != 2 || len(yours) != 0 {
+		t.Fatalf("got %d of theirs and %d of yours, want 2 and 0", len(theirs), len(yours))
+	}
+
+	// And the other routes work on their dives too
+	if code := testGet(t, r, "/dive/dives/"+theirs[0].ID+"?user=user-456", nil); code != http.StatusOK {
+		t.Errorf("get their dive: got %d, want 200", code)
+	}
+	if code := testGet(t, r, "/dive/dives/"+theirs[0].ID, nil); code != http.StatusNotFound {
+		t.Errorf("their dive as yours: got %d, want 404", code)
+	}
+	if code := testDelete(r, "/dive/dives/"+theirs[0].ID+"?user=user-456"); code != http.StatusNoContent {
+		t.Errorf("delete their dive: got %d, want 204", code)
 	}
 }

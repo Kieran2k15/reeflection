@@ -116,3 +116,20 @@ func TestLoadConfigReportsAllProblems(t *testing.T) {
 		}
 	}
 }
+
+// ADMIN_USER_IDS is a comma separated list of user IDs. Spaces and capitals are fine
+func TestLoadConfigAdmins(t *testing.T) {
+
+	env := signInEnv()
+	env["ADMIN_USER_IDS"] = "2AD4B2E2-D15F-4798-AC34-D44518BD471F, 00000000-0000-0000-5afe-00000000dec0,"
+
+	cfg, err := loadConfig(getenvFrom(env))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"2ad4b2e2-d15f-4798-ac34-d44518bd471f", "00000000-0000-0000-5afe-00000000dec0"}
+	if !slices.Equal(cfg.AdminUserIDs, want) {
+		t.Fatalf("got %v, want %v", cfg.AdminUserIDs, want)
+	}
+}

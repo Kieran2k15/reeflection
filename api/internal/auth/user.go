@@ -44,20 +44,6 @@ func (a *Auth) RequireUser() gin.HandlerFunc {
 	}
 }
 
-// Checks ReadOnly flag to block write access
-func RequireWritable() gin.HandlerFunc {
-
-	return func(c *gin.Context) {
-
-		if CurrentUser(c).ReadOnly {
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "this session is read-only"})
-			return
-		}
-
-		c.Next()
-	}
-}
-
 // Marks the request as signed in as u.
 // Used by RequireUser, and by other packages' tests to fake a signed-in user.
 func SetUser(c *gin.Context, u User) {

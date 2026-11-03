@@ -28,6 +28,9 @@ type config struct {
 	// Frontends sign-in can send the browser back to (ex https://dive.rktube.io)
 	FrontendURLs []string // FRONTEND_URLS
 
+	// List of admin user IDs
+	AdminUserIDs []string // ADMIN_USER_IDS
+
 	// Dive APIs (/dive/*). Turned on by DIVE_BUCKET (coming from rktube.service)
 	DiveBucket string // DIVE_BUCKET, S3 bucket for the original uploaded files
 }
@@ -110,6 +113,17 @@ func loadConfig(getenv func(string) string) (config, error) {
 		}
 
 		cfg.FrontendURLs = append(cfg.FrontendURLs, f)
+	}
+
+	// Admin list, defined in rktube.service
+	for _, id := range strings.Split(getenv("ADMIN_USER_IDS"), ",") {
+
+		id = strings.ToLower(strings.TrimSpace(id))
+		if id == "" {
+			continue
+		}
+
+		cfg.AdminUserIDs = append(cfg.AdminUserIDs, id)
 	}
 
 	// Dive data belongs to a user, so the dive APIs need sign-in turned on

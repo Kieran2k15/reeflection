@@ -85,6 +85,7 @@ func run() error {
 			SessionKey:         cfg.SessionKey,
 			Users:              users.NewStore(pool), // Wrapper around db w/ users table, passed into auth
 			Frontends:          cfg.FrontendURLs,
+			Admins:             cfg.AdminUserIDs,
 		})
 
 		if err != nil {
@@ -111,7 +112,7 @@ func run() error {
 
 			// Dive package handles /dive endpoints
 			diveHandler := dive.New(fileStore, diveStore)
-			diveHandler.Register(r.Group("/dive"), a.RequireUser())
+			diveHandler.Register(r.Group("/dive"), a.RequireUser(), a.ResolveOwner())
 
 		} else {
 			log.Printf("WARNING main DIVE_BUCKET env var not available, dive APIs disabled")

@@ -93,7 +93,7 @@ expect_header "CORS Vary: Origin" Vary "*Origin*" -H "Origin: $FRONTEND" "$API/h
 
 # Preflight, the browser asks before a POST with a JSON body
 expect_status "preflight from frontend" 204 -X OPTIONS \
-  -H "Origin: $FRONTEND" -H "Access-Control-Request-Method: POST" "$API/dive/upload"
+  -H "Origin: $FRONTEND" -H "Access-Control-Request-Method: POST" "$API/dive/dives/upload"
 
 # Bad origins: no sign-in redirect, no CORS headers, no preflight approval.
 # The origin is in each check's name, so a failure says which one
@@ -102,7 +102,7 @@ for o in "${BAD_ORIGINS[@]}"; do
     -G --data-urlencode "return_to=$o/" "$API/auth/google/login"
   expect_header "CORS blocks $o" Access-Control-Allow-Origin "" -H "Origin: $o" "$API/healthz"
   expect_header "preflight blocks $o" Access-Control-Allow-Origin "" -X OPTIONS \
-    -H "Origin: $o" -H "Access-Control-Request-Method: POST" "$API/dive/upload"
+    -H "Origin: $o" -H "Access-Control-Request-Method: POST" "$API/dive/dives/upload"
   expect_status "demo sign-in rejects $o" 403 -X POST -H "Origin: $o" "$API/auth/demo"
 done
 
@@ -118,7 +118,7 @@ expect_body "demo sign-in" '"read_only":true' -X POST -H "Origin: $FRONTEND" -c 
 # With the demo cookie (-b): signed in and read-only, can read dives, can't change anything
 expect_body "demo session is read-only" '"read_only":true' -b "$JAR" "$API/auth/me"
 expect_status "demo can list dives" 200 -b "$JAR" "$API/dive/dives"
-expect_status "demo can't upload" 403 -X POST -b "$JAR" "$API/dive/upload"
+expect_status "demo can't upload" 403 -X POST -b "$JAR" "$API/dive/dives/upload"
 expect_status "demo can't delete" 403 -X POST -b "$JAR" -H "Content-Type: application/json" \
   -d '{"ids":["00000000-0000-0000-0000-000000000000"]}' "$API/dive/dives/delete"
 

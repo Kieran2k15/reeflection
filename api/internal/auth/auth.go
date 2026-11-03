@@ -39,6 +39,7 @@ type Config struct {
 	SessionKey         []byte // for signing, generated in scripts/setup.sh and passed in
 	Users              Users  // finds or creates the rktube user at sign-in (users.Store)
 	Frontends          []string
+	Admins             []string // list of admin user IDs
 }
 
 type Auth struct {
@@ -47,6 +48,7 @@ type Auth struct {
 	secure           bool
 	users            Users
 	frontends        map[string]bool
+	admins           map[string]bool
 }
 
 func New(cfg Config) (*Auth, error) {
@@ -65,12 +67,18 @@ func New(cfg Config) (*Auth, error) {
 		frontends[strings.ToLower(f)] = true
 	}
 
+	admins := map[string]bool{}
+	for _, id := range cfg.Admins {
+		admins[id] = true
+	}
+
 	return &Auth{
 		googleAuthConfig: newGoogleConfig(cfg),
 		cookies:          securecookie.New(cfg.SessionKey, nil),
 		secure:           len(cfg.BaseURL) >= 8 && cfg.BaseURL[:8] == "https://",
 		users:            cfg.Users,
 		frontends:        frontends,
+		admins:           admins,
 	}, nil
 }
 

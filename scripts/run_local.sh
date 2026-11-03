@@ -144,10 +144,16 @@ fi
 # Local frontends for sign in return, comma separated
 FRONTEND_URLS=${FRONTEND_URLS:-http://localhost:5173}
 
+# Configure admin user IDs
+# None by default.
+# To add an admin user, use this:
+# ADMIN_USER_IDS=<your local user ID, from /auth/me> ./scripts/run_local.sh
+ADMIN_USER_IDS=${ADMIN_USER_IDS:-}
+
 # Region for the AWS SDK
 AWS_REGION=${AWS_REGION:-$AWS_DEFAULT_REGION}
 
-export GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_KEY DATABASE_URL DIVE_BUCKET AWS_REGION FRONTEND_URLS
+export GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SESSION_KEY DATABASE_URL DIVE_BUCKET AWS_REGION FRONTEND_URLS ADMIN_USER_IDS
 
 # STEP 3 - Frontend dev server, in the background (skipped with --api)
 if [[ $API_ONLY == 0 ]]; then

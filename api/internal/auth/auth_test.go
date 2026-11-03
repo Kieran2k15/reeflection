@@ -41,6 +41,7 @@ func testServer(t *testing.T) (*Auth, *gin.Engine) {
 		SessionKey:     []byte("0123456789abcdef0123456789abcdef"),
 		Users:          fakeUsers{},
 		Frontends:      []string{"https://dive.example.com", "http://localhost:5173"},
+		Admins:         []string{"admin-1"},
 	})
 
 	if err != nil {
@@ -278,33 +279,6 @@ func postFrom(r *gin.Engine, path, origin string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	return w
-}
-
-func TestRequireWritable(t *testing.T) {
-
-	gin.SetMode(gin.TestMode)
-
-	tests := []struct {
-		name string
-		user User
-		want int
-	}{
-		{"normal session can change things", User{RktubeID: "123"}, http.StatusOK},
-		{"read-only session can't", User{RktubeID: "123", ReadOnly: true}, http.StatusForbidden},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-
-			r := gin.New()
-			setUser := func(c *gin.Context) { SetUser(c, tt.user) }
-			r.POST("/change", setUser, RequireWritable(), func(c *gin.Context) { c.Status(http.StatusOK) })
-
-			if w := post(r, "/change"); w.Code != tt.want {
-				t.Fatalf("got %d, want %d", w.Code, tt.want)
-			}
-		})
-	}
 }
 
 // The demo signs in as the demo account, read-only, with the name from the database

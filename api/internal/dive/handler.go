@@ -53,17 +53,20 @@ func New(fileStore FileStore, diveStore DiveStore) *Handler {
 }
 
 // Register the dive routes
-func (h *Handler) Register(rg *gin.RouterGroup, requireUser gin.HandlerFunc) {
+// requireUser: the request must be signed in
+// resolveOwner: works out whose dives the request is about, and checks access
+func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.HandlerFunc) {
 
-	// All of these require a user
-	rg.Use(requireUser)
+	// All of these require a user, and work on the owner's dives (auth.Owner): your own (/dive/dives),
+	// or another user's (/dive/dives?user=<id>) for those allowed to see them, e.g. an admin loading the demo account
+	rg.Use(requireUser, resolveOwner)
 
 	rg.GET("/dives", h.listDives)
 	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)
 
-	// Some routes that change data also need a writable session
-	rg.POST("/upload", auth.RequireWritable(), h.upload)
+	// Some routes that change data also need permission to change the owner's data
+	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
 	rg.DELETE("/dives/:id", auth.RequireWritable(), h.deleteDive)
 	rg.POST("/dives/delete", auth.RequireWritable(), h.deleteDives)
 }
@@ -79,12 +82,13 @@ type UploadResult struct {
 	Error    string `json:"error,omitempty"`
 }
 
-// ENDPOINT: POST /dive/upload
+// ENDPOINT: POST /dive/dives/upload
 // Accepts one or more files in a multipart form field named "files"
 // Each file is identified by its contents and stored unchanged.
 func (h *Handler) upload(c *gin.Context) {
 
-	user := auth.CurrentUser(c)
+	// The dives go into the owner's account. Normally the signed in user, unless this is an admin
+	ownerID := auth.Owner(c)
 
 	// Reject oversized requests before reading them
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxRequestBytes)
@@ -131,7 +135,7 @@ func (h *Handler) upload(c *gin.Context) {
 
 		// Name the file by a hash of its contents to avoid duplicates
 		sum := sha256.Sum256(data)
-		res.Key = "uploads/" + user.RktubeID + "/" + hex.EncodeToString(sum[:]) + "." + string(res.Format)
+		res.Key = "uploads/" + ownerID + "/" + hex.EncodeToString(sum[:]) + "." + string(res.Format)
 
 		// Save to S3
 		err = h.fileStore.SaveFile(c.Request.Context(), res.Key, data, res.Format.ContentType())
@@ -150,7 +154,7 @@ func (h *Handler) upload(c *gin.Context) {
 
 		// Read the dives out of the file and save them. Also done for duplicates,
 		// so files uploaded before dives were saved get their dives too.
-		res.Dives, res.Error = h.parseAndSaveDives(c.Request.Context(), user.RktubeID, res, data)
+		res.Dives, res.Error = h.parseAndSaveDives(c.Request.Context(), ownerID, res, data)
 
 		results = append(results, res)
 	}
@@ -186,7 +190,7 @@ func (h *Handler) parseAndSaveDives(ctx context.Context, userID string, res Uplo
 // The signed-in user's dives, newest first, without samples
 func (h *Handler) listDives(c *gin.Context) {
 
-	dives, err := h.diveStore.ListDives(c.Request.Context(), auth.CurrentUser(c).RktubeID)
+	dives, err := h.diveStore.ListDives(c.Request.Context(), auth.Owner(c))
 	if err != nil {
 		log.Printf("ERROR dive list dives failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load dives"})
@@ -200,7 +204,7 @@ func (h *Handler) listDives(c *gin.Context) {
 // One of the signed-in user's dives, with its samples (the depth profile)
 func (h *Handler) getDive(c *gin.Context) {
 
-	d, err := h.diveStore.GetDive(c.Request.Context(), auth.CurrentUser(c).RktubeID, c.Param("id"))
+	d, err := h.diveStore.GetDive(c.Request.Context(), auth.Owner(c), c.Param("id"))
 
 	if errors.Is(err, ErrDiveNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})
@@ -221,7 +225,7 @@ func (h *Handler) getDive(c *gin.Context) {
 func (h *Handler) getLatestDive(c *gin.Context) {
 
 	// The store picks the latest dive (newest start time) and loads its samples
-	d, err := h.diveStore.GetLatestDive(c.Request.Context(), auth.CurrentUser(c).RktubeID)
+	d, err := h.diveStore.GetLatestDive(c.Request.Context(), auth.Owner(c))
 
 	// No dives yet
 	if errors.Is(err, ErrDiveNotFound) {
@@ -242,7 +246,7 @@ func (h *Handler) getLatestDive(c *gin.Context) {
 // Deletes one of the signed-in user's dives.
 func (h *Handler) deleteDive(c *gin.Context) {
 
-	deletedCount, err := h.deleteInternal(c.Request.Context(), auth.CurrentUser(c).RktubeID, []string{c.Param("id")})
+	deletedCount, err := h.deleteInternal(c.Request.Context(), auth.Owner(c), []string{c.Param("id")})
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not delete dive"})
@@ -272,7 +276,7 @@ func (h *Handler) deleteDives(c *gin.Context) {
 		return
 	}
 
-	deleted, err := h.deleteInternal(c.Request.Context(), auth.CurrentUser(c).RktubeID, req.IDs)
+	deleted, err := h.deleteInternal(c.Request.Context(), auth.Owner(c), req.IDs)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not delete dives"})
 		return

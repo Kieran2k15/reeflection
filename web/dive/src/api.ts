@@ -45,7 +45,7 @@ export type Dive = {
   samples?: Sample[]
 }
 
-// POST /dive/upload
+// POST /dive/dives/upload
 // returns once per file
 export type UploadResult = {
   filename: string
@@ -132,7 +132,7 @@ export async function deleteDives(ids: string[]): Promise<number> {
 }
 
 // multipart/form-data upload
-// ex. curl -b "$COOKIE" https://api.rktube.io/dive/upload -F "files=@dive.fit" -F "files=@dive.uddf"
+// ex. curl -b "$COOKIE" https://api.rktube.io/dive/dives/upload -F "files=@dive.fit" -F "files=@dive.uddf"
 export async function uploadFiles(files: File[]): Promise<UploadResult[]> {
 
   const form = new FormData()
@@ -141,7 +141,7 @@ export async function uploadFiles(files: File[]): Promise<UploadResult[]> {
     form.append('files', f)
   }
 
-  const res = await apiFetch('/dive/upload', { method: 'POST', body: form })
+  const res = await apiFetch('/dive/dives/upload', { method: 'POST', body: form })
 
   if (!res.ok) throw await failure(res)
   
