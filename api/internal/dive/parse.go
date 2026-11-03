@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/muktihari/fit/decoder"
+	"github.com/muktihari/fit/kit/semicircles"
 	"github.com/muktihari/fit/profile/basetype"
 	"github.com/muktihari/fit/profile/filedef"
 )
@@ -27,6 +28,8 @@ type Dive struct {
 	MinTempC        *float64   `json:"min_temp_c"`
 	Format          Format     `json:"format"`
 	Filename        string     `json:"filename"`
+	Latitude        *float64   `json:"latitude"`
+	Longitude       *float64   `json:"longitude"`
 	Samples         []Sample   `json:"samples,omitempty"`
 }
 
@@ -143,7 +146,30 @@ func parseFIT(data []byte) ([]Dive, error) {
 	d.UTCOffsetS = fitUTCOffset(activity)
 	d.StartTimeLocal = localFromUTC(start, d.UTCOffsetS)
 
+	d.Latitude, d.Longitude = fitStartPosition(activity)
+
 	return []Dive{d}, nil
+}
+
+// Start position for the dive
+func fitStartPosition(activity *filedef.Activity) (*float64, *float64) {
+
+	if len(activity.Sessions) == 0 {
+		return nil, nil
+	}
+
+	session := activity.Sessions[0]
+	hasPosition := session.StartPositionLat != basetype.Sint32Invalid && session.StartPositionLong != basetype.Sint32Invalid
+	if !hasPosition {
+		return nil, nil
+	}
+
+	// FIT stores poisions as an int 2^31 to represent 180 degrees
+	// Convert to degrees before returning
+	latitude := semicircles.ToDegrees(session.StartPositionLat)
+	longitude := semicircles.ToDegrees(session.StartPositionLong)
+
+	return &latitude, &longitude
 }
 
 func fitUTCOffset(activity *filedef.Activity) *int {
@@ -166,9 +192,21 @@ type uddfTankPressure struct {
 	PressurePascals float64 `xml:",chardata"` // Pascals
 }
 
+type uddfFileSite struct {
+	ID        string   `xml:"id,attr"`
+	Latitude  *float64 `xml:"geography>latitude"`
+	Longitude *float64 `xml:"geography>longitude"`
+}
+
+type uddfLink struct {
+	Ref string `xml:"ref,attr"`
+}
+
 type uddfFile struct {
+	Sites []uddfFileSite `xml:"divesite>site"`
 	Dives []struct {
-		DateTime  string `xml:"informationbeforedive>datetime"`
+		DateTime  string     `xml:"informationbeforedive>datetime"`
+		Links     []uddfLink `xml:"informationbeforedive>link"`
 		Waypoints []struct {
 			Depth          float64            `xml:"depth"`         // meters
 			DiveTime       float64            `xml:"divetime"`      // seconds
@@ -189,6 +227,11 @@ func parseUDDF(data []byte) ([]Dive, error) {
 		return nil, fmt.Errorf("decode UDDF: %w", err)
 	}
 
+	sitesByID := map[string]uddfFileSite{}
+	for _, site := range f.Sites {
+		sitesByID[site.ID] = site
+	}
+
 	var dives []Dive
 	for i, ud := range f.Dives {
 
@@ -199,6 +242,15 @@ func parseUDDF(data []byte) ([]Dive, error) {
 
 		// Local time only: no UTC or offset (they could come from GPS later)
 		d := Dive{StartTimeLocal: start, DurationSeconds: int(ud.Duration)}
+
+		// Dive location
+		for _, link := range ud.Links {
+			site, found := sitesByID[link.Ref]
+			if found {
+				d.Latitude = site.Latitude
+				d.Longitude = site.Longitude
+			}
+		}
 
 		// Parse the samples
 		for _, wp := range ud.Waypoints {
