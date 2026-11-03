@@ -341,7 +341,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .dive-alerts li.warn { color: var(--warn); }
 .dive-alerts li.danger { color: var(--error); }
 
-/* Highlight labels in the hover tooltip, e.g. "Safety stop" */
+/* Highlight labels in the hover tooltip, e.g. "Safety stop". A divider separates them from the readings above */
+.tooltip-highlights { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .tooltip-highlight { display: flex; align-items: center; gap: 6px; color: var(--ok); }
 .tooltip-highlight.warn { color: var(--warn); }
 .tooltip-highlight.danger { color: var(--error); }

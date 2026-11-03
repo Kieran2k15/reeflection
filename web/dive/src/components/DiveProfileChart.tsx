@@ -375,6 +375,10 @@ function DiveTooltip({ active, payload, metrics, highlights }: TooltipContentPro
 
   const clockString = `${minutes}:${String(seconds).padStart(2, '0')}`
 
+  // Highlights for this point
+  const highlightsHere = highlights.filter((highlight) =>
+    highlight.start != null && highlight.end != null && point.seconds >= highlight.start && point.seconds <= highlight.end)
+
   return (
     <div className="chart-tooltip">
       <div className="muted">{clockString}</div>
@@ -385,13 +389,17 @@ function DiveTooltip({ active, payload, metrics, highlights }: TooltipContentPro
         return value != null && <div key={metric} className={`${metric}-text`}>{METRICS[metric].tooltip(value)}</div>
       })}
 
-      {/* The highlights this point is inside*/}
-      {highlights.filter((highlight) => highlight.start != null && highlight.end != null && point.seconds >= highlight.start && point.seconds <= highlight.end).map((highlight, index) => (
-        <div key={index} className={`tooltip-highlight ${highlight.level}`}>
-          <HighlightIcon level={highlight.level} />
-          {highlight.note}
+      {/* Highlights for this point */}
+      {highlightsHere.length > 0 && (
+        <div className="tooltip-highlights">
+          {highlightsHere.map((highlight, index) => (
+            <div key={index} className={`tooltip-highlight ${highlight.level}`}>
+              <HighlightIcon level={highlight.level} />
+              {highlight.note}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   )
 }
