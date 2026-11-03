@@ -15,6 +15,12 @@ export function formatDuration(seconds: number) {
   return `${Math.round(seconds / 60)} min`
 }
 
+// "3 min 10 s"
+export function formatMinSec(seconds: number): string {
+  const s = Math.round(seconds)
+  return `${Math.floor(s / 60)} min ${s % 60} s`
+}
+
 // "41.5 m"
 export function formatDepth(meters: number) {
   return `${meters.toFixed(1)} m`

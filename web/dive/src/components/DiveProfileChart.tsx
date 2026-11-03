@@ -4,6 +4,7 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceArea,
   ReferenceDot,
   ResponsiveContainer,
   Tooltip,
@@ -11,7 +12,9 @@ import {
   YAxis,
   type TooltipContentProps,
 } from 'recharts'
+
 import type { Sample } from '../api'
+import { diveHighlights } from '../highlights'
 
 
 // One point on the chart. Recharts reads fields by name (dataKey="depth")
@@ -164,6 +167,9 @@ export default function DiveProfileChart({ samples, metrics = [] }: { samples: S
   // Calculate the deepest point in the sample list
   const deepest = points.reduce((a, b) => (b.depth > a.depth ? b : a))
 
+  // Highlighted areas on the graph, like safety stop, ascent rate warnings, etc
+  const highlights = diveHighlights(samples)
+
   // Y-axis scale ticks (depth)
   const depthTicks = roundTicks(deepest.depth, deepest.depth > 30 ? 10 : 5)
 
@@ -249,6 +255,18 @@ export default function DiveProfileChart({ samples, metrics = [] }: { samples: S
           {/* Hover tooltip on the chart which displays dive profile information for a specific point */}
           <Tooltip content={(props) => <DiveTooltip {...props} metrics={metrics} />} />
 
+          {/* Highlights on the graph */}
+          {highlights.map((h, i) => h.start != null && h.end != null && (
+            <ReferenceArea
+              key={i}
+              yAxisId="depth"
+              x1={h.start / 60}
+              x2={h.end / 60}
+              zIndex={-50}
+              className={`highlight ${h.level}`}
+            />
+          ))}
+
           {/* The profile chart itself*/}
           <Area
             yAxisId="depth"
@@ -286,6 +304,18 @@ export default function DiveProfileChart({ samples, metrics = [] }: { samples: S
           />
         </ComposedChart>
       </ResponsiveContainer>
+
+      {/* Legend for what each highlight is */}
+      {highlights.length > 0 && (
+        <ul className="highlight-notes">
+          {highlights.map((h, i) => (
+            <li key={i} className={h.level}>
+              {h.start != null && <span className="highlight-swatch" aria-hidden="true" />}
+              {h.note}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

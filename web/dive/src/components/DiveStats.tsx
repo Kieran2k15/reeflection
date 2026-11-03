@@ -1,10 +1,11 @@
 import type { Dive } from '../api'
 import { formatDepth, formatDuration, formatTemp } from '../format'
+import SafetyStopStat from './SafetyStopStat'
 
 // Small block that displays basic dive information for a particular dive.
 // Currently used by the dive page and the Summary page "Latest dive" panel
 
-export default function DiveStats({ dive }: { dive: Dive }) {
+export default function DiveStats({ dive, showSafetyStop = false }: { dive: Dive; showSafetyStop?: boolean }) {
 
   const samples = dive.samples ?? []
 
@@ -29,6 +30,7 @@ export default function DiveStats({ dive }: { dive: Dive }) {
         <dt>Min temp</dt>
         <dd>{formatTemp(dive.min_temp_c)}</dd>
       </div>
+      {showSafetyStop && samples.length > 1 && <SafetyStopStat samples={samples} />}
     </dl>
   )
 }

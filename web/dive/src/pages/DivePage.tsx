@@ -73,7 +73,7 @@ export default function DivePage() {
       </div>
 
       {/* Dive stats summary block */}
-      <DiveStats dive={dive} />
+      <DiveStats dive={dive} showSafetyStop />
 
       {/* The dive chart */}
       <section className="panel">

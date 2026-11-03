@@ -24,6 +24,9 @@
   --chart-pressure: #5b4bc4;  /* blueish */
   --chart-ppo2: #b0306a;      /* pinkish */
   --chart-ndl: #4d7a12;       /* greenish */
+  --chart-highlight-ok: rgba(95, 102, 112, 0.12);     /* highlight bands (safety.ts): grey */
+  --chart-highlight-warn: rgba(148, 98, 0, 0.18);     /* amber, like --warn */
+  --chart-highlight-danger: rgba(180, 35, 24, 0.16);  /* red, like --error */
 
   /* System fonts: what the OS uses, looks native everywhere */
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -55,6 +58,9 @@
     --chart-pressure: #a99cf5;
     --chart-ppo2: #e783b1;
     --chart-ndl: #a3d45a;
+    --chart-highlight-ok: rgba(154, 163, 173, 0.14);
+    --chart-highlight-warn: rgba(224, 176, 76, 0.22);
+    --chart-highlight-danger: rgba(249, 112, 102, 0.22);
     color-scheme: dark;
   }
 }
@@ -250,7 +256,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .stats {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column; /* one row, however many stats (4, or 5 with the safety stop) */
   border: 1px solid var(--border);
   border-radius: 8px;
 }
@@ -259,8 +266,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .stats dt { font-size: 13px; color: var(--muted); }
 .stats dd { margin: 2px 0 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Summary page totals: six stats in two rows of three (the base .stats is one row of four) */
-.stats-totals { grid-template-columns: repeat(3, 1fr); }
+.stats .warn-text { color: var(--warn); }
+
+/* Summary page totals: six stats in two rows of three (the base .stats is one row) */
+.stats-totals { grid-template-columns: repeat(3, 1fr); grid-auto-flow: row; }
 
 /* Number first, label underneath as a subtitle. column-reverse flips the dt/dd order on screen only */
 .stats-totals > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
@@ -309,6 +318,20 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .dive-profile-chart .ppo2-tick { fill: var(--chart-ppo2); }
 .dive-profile-chart .ndl-line .recharts-line-curve { stroke: var(--chart-ndl); }
 .dive-profile-chart .ndl-tick { fill: var(--chart-ndl); }
+
+/* Highlights on the chart (safety.ts): a band behind the profile, and a note under the chart with a matching swatch */
+.dive-profile-chart .highlight .recharts-reference-area-rect { fill-opacity: 1; }
+.dive-profile-chart .highlight.ok .recharts-reference-area-rect { fill: var(--chart-highlight-ok); }
+.dive-profile-chart .highlight.warn .recharts-reference-area-rect { fill: var(--chart-highlight-warn); }
+.dive-profile-chart .highlight.danger .recharts-reference-area-rect { fill: var(--chart-highlight-danger); }
+.highlight-notes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 13px; }
+.highlight-notes li { display: flex; align-items: center; gap: 8px; }
+.highlight-notes li.warn { color: var(--warn); }
+.highlight-notes li.danger { color: var(--error); }
+.highlight-swatch { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+.highlight-notes .ok .highlight-swatch { background: var(--chart-highlight-ok); }
+.highlight-notes .warn .highlight-swatch { background: var(--chart-highlight-warn); }
+.highlight-notes .danger .highlight-swatch { background: var(--chart-highlight-danger); }
 
 /* Tooltip lines for the extra metrics, in the line's colour */
 .temp-text { color: var(--chart-temp); }
@@ -387,8 +410,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   .topbar-inner { gap: 16px; padding: 0 16px; }
   .account-name { display: none; }
   .page { padding: 20px 16px 48px; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .stats > div:nth-child(3) { border-left: 0; }
+  .stats { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
+  .stats > div:nth-child(odd) { border-left: 0; }
   .stats > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
   .stats-totals { grid-template-columns: repeat(2, 1fr); }
   .stats-totals > div:nth-child(4) { border-left: 1px solid var(--border); }
