@@ -14,7 +14,9 @@ import {
 } from 'recharts'
 
 import type { Sample } from '../api'
-import { diveHighlights } from '../highlights'
+import { diveHighlights, type Highlight } from '../highlights'
+import DiveAlerts from './DiveAlerts'
+import HighlightIcon from './HighlightIcon'
 
 
 // One point on the chart. Recharts reads fields by name (dataKey="depth")
@@ -253,17 +255,17 @@ export default function DiveProfileChart({ samples, metrics = [] }: { samples: S
           ))}
 
           {/* Hover tooltip on the chart which displays dive profile information for a specific point */}
-          <Tooltip content={(props) => <DiveTooltip {...props} metrics={metrics} />} />
+          <Tooltip content={(props) => <DiveTooltip {...props} metrics={metrics} highlights={highlights} />} />
 
           {/* Highlights on the graph */}
-          {highlights.map((h, i) => h.start != null && h.end != null && (
+          {highlights.map((highlight, index) => highlight.start != null && highlight.end != null && (
             <ReferenceArea
-              key={i}
+              key={index}
               yAxisId="depth"
-              x1={h.start / 60}
-              x2={h.end / 60}
+              x1={highlight.start / 60}
+              x2={highlight.end / 60}
               zIndex={-50}
-              className={`highlight ${h.level}`}
+              className={`highlight ${highlight.level}`}
             />
           ))}
 
@@ -305,17 +307,8 @@ export default function DiveProfileChart({ samples, metrics = [] }: { samples: S
         </ComposedChart>
       </ResponsiveContainer>
 
-      {/* Legend for what each highlight is */}
-      {highlights.length > 0 && (
-        <ul className="highlight-notes">
-          {highlights.map((h, i) => (
-            <li key={i} className={h.level}>
-              {h.start != null && <span className="highlight-swatch" aria-hidden="true" />}
-              {h.note}
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* Warnings and critical alerts for this dive, under the chart */}
+      <DiveAlerts highlights={highlights} />
     </div>
   )
 }
@@ -370,27 +363,35 @@ function niceTicks(min: number, max: number) {
 }
 
 // Hover tooltip for dive profile data at a specific point
-function DiveTooltip({ active, payload, metrics }: TooltipContentProps & { metrics: Metric[] }) {
+function DiveTooltip({ active, payload, metrics, highlights }: TooltipContentProps & { metrics: Metric[]; highlights: Highlight[] }) {
 
   if (!active || !payload?.length) return null
 
-  const p = payload[0].payload as Point
+  const point = payload[0].payload as Point
 
-  const min = Math.floor(p.seconds / 60)
-  const sec = p.seconds % 60
-  const depth = p.depth.toFixed(1)
+  const minutes = Math.floor(point.seconds / 60)
+  const seconds = point.seconds % 60
+  const depth = point.depth.toFixed(1)
 
-  const clockString = `${min}:${String(sec).padStart(2, '0')}`
+  const clockString = `${minutes}:${String(seconds).padStart(2, '0')}`
 
   return (
     <div className="chart-tooltip">
       <div className="muted">{clockString}</div>
       <div className="chart-tooltip-value">{depth} m</div>
       {/* Show all visible metrics int ooltip, colour coded to that particular metric*/}
-      {metrics.map((m) => {
-        const v = p[m]
-        return v != null && <div key={m} className={`${m}-text`}>{METRICS[m].tooltip(v)}</div>
+      {metrics.map((metric) => {
+        const value = point[metric]
+        return value != null && <div key={metric} className={`${metric}-text`}>{METRICS[metric].tooltip(value)}</div>
       })}
+
+      {/* The highlights this point is inside*/}
+      {highlights.filter((highlight) => highlight.start != null && highlight.end != null && point.seconds >= highlight.start && point.seconds <= highlight.end).map((highlight, index) => (
+        <div key={index} className={`tooltip-highlight ${highlight.level}`}>
+          <HighlightIcon level={highlight.level} />
+          {highlight.note}
+        </div>
+      ))}
     </div>
   )
 }

@@ -1,5 +1,4 @@
 import type { Sample } from './api'
-import { formatDepth, formatMinSec } from './format'
 import type { Highlight } from './highlights'
 
 // Safety stop is traditionally 15 feet, but depends on circumstances, and depth
@@ -21,20 +20,20 @@ export type SafetyStop = {
 
 // Returns true if any sample breached STOP_NEEDED_BELOW_M
 export function safetyStopRequired(samples: Sample[]): boolean {
-  return samples.some((s) => s.depth_m > STOP_NEEDED_BELOW_M)
+  return samples.some((sample) => sample.depth_m > STOP_NEEDED_BELOW_M)
 }
 
 // Returns a SafetyStop object if a safety stop was required
 export function findSafetyStop(samples: Sample[]): SafetyStop | null {
 
   let stop: SafetyStop | null = null
-  let prev: Sample | undefined
+  let previousSample: Sample | undefined
   let stopRequired = false
 
   // Iterate over the sample set
-  for (const s of samples) {
+  for (const sample of samples) {
 
-    if (s.depth_m > STOP_NEEDED_BELOW_M) {
+    if (sample.depth_m > STOP_NEEDED_BELOW_M) {
 
       // Diver passed the threshold, so a safety stop is required for 
       // // this dive at some point before the end
@@ -44,18 +43,18 @@ export function findSafetyStop(samples: Sample[]): SafetyStop | null {
       stop = null
     }
 
-    if (atStopDepth(s) && stopRequired) {
+    if (atStopDepth(sample) && stopRequired) {
 
       // Diver is at stop depth AND a safety stop is required, so start tracking
-      if (!stop) stop = { start: s.t, end: s.t, seconds: 0, averageDepth: 0 }
+      if (!stop) stop = { start: sample.t, end: sample.t, seconds: 0, averageDepth: 0 }
 
       // Count the time since the previous sample, if that was at stop depth too
-      if (prev && atStopDepth(prev)) stop.seconds += s.t - prev.t
+      if (previousSample && atStopDepth(previousSample)) stop.seconds += sample.t - previousSample.t
 
-      stop.end = s.t
+      stop.end = sample.t
     }
 
-    prev = s
+    previousSample = sample
   }
 
   if (!stop) return null
@@ -67,13 +66,13 @@ export function findSafetyStop(samples: Sample[]): SafetyStop | null {
 }
 
 function findSafetyStopAverageDepth(stop: SafetyStop, samples: Sample[]): number {
-  const atStop = samples.filter((s) => s.t >= stop.start && s.t <= stop.end && atStopDepth(s))
-  return atStop.reduce((sum, s) => sum + s.depth_m, 0) / atStop.length
+  const atStop = samples.filter((sample) => sample.t >= stop.start && sample.t <= stop.end && atStopDepth(sample))
+  return atStop.reduce((sum, sample) => sum + sample.depth_m, 0) / atStop.length
 }
 
 // Returns true if the sample is within the defined safety stop range
-function atStopDepth(s: Sample): boolean {
-  return s.depth_m >= STOP_SHALLOWEST_M && s.depth_m <= STOP_DEEPEST_M
+function atStopDepth(sample: Sample): boolean {
+  return sample.depth_m >= STOP_SHALLOWEST_M && sample.depth_m <= STOP_DEEPEST_M
 }
 
 // How the dive did on its safety stop. Only short and done have a stop to show
@@ -103,14 +102,12 @@ export function safetyStopHighlights(samples: Sample[]): Highlight[] {
   const stop = findSafetyStop(samples)
 
   if (!stop || stop.seconds < STOP_MIN_S) {
-    return [{ level: 'warn', note: 'No safety stop. After going deeper than 11 m, stop for 3 minutes at around 5 m' }]
+    return [{ level: 'danger', note: 'Missed safety stop' }]
   }
-
-  const timeAndDepth = `${formatMinSec(stop.seconds)} at ${formatDepth(stop.averageDepth)}`
 
   if (stop.seconds < STOP_TARGET_S) {
-    return [{ level: 'warn', start: stop.start, end: stop.end, note: `Short safety stop: ${timeAndDepth}. 3 minutes is the usual minimum` }]
+    return [{ level: 'warn', start: stop.start, end: stop.end, note: 'Short safety stop' }]
   }
 
-  return [{ level: 'ok', start: stop.start, end: stop.end, note: `Safety stop: ${timeAndDepth}` }]
+  return [{ level: 'ok', start: stop.start, end: stop.end, note: 'Safety stop' }]
 }

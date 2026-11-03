@@ -15,12 +15,13 @@ export default function SafetyStopStat({ samples }: { samples: Sample[] }): Reac
     case 'done': value = formatMinSec(check.stop.seconds); break
   }
 
-  const isWarning = check.status === 'missed' || check.status === 'short'
+  // Red when missed, amber when short, green when done
+  const colour = check.status === 'missed' ? 'danger-text' : check.status === 'short' ? 'warn-text' : check.status === 'done' ? 'ok-text' : undefined
 
   return (
     <div>
       <dt>Safety stop</dt>
-      <dd className={isWarning ? 'warn-text' : undefined}>{value}</dd>
+      <dd className={colour}>{value}</dd>
     </div>
   )
 }
