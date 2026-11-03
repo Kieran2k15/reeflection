@@ -17,7 +17,7 @@ import (
 var ErrDiveNotFound = errors.New("dive not found")
 
 // Columns returned for a dive, shared by the list and single dive queries
-const diveColumns = `id, start_time, duration_seconds, max_depth_m, min_temp_c, format, filename`
+const diveColumns = `id, start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, max_depth_m, min_temp_c, format, filename`
 
 type PostgresStore struct {
 	pool *pgxpool.Pool
@@ -48,12 +48,12 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 		var diveID string
 		err := tx.QueryRow(ctx,
 			`INSERT INTO dives (user_id, file_key, file_dive_index, filename, format,
-			                    start_time, duration_seconds, max_depth_m, min_temp_c)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+			                    start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, max_depth_m, min_temp_c)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 			 ON CONFLICT (user_id, file_key, file_dive_index) DO NOTHING
 			 RETURNING id`,
 			userID, fileKey, i, filename, string(format),
-			d.StartTime, d.DurationSeconds, d.MaxDepthM, d.MinTempC).Scan(&diveID)
+			d.StartTimeUTC, d.UTCOffsetS, d.StartTimeLocal.Time, d.DurationSeconds, d.MaxDepthM, d.MinTempC).Scan(&diveID)
 
 		// Already saved, its samples are too
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -114,7 +114,7 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID string) ([]Dive, e
 
 	// Fetch dives, ignore entries that have deleted_at set
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+diveColumns+` FROM dives WHERE user_id = $1 AND deleted_at IS NULL ORDER BY start_time DESC`,
+		`SELECT `+diveColumns+` FROM dives WHERE user_id = $1 AND deleted_at IS NULL ORDER BY start_time_local DESC`,
 		userID)
 
 	if err != nil {
@@ -174,7 +174,7 @@ func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive,
 	// Same as GetDive, but picks the newest dive instead of by ID
 	row := s.pool.QueryRow(ctx,
 		`SELECT `+diveColumns+` FROM dives WHERE user_id = $1 AND deleted_at IS NULL
-		 ORDER BY start_time DESC LIMIT 1`,
+		 ORDER BY start_time_local DESC LIMIT 1`,
 		userID)
 
 	var d Dive
@@ -399,12 +399,16 @@ func (s *PostgresStore) getSamples(ctx context.Context, diveID string) ([]Sample
 func scanDive(row pgx.Row, d *Dive) error {
 
 	var format string
-	if err := row.Scan(&d.ID, &d.StartTime, &d.DurationSeconds, &d.MaxDepthM, &d.MinTempC, &format, &d.Filename); err != nil {
+	if err := row.Scan(&d.ID, &d.StartTimeUTC, &d.UTCOffsetS, &d.StartTimeLocal.Time,
+		&d.DurationSeconds, &d.MaxDepthM, &d.MinTempC, &format, &d.Filename); err != nil {
 		return err
 	}
 
 	// Postgres returns times in the server's time zone, always use UTC in the API
-	d.StartTime = d.StartTime.UTC()
+	if d.StartTimeUTC != nil {
+		utc := d.StartTimeUTC.UTC()
+		d.StartTimeUTC = &utc
+	}
 	d.Format = Format(format)
 
 	return nil

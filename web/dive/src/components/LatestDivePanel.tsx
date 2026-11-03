@@ -55,7 +55,7 @@ export default function LatestDivePanel() {
 
           {/* Subtitle for this particular dive. TODO: Use GPS coordinates if available to get position or dive site */}
           <p className="muted">
-            {formatDate(dive.start_time)} · {formatTime(dive.start_time)} · {formatSource(dive.format)}
+            {formatDate(dive.start_time_local)} · {formatTime(dive.start_time_local)} · {formatSource(dive.format)}
           </p>
         </div>
 

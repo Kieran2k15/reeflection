@@ -26,17 +26,19 @@ CREATE TABLE IF NOT EXISTS identities (
 CREATE INDEX IF NOT EXISTS identities_user_id ON identities (user_id);
 
 CREATE TABLE IF NOT EXISTS dives (
-    id                uuid             PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id           uuid             NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    file_key          text             NOT NULL,     -- S3 key of the original file
-    file_dive_index   int              NOT NULL,     -- which dive in that file, from 0
-    filename          text             NOT NULL DEFAULT '',
-    format            text             NOT NULL,     -- "fit" or "uddf"
-    start_time        timestamptz      NOT NULL,
-    duration_seconds  int              NOT NULL,
-    max_depth_m       double precision NOT NULL,
-    min_temp_c        double precision,              -- NULL if the file has no temperatures
-    created_at        timestamptz      NOT NULL DEFAULT now(),
+    id                  uuid             PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id             uuid             NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    file_key            text             NOT NULL,                                              -- S3 key of the original file
+    file_dive_index     int              NOT NULL,                                              -- which dive in that file, from 0
+    filename            text             NOT NULL DEFAULT '',
+    format              text             NOT NULL,                                              -- "fit" or "uddf"
+    start_time_utc      timestamptz,                                                            -- UTC start, optinal, some logs don't have it
+    utc_offset_seconds  int,                                                                    -- local time minus UTC, NULL if not known
+    start_time_local    timestamp        NOT NULL,                                              -- the dive computer's local clock time
+    duration_seconds    int              NOT NULL,
+    max_depth_m         double precision NOT NULL,
+    min_temp_c          double precision,                                                       -- NULL if the file has no temperatures
+    created_at          timestamptz      NOT NULL DEFAULT now(),
     
     UNIQUE (user_id, file_key, file_dive_index)
 );
@@ -49,6 +51,18 @@ ALTER TABLE dives DROP COLUMN IF EXISTS samples;
 -- Once this is set, re-processing the dive at a later point (like uploading it again) doesn't re-add a previously
 -- deleted dive
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+
+-- One time migration for log start times
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'dives' AND column_name = 'start_time') THEN
+        ALTER TABLE dives ADD COLUMN start_time_utc timestamptz, ADD COLUMN utc_offset_seconds int, ADD COLUMN start_time_local timestamp;
+        UPDATE dives SET start_time_local = start_time AT TIME ZONE 'UTC',
+                         start_time_utc   = CASE WHEN format = 'fit' THEN start_time END;
+        ALTER TABLE dives ALTER COLUMN start_time_local SET NOT NULL;
+        ALTER TABLE dives DROP COLUMN start_time;
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS samples (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
@@ -72,4 +86,4 @@ CREATE TABLE IF NOT EXISTS sample_tank_pressures (
 );
 
 -- Fast list of dives
-CREATE INDEX IF NOT EXISTS dives_user_start ON dives (user_id, start_time DESC);
+CREATE INDEX IF NOT EXISTS dives_user_start ON dives (user_id, start_time_local DESC);

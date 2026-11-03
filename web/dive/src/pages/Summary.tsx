@@ -117,7 +117,7 @@ export default function Summary({ user }: { user: User }) {
               {dives.slice(0, RECENT_COUNT).map((d) => (
                 <tr key={d.id}>
                   {/* Link for dive details */}
-                  <td><Link to={`/dives/${d.id}`}>{formatDate(d.start_time)}</Link></td>
+                  <td><Link to={`/dives/${d.id}`}>{formatDate(d.start_time_local)}</Link></td>
                   <td className="num">{formatDepth(d.max_depth_m)}</td>
                   <td className="num">{formatDuration(d.duration_seconds)}</td>
                 </tr>

@@ -47,8 +47,9 @@ func TestParseUDDF(t *testing.T) {
 
 	// First dive: values from the file, Kelvin turned into °C
 	first := dives[0]
-	if !first.StartTime.Equal(time.Date(2026, 6, 22, 10, 0, 0, 0, time.UTC)) {
-		t.Errorf("start %v", first.StartTime)
+	// UDDF only has local time
+	if !first.StartTimeLocal.Equal(time.Date(2026, 6, 22, 10, 0, 0, 0, time.UTC)) || first.StartTimeUTC != nil || first.UTCOffsetS != nil {
+		t.Errorf("start local %v, utc %v, offset %v", first.StartTimeLocal, first.StartTimeUTC, first.UTCOffsetS)
 	}
 	if first.DurationSeconds != 125 || first.MaxDepthM != 12.5 || len(first.Samples) != 3 {
 		t.Errorf("got duration %d, max depth %v, %d samples", first.DurationSeconds, first.MaxDepthM, len(first.Samples))
@@ -77,7 +78,9 @@ func TestParseRealFiles(t *testing.T) {
 		minMaxDepthM float64 // the deepest point should be at least this
 	}{
 		// Garmin
-		{"24583342849_ACTIVITY.fit", FormatFIT, time.Time{}, 1},
+		// 20:44 UTC is 13:44 local time (California, UTC-7)
+		{"24583342849_ACTIVITY.fit", FormatFIT,
+			time.Date(2026, 10, 2, 13, 44, 38, 0, time.UTC), 1},
 
 		// Shearwater Cloud UDDF export, 41.5 m max according to the dive computer
 		{"Peregrine TX[9FF9BEC7]#132 2026-6-22 10-28-23.uddf", FormatUDDF,
@@ -103,10 +106,10 @@ func TestParseRealFiles(t *testing.T) {
 
 			d := dives[0]
 			t.Logf("start %v, %d s, max %.1f m, min temp %v °C, %d samples",
-				d.StartTime, d.DurationSeconds, d.MaxDepthM, deref(d.MinTempC), len(d.Samples))
+				d.StartTimeLocal, d.DurationSeconds, d.MaxDepthM, deref(d.MinTempC), len(d.Samples))
 
-			if !tt.start.IsZero() && !d.StartTime.Equal(tt.start) {
-				t.Errorf("start %v, want %v", d.StartTime, tt.start)
+			if !tt.start.IsZero() && !d.StartTimeLocal.Equal(tt.start) {
+				t.Errorf("start %v, want %v", d.StartTimeLocal, tt.start)
 			}
 			if d.MaxDepthM < tt.minMaxDepthM || d.DurationSeconds <= 0 || len(d.Samples) < 10 {
 				t.Errorf("unexpected dive: %+v", d)

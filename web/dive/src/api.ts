@@ -36,7 +36,9 @@ export type Sample = {
 // GET /dive/dives/:id
 export type Dive = {
   id: string
-  start_time: string // ISO 8601, UTC
+  start_time_local: string
+  start_time_utc: string | null
+  utc_offset_s: number | null
   duration_seconds: number
   max_depth_m: number
   min_temp_c: number | null

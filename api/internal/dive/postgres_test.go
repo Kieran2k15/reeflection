@@ -7,7 +7,6 @@ import (
 	"os"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -64,7 +63,7 @@ func TestPostgresSaveAndRead(t *testing.T) {
 	}
 
 	// The 14:00 dive is newer than the 10:00 one, so it comes first
-	if len(list) != 2 || list[0].StartTime.Hour() != 14 || list[1].StartTime.Hour() != 10 || list[0].StartTime.Location() != time.UTC {
+	if len(list) != 2 || list[0].StartTimeLocal.Hour() != 14 || list[1].StartTimeLocal.Hour() != 10 || list[0].StartTimeUTC != nil {
 		t.Fatalf("got %+v", list)
 	}
 	if list[0].Samples != nil || list[0].Format != FormatUDDF || list[0].Filename != "two.uddf" {
@@ -295,15 +294,15 @@ func TestPostgresGetLatestDive(t *testing.T) {
 	}
 
 	latest, err := s.GetLatestDive(ctx, owner)
-	if err != nil || latest.StartTime.Hour() != 14 || len(latest.Samples) == 0 {
-		t.Fatalf("got %v at %v with %d samples, want the 14:00 dive with samples", err, latest.StartTime, len(latest.Samples))
+	if err != nil || latest.StartTimeLocal.Hour() != 14 || len(latest.Samples) == 0 {
+		t.Fatalf("got %v at %v with %d samples, want the 14:00 dive with samples", err, latest.StartTimeLocal, len(latest.Samples))
 	}
 
 	// Delete it: the 10:00 dive is the latest now
 	if _, _, err := s.DeleteDives(ctx, owner, []string{latest.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if d, err := s.GetLatestDive(ctx, owner); err != nil || d.StartTime.Hour() != 10 {
-		t.Fatalf("after delete: got %v at %v, want the 10:00 dive", err, d.StartTime)
+	if d, err := s.GetLatestDive(ctx, owner); err != nil || d.StartTimeLocal.Hour() != 10 {
+		t.Fatalf("after delete: got %v at %v, want the 10:00 dive", err, d.StartTimeLocal)
 	}
 }

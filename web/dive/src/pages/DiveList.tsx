@@ -19,8 +19,8 @@ const SORT_COLUMNS: Record<SortKey, {
   value: (d: Dive) => number | string | null
   firstDir: SortDir
 }> = {
-  date: { label: 'Date', value: (d) => d.start_time, firstDir: 'desc' },
-  time: { label: 'Time', value: (d) => minutesPastMidnight(d.start_time), firstDir: 'asc' },
+  date: { label: 'Date', value: (d) => d.start_time_local, firstDir: 'desc' },
+  time: { label: 'Time', value: (d) => minutesPastMidnight(d.start_time_local), firstDir: 'asc' },
   depth: { label: 'Max depth', num: true, value: (d) => d.max_depth_m, firstDir: 'desc' },
   duration: { label: 'Duration', num: true, value: (d) => d.duration_seconds, firstDir: 'desc' },
   temp: { label: 'Min temp', num: true, value: (d) => d.min_temp_c, firstDir: 'asc' },
@@ -210,9 +210,9 @@ export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
               <tr key={d.id} className={selected.has(d.id) ? 'selected' : undefined}>
                 {/* Link to individual dive page */}
                 <td>
-                  <Link to={`/dives/${d.id}`}>{formatDate(d.start_time)}</Link>
+                  <Link to={`/dives/${d.id}`}>{formatDate(d.start_time_local)}</Link>
                 </td>
-                <td>{formatTime(d.start_time)}</td>
+                <td>{formatTime(d.start_time_local)}</td>
                 <td className="num">{formatDepth(d.max_depth_m)}</td>
                 <td className="num">{formatDuration(d.duration_seconds)}</td>
                 <td className="num">{formatTemp(d.min_temp_c)}</td>
@@ -221,7 +221,7 @@ export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
                   <td className="row-select">
                     <input
                       type="checkbox"
-                      aria-label={`Select dive on ${formatDate(d.start_time)} at ${formatTime(d.start_time)}`}
+                      aria-label={`Select dive on ${formatDate(d.start_time_local)} at ${formatTime(d.start_time_local)}`}
                       checked={selected.has(d.id)}
                       onChange={() => toggleOne(d.id)}
                     />
@@ -248,7 +248,7 @@ export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
             {/* One dive: its date, time and depth. Several: just the count is in the title */}
             {toDelete.length === 1 && (
               <>
-                {formatDate(toDelete[0].start_time)} · {formatTime(toDelete[0].start_time)} · {formatDepth(toDelete[0].max_depth_m)}
+                {formatDate(toDelete[0].start_time_local)} · {formatTime(toDelete[0].start_time_local)} · {formatDepth(toDelete[0].max_depth_m)}
                 <br />
               </>
             )}

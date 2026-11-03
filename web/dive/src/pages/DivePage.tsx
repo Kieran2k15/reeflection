@@ -66,9 +66,9 @@ export default function DivePage() {
 
       {/* Page header, just the date for now. */}
       <div className="page-head">
-        <h1>{formatDate(dive.start_time)}</h1>
+        <h1>{formatDate(dive.start_time_local)}</h1>
         <p className="muted">
-          {formatTime(dive.start_time)} · {formatSource(dive.format)} · {dive.filename}
+          {formatTime(dive.start_time_local)} · {formatSource(dive.format)} · {dive.filename}
         </p>
       </div>
 

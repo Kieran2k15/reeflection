@@ -92,7 +92,7 @@ func (f *fakeStore) GetLatestDive(ctx context.Context, userID string) (Dive, err
 	var latest *Dive
 	for i := range f.dives {
 		fd := &f.dives[i]
-		if fd.userID == userID && !fd.deleted && (latest == nil || fd.StartTime.After(latest.StartTime)) {
+		if fd.userID == userID && !fd.deleted && (latest == nil || fd.StartTimeLocal.After(latest.StartTimeLocal.Time)) {
 			latest = &fd.Dive
 		}
 	}
@@ -497,8 +497,8 @@ func TestGetLatestDive(t *testing.T) {
 	if code := testGet(t, r, "/dive/dives/latest", &d); code != http.StatusOK {
 		t.Fatalf("got %d, want 200", code)
 	}
-	if d.StartTime.Hour() != 14 || len(d.Samples) == 0 {
-		t.Errorf("got dive at %v with %d samples, want the 14:00 dive with samples", d.StartTime, len(d.Samples))
+	if d.StartTimeLocal.Hour() != 14 || len(d.Samples) == 0 {
+		t.Errorf("got dive at %v with %d samples, want the 14:00 dive with samples", d.StartTimeLocal, len(d.Samples))
 	}
 }
 

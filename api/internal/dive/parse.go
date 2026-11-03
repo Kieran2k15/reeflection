@@ -5,6 +5,7 @@ package dive
 
 import (
 	"bytes"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -17,14 +18,46 @@ import (
 )
 
 type Dive struct {
-	ID              string    `json:"id"`
-	StartTime       time.Time `json:"start_time"`
-	DurationSeconds int       `json:"duration_seconds"`
-	MaxDepthM       float64   `json:"max_depth_m"`
-	MinTempC        *float64  `json:"min_temp_c"`
-	Format          Format    `json:"format"`
-	Filename        string    `json:"filename"`
-	Samples         []Sample  `json:"samples,omitempty"`
+	ID              string     `json:"id"`
+	StartTimeUTC    *time.Time `json:"start_time_utc"`
+	UTCOffsetS      *int       `json:"utc_offset_s"`
+	StartTimeLocal  LocalTime  `json:"start_time_local"`
+	DurationSeconds int        `json:"duration_seconds"`
+	MaxDepthM       float64    `json:"max_depth_m"`
+	MinTempC        *float64   `json:"min_temp_c"`
+	Format          Format     `json:"format"`
+	Filename        string     `json:"filename"`
+	Samples         []Sample   `json:"samples,omitempty"`
+}
+
+type LocalTime struct{ time.Time }
+
+const localTimeLayout = "2006-01-02T15:04:05"
+
+func (t LocalTime) MarshalJSON() ([]byte, error) {
+	return json.Marshal(t.Format(localTimeLayout))
+}
+
+func (t *LocalTime) UnmarshalJSON(b []byte) error {
+
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+
+	parsed, err := time.Parse(localTimeLayout, s)
+	t.Time = parsed
+	return err
+}
+
+// Converts UTC time to local time by applying the timezone offset
+func localFromUTC(utc time.Time, offsetS *int) LocalTime {
+
+	if offsetS == nil {
+		return LocalTime{utc.UTC()}
+	}
+
+	return LocalTime{utc.UTC().Add(time.Duration(*offsetS) * time.Second)}
 }
 
 // Dive profile sample point
@@ -66,6 +99,7 @@ func parseFIT(data []byte) ([]Dive, error) {
 	activity := filedef.NewActivity(fit.Messages...)
 
 	var d Dive
+	var start time.Time
 	for _, rec := range activity.Records {
 
 		// Records without a depth aren't dive samples
@@ -74,12 +108,12 @@ func parseFIT(data []byte) ([]Dive, error) {
 		}
 
 		// The first sample's time is the start of the dive
-		if d.StartTime.IsZero() {
-			d.StartTime = rec.Timestamp
+		if start.IsZero() {
+			start = rec.Timestamp
 		}
 
 		s := Sample{
-			Seconds: int(rec.Timestamp.Sub(d.StartTime).Seconds()),
+			Seconds: int(rec.Timestamp.Sub(start).Seconds()),
 			DepthM:  float64(rec.Depth) / 1000, // stored in millimeters
 		}
 
@@ -105,7 +139,22 @@ func parseFIT(data []byte) ([]Dive, error) {
 	d.DurationSeconds = d.Samples[len(d.Samples)-1].Seconds
 	summarize(&d)
 
+	d.StartTimeUTC = &start
+	d.UTCOffsetS = fitUTCOffset(activity)
+	d.StartTimeLocal = localFromUTC(start, d.UTCOffsetS)
+
 	return []Dive{d}, nil
+}
+
+func fitUTCOffset(activity *filedef.Activity) *int {
+
+	a := activity.Activity
+	if a == nil || a.Timestamp.IsZero() || a.LocalTimestamp.IsZero() {
+		return nil
+	}
+
+	offset := int(a.LocalTimestamp.Sub(a.Timestamp).Seconds())
+	return &offset
 }
 
 func pascalsToBar(pa float64) float64 {
@@ -148,7 +197,8 @@ func parseUDDF(data []byte) ([]Dive, error) {
 			return nil, fmt.Errorf("dive %d: %w", i+1, err)
 		}
 
-		d := Dive{StartTime: start, DurationSeconds: int(ud.Duration)}
+		// Local time only: no UTC or offset (they could come from GPS later)
+		d := Dive{StartTimeLocal: start, DurationSeconds: int(ud.Duration)}
 
 		// Parse the samples
 		for _, wp := range ud.Waypoints {
@@ -198,15 +248,18 @@ func parseUDDF(data []byte) ([]Dive, error) {
 	return dives, nil
 }
 
-func parseUDDFTime(s string) (time.Time, error) {
+// Shearwater logs have an issue - they add a Z (UTC) that isn't true,
+// the time logged is local time
+func parseUDDFTime(s string) (LocalTime, error) {
 
 	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04"} {
 		if t, err := time.Parse(layout, s); err == nil {
-			return t, nil
+			clock := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.UTC)
+			return LocalTime{clock}, nil
 		}
 	}
 
-	return time.Time{}, fmt.Errorf("bad dive date %q", s)
+	return LocalTime{}, fmt.Errorf("bad dive date %q", s)
 }
 
 // Get the max depth and coldest temperature from the samples
