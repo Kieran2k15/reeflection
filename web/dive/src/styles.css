@@ -129,7 +129,53 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 /* margin-left: auto pushes the account to the right edge */
 .account { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; }
-.account-name { color: var(--muted); }
+
+/* Account menu (UserMenu): a round initials button, and a dropdown under it lined up with its right edge */
+.user-menu { position: relative; }
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.avatar:hover { filter: brightness(1.08); }
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 240px;
+  padding: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  z-index: 20;
+}
+.menu-header { padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.menu-name { font-weight: 600; }
+.menu-email { color: var(--muted); font-size: 13px; }
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item:hover { background: var(--bg-subtle); }
+.menu-item:disabled { color: var(--muted); cursor: default; background: none; }
+.menu-status { padding: 4px 10px 8px; color: var(--muted); font-size: 13px; }
 
 /* ---------- Page ---------- */
 
@@ -429,7 +475,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 @media (max-width: 640px) {
   .topbar-inner { gap: 16px; padding: 0 16px; }
-  .account-name { display: none; }
   .page { padding: 20px 16px 48px; }
   .stats { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
   .stats > div:nth-child(odd) { border-left: 0; }

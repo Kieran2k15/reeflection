@@ -149,6 +149,43 @@ func (f *fakeStore) RestoreDives(ctx context.Context, userID, fileKey string) er
 	return nil
 }
 
+func (f *fakeStore) GetFile(ctx context.Context, key string) ([]byte, error) {
+	data, found := f.saved[key]
+	if !found {
+		return nil, fmt.Errorf("no file %s", key)
+	}
+	return data, nil
+}
+
+// Like PostgresStore.ListFiles: one entry per file key the user has dives from
+func (f *fakeStore) ListFiles(ctx context.Context, userID string) ([]StoredFile, error) {
+	files := []StoredFile{}
+	seen := map[string]bool{}
+	for _, fd := range f.dives {
+		if fd.userID == userID && !seen[fd.fileKey] {
+			seen[fd.fileKey] = true
+			files = append(files, StoredFile{Key: fd.fileKey, Filename: fd.Filename, Format: fd.Format})
+		}
+	}
+	return files, nil
+}
+
+// Like PostgresStore.UpdateDives: new values for the saved dives, keeping their ID, file details and deleted flag
+func (f *fakeStore) UpdateDives(ctx context.Context, userID, fileKey string, dives []Dive) (int, error) {
+	updated := 0
+	for index, dive := range dives {
+		for i := range f.dives {
+			saved := &f.dives[i]
+			if saved.userID == userID && saved.fileKey == fileKey && saved.index == index {
+				dive.ID, dive.Format, dive.Filename = saved.ID, saved.Format, saved.Filename
+				saved.Dive = dive
+				updated++
+			}
+		}
+	}
+	return updated, nil
+}
+
 func (f *fakeStore) DeleteFile(ctx context.Context, key string) error {
 	delete(f.saved, key)
 	return nil

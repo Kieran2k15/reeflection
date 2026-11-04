@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -17,6 +18,23 @@ type S3Store struct {
 
 func NewS3Store(client *s3.Client, bucket string) *S3Store {
 	return &S3Store{client: client, bucket: bucket}
+}
+
+// Get a dive file from S3
+func (s *S3Store) GetFile(ctx context.Context, key string) ([]byte, error) {
+
+	object, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer object.Body.Close()
+
+	return io.ReadAll(object.Body)
 }
 
 // Deletes a file. Deleting a file that isn't there is not an error

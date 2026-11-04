@@ -1,0 +1,91 @@
+package dive
+
+// Reprocess S3 files
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// The user's uploaded files, one per S3 key, including files whose dives are all deleted but still stored
+func (s *PostgresStore) ListFiles(ctx context.Context, userID string) ([]StoredFile, error) {
+
+	rows, err := s.pool.Query(ctx,
+		`SELECT DISTINCT ON (file_key) file_key, filename, format
+		 FROM dives WHERE user_id = $1
+		 ORDER BY file_key`,
+		userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	files := []StoredFile{}
+	for rows.Next() {
+		var file StoredFile
+		var format string
+		if err := rows.Scan(&file.Key, &file.Filename, &format); err != nil {
+			return nil, err
+		}
+		file.Format = Format(format)
+		files = append(files, file)
+	}
+
+	return files, rows.Err()
+}
+
+// Updates the dives already saved from a file with freshly parsed values, and replaces their samples.
+// Matched by their position in the file. Leaves deleted_at alone, so deleted dives stay deleted.
+// A dive with no saved row (e.g. the parser now finds one more) is skipped. Returns how many were updated
+func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string, dives []Dive) (int, error) {
+
+	// All the dives in a file are updated, or none are
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("begin: %w", err)
+	}
+
+	// Undoes everything if we return before Commit. Does nothing after Commit.
+	defer tx.Rollback(ctx)
+
+	updated := 0
+	for index, dive := range dives {
+
+		var diveID string
+		err := tx.QueryRow(ctx,
+			`UPDATE dives SET start_time_utc = $4, utc_offset_seconds = $5, start_time_local = $6, duration_seconds = $7,
+			                  max_depth_m = $8, min_temp_c = $9, latitude = $10, longitude = $11
+			 WHERE user_id = $1 AND file_key = $2 AND file_dive_index = $3
+			 RETURNING id`,
+			userID, fileKey, index,
+			dive.StartTimeUTC, dive.UTCOffsetS, dive.StartTimeLocal.Time, dive.DurationSeconds,
+			dive.MaxDepthM, dive.MinTempC, dive.Latitude, dive.Longitude).Scan(&diveID)
+
+		// No saved row for this dive
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return 0, fmt.Errorf("update dive %d: %w", index, err)
+		}
+
+		// Replace the samples (their tank pressures go too: ON DELETE CASCADE)
+		if _, err := tx.Exec(ctx, `DELETE FROM samples WHERE dive_id = $1`, diveID); err != nil {
+			return 0, fmt.Errorf("dive %d: delete samples: %w", index, err)
+		}
+		if err := saveSamples(ctx, tx, diveID, dive.Samples); err != nil {
+			return 0, fmt.Errorf("dive %d: %w", index, err)
+		}
+
+		updated++
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+
+	return updated, nil
+}

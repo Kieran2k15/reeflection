@@ -321,3 +321,59 @@ func TestPostgresGetLatestDive(t *testing.T) {
 		t.Fatalf("after delete: got %v at %v, want the 10:00 dive", err, d.StartTimeLocal)
 	}
 }
+
+// Re-processing in Postgres: the file is listed once, dives get the new values and samples, and a deleted dive stays deleted
+func TestPostgresUpdateDives(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	user := testPostgresUser(t, s)
+	fileKey := "uploads/test/two.uddf"
+
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveDives(ctx, user, fileKey, "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+
+	// Delete the 14:00 dive (the second in the file)
+	list, err := s.ListDives(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.DeleteDives(ctx, user, []string{list[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := s.ListFiles(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0].Key != fileKey || files[0].Filename != "two.uddf" || files[0].Format != FormatUDDF {
+		t.Fatalf("files: got %+v", files)
+	}
+
+	// The parser now finds a location, and one sample fewer on the first dive
+	latitude, longitude := 27.8134, 33.9206
+	dives[0].Latitude, dives[0].Longitude = &latitude, &longitude
+	dives[0].Samples = dives[0].Samples[:2]
+
+	updated, err := s.UpdateDives(ctx, user, fileKey, dives)
+	if err != nil || updated != 2 {
+		t.Fatalf("got %d updated, %v; want 2", updated, err)
+	}
+
+	// Only the 10:00 dive is showing, with its location and the new samples
+	list, err = s.ListDives(ctx, user)
+	if err != nil || len(list) != 1 || list[0].StartTimeLocal.Hour() != 10 {
+		t.Fatalf("after update: got %v, %+v; want just the 10:00 dive (the other stays deleted)", err, list)
+	}
+	one, err := s.GetDive(ctx, user, list[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !isNear(one.Latitude, 27.8134) || len(one.Samples) != 2 {
+		t.Errorf("got location %v and %d samples, want 27.8134 and 2", deref(one.Latitude), len(one.Samples))
+	}
+}

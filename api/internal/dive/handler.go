@@ -27,6 +27,7 @@ const maxDeleteIDs = 1000
 
 type FileStore interface {
 	SaveFile(ctx context.Context, key string, body []byte, contentType string) error
+	GetFile(ctx context.Context, key string) ([]byte, error)
 	DeleteFile(ctx context.Context, key string) error
 }
 
@@ -41,6 +42,8 @@ type DiveStore interface {
 	GetLatestDive(ctx context.Context, userID string) (Dive, error)
 	DeleteDives(ctx context.Context, userID string, diveIDs []string) (deletedCount int, emptiedFiles []string, err error)
 	RestoreDives(ctx context.Context, userID, fileKey string) error
+	ListFiles(ctx context.Context, userID string) ([]StoredFile, error)
+	UpdateDives(ctx context.Context, userID, fileKey string, dives []Dive) (updated int, err error)
 }
 
 type Handler struct {
@@ -69,6 +72,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
 	rg.DELETE("/dives/:id", auth.RequireWritable(), h.deleteDive)
 	rg.POST("/dives/delete", auth.RequireWritable(), h.deleteDives)
+	rg.POST("/dives/reprocess", auth.RequireWritable(), h.reprocess)
 }
 
 // UploadResult reports what happened to each uploaded file.

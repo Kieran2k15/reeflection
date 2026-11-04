@@ -42,6 +42,11 @@ export function firstName(name: string) {
   return name.trim().split(/\s+/)[0] || name
 }
 
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter((word) => word.length > 0)
+  return words.slice(0, 2).map((word) => word[0].toUpperCase()).join('') || '?'
+}
+
 // File format to something readable
 export function formatSource(format: string) {
   switch (format) {

@@ -157,6 +157,20 @@ export async function startDemo(): Promise<User> {
   return res.json()
 }
 
+// POST /dive/dives/reprocess
+export type ReprocessResult = {
+  files: number
+  dives: number
+  failed: number
+}
+
+// Reads all the signed-in user's uploaded files again with the latest parser and updates their dives
+export async function reprocessDives(): Promise<ReprocessResult> {
+  const res = await apiFetch('/dive/dives/reprocess', { method: 'POST' })
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
 // Throws if the API didn't sign us out (the cookie would still work)
 export async function signOut() {
   const res = await apiFetch('/auth/logout', { method: 'POST' })

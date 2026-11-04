@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
 import { getMe, signOut, type User } from './api'
 import { Logo } from './components/Logo'
+import UserMenu from './components/UserMenu'
 import Summary from './pages/Summary'
 import DiveList from './pages/DiveList'
 import DivePage from './pages/DivePage'
@@ -78,11 +79,10 @@ export default function App() {
             {!readOnly && <NavLink to="/upload">Upload</NavLink>}
           </nav>
 
-          {/* ACCOUNT INFO */}
+          {/* Account Menu */}
           <div className="account">
             {signOutError && <span className="error">{signOutError}</span>}
-            <span className="account-name">{user.name}</span>
-            <button className="link-button" onClick={handleSignOut}>{readOnly ? 'Exit' : 'Sign out'}</button>
+            <UserMenu user={user} readOnly={readOnly} onSignOut={handleSignOut} />
           </div>
         </div>
       </header>
