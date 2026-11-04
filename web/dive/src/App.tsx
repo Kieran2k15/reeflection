@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
-import { getMe, signOut, type User } from './api'
+import { getDiveConfig, getMe, signOut, type DiveConfig, type User } from './api'
 import { Logo } from './components/Logo'
 import UserMenu from './components/UserMenu'
 import Summary from './pages/Summary'
@@ -17,6 +17,7 @@ export default function App() {
   // User = signed in
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [signOutError, setSignOutError] = useState('')
+  const [diveConfig, setDiveConfig] = useState<DiveConfig | null>(null)
 
   const navigate = useNavigate()
 
@@ -26,11 +27,22 @@ export default function App() {
       .catch(() => setUser(null))
   }, [])
 
+  // Load the dive config once signed in
+  useEffect(() => {
+    if (!user) return
+    getDiveConfig()
+      .then(setDiveConfig)
+      .catch(() => setDiveConfig(null))
+  }, [user?.rktube_id])
+
   // Only show the sign-in page once the API has actually signed us out.
   // Otherwise a refresh would quietly sign us straight back in
   async function handleSignOut() {
+
     setSignOutError('')
+
     try {
+
       await signOut()
 
       // Back to the home page first

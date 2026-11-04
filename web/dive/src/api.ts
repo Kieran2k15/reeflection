@@ -22,6 +22,11 @@ export type User = {
   read_only?: boolean
 }
 
+// GET /dive/config
+export type DiveConfig = {
+  google_maps_javascript_api_key: string
+}
+
 // Dive sampes
 export type Sample = {
   t: number // seconds since the start of the dive
@@ -69,6 +74,13 @@ async function failure(res: Response): Promise<Error> {
 // Returns signed-in user, or null when signed out (the API answers 401)
 export async function getMe(): Promise<User | null> {
   const res = await apiFetch('/auth/me')
+  if (res.status === 401) return null
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
+export async function getDiveConfig(): Promise<DiveConfig | null> {
+  const res = await apiFetch('/dive/config')
   if (res.status === 401) return null
   if (!res.ok) throw await failure(res)
   return res.json()

@@ -111,7 +111,7 @@ func run() error {
 			diveStore := dive.NewPostgresStore(pool)
 
 			// Dive package handles /dive endpoints
-			diveHandler := dive.New(fileStore, diveStore)
+			diveHandler := dive.New(fileStore, diveStore, cfg.GoogleMapsJavascriptKey)
 			diveHandler.Register(r.Group("/dive"), a.RequireUser(), a.ResolveOwner())
 
 		} else {

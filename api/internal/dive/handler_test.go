@@ -198,6 +198,9 @@ func testServer(signedIn bool) (*fakeStore, *gin.Engine) {
 	return store, testRouter(store, signedIn, testUser)
 }
 
+// Stands in for the Google Maps key from GOOGLE_MAPS_JAVASCRIPT_API_KEY
+const testMapsKey = "test-maps-key"
+
 // testRouter builds the dive routes on an existing store, signed in as user.
 // Lets a test look at the same dives as a different session (e.g. a read-only one)
 func testRouter(store *fakeStore, signedIn bool, user auth.User) *gin.Engine {
@@ -224,7 +227,7 @@ func testRouter(store *fakeStore, signedIn bool, user auth.User) *gin.Engine {
 	}
 
 	r := gin.New()
-	New(store, store).Register(r.Group("/dive"), fakeAuth, fakeResolveOwner)
+	New(store, store, testMapsKey).Register(r.Group("/dive"), fakeAuth, fakeResolveOwner)
 	return r
 }
 

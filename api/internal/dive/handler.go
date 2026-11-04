@@ -47,12 +47,13 @@ type DiveStore interface {
 }
 
 type Handler struct {
-	fileStore FileStore
-	diveStore DiveStore
+	fileStore        FileStore
+	diveStore        DiveStore
+	googleMapsApiKey string
 }
 
-func New(fileStore FileStore, diveStore DiveStore) *Handler {
-	return &Handler{fileStore: fileStore, diveStore: diveStore}
+func New(fileStore FileStore, diveStore DiveStore, googleMapsApiKey string) *Handler {
+	return &Handler{fileStore: fileStore, diveStore: diveStore, googleMapsApiKey: googleMapsApiKey}
 }
 
 // Register the dive routes
@@ -64,6 +65,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	// or another user's (/dive/dives?user=<id>) for those allowed to see them, e.g. an admin loading the demo account
 	rg.Use(requireUser, resolveOwner)
 
+	rg.GET("/config", h.config)
 	rg.GET("/dives", h.listDives)
 	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)

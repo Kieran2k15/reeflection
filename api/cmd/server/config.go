@@ -20,10 +20,11 @@ type config struct {
 	BaseURL  string // BASE_URL, public address of the API, default http://localhost:<port>
 
 	// Sign-in. Turned on by GOOGLE_CLIENT_ID, and then everything below is required.
-	GoogleClientID     string // GOOGLE_CLIENT_ID, from rktube.service
-	GoogleClientSecret string // GOOGLE_CLIENT_SECRET, from Parameter Store
-	SessionKey         []byte // SESSION_KEY, base64, at least 32 bytes once decoded, from Parameter Store
-	DatabaseURL        string // DATABASE_URL, e.g. postgres:///rktube locally
+	GoogleClientID          string // GOOGLE_CLIENT_ID, from rktube.service
+	GoogleClientSecret      string // GOOGLE_CLIENT_SECRET, from Parameter Store
+	GoogleMapsJavascriptKey string // GOOGLE_MAPS_JAVASCRIPT_API_KEY, from Parameter Store
+	SessionKey              []byte // SESSION_KEY, base64, at least 32 bytes once decoded, from Parameter Store
+	DatabaseURL             string // DATABASE_URL, e.g. postgres:///rktube locally
 
 	// Frontends sign-in can send the browser back to (ex https://dive.rktube.io)
 	FrontendURLs []string // FRONTEND_URLS
@@ -50,14 +51,15 @@ func (c config) diveEnabled() bool {
 func loadConfig(getenv func(string) string) (config, error) {
 
 	cfg := config{
-		Port:               getenv("PORT"),
-		CertFile:           getenv("TLS_CERT_FILE"),
-		KeyFile:            getenv("TLS_KEY_FILE"),
-		BaseURL:            getenv("BASE_URL"),
-		GoogleClientID:     getenv("GOOGLE_CLIENT_ID"),
-		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
-		DatabaseURL:        getenv("DATABASE_URL"),
-		DiveBucket:         getenv("DIVE_BUCKET"),
+		Port:                    getenv("PORT"),
+		CertFile:                getenv("TLS_CERT_FILE"),
+		KeyFile:                 getenv("TLS_KEY_FILE"),
+		BaseURL:                 getenv("BASE_URL"),
+		GoogleClientID:          getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret:      getenv("GOOGLE_CLIENT_SECRET"),
+		GoogleMapsJavascriptKey: getenv("GOOGLE_MAPS_JAVASCRIPT_API_KEY"),
+		DatabaseURL:             getenv("DATABASE_URL"),
+		DiveBucket:              getenv("DIVE_BUCKET"),
 	}
 
 	// Defaults
