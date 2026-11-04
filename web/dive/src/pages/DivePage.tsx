@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getDive, type Dive } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
+import DiveSiteMap from '../components/DiveSiteMap'
 import DiveStats from '../components/DiveStats'
 import { formatDate, formatSource, formatTime } from '../format'
 
 // Displays /dives/:id content for a particular dive
-export default function DivePage() {
+export default function DivePage({ mapsKey }: { mapsKey: string }) {
 
   const { id } = useParams()
 
@@ -87,6 +88,14 @@ export default function DivePage() {
         {/* Only show if there us sample data */}
         {samples.length > 1 ? <DiveProfileChart samples={samples} metrics={metrics} /> : <p className="muted">This log has no samples recorded.</p>}
       </section>
+
+      {/* GPS coordinates for the dive on the map */}
+      {mapsKey && dive.latitude !== null && dive.longitude !== null && (
+        <section className="panel">
+          <h2>Dive site</h2>
+          <DiveSiteMap latitude={dive.latitude} longitude={dive.longitude} mapsKey={mapsKey} />
+        </section>
+      )}
     </>
   )
 }

@@ -1,0 +1,9 @@
+.dive-site-map {
+  height: 280px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .dive-site-map { height: 220px; }
+}
