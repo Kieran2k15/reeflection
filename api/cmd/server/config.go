@@ -23,6 +23,7 @@ type config struct {
 	GoogleClientID          string // GOOGLE_CLIENT_ID, from rktube.service
 	GoogleClientSecret      string // GOOGLE_CLIENT_SECRET, from Parameter Store
 	GoogleMapsJavascriptKey string // GOOGLE_MAPS_JAVASCRIPT_API_KEY, from Parameter Store
+	AnthropicAPIKey         string // ANTHROPIC_API_KEY, from Parameter Store
 	SessionKey              []byte // SESSION_KEY, base64, at least 32 bytes once decoded, from Parameter Store
 	DatabaseURL             string // DATABASE_URL, e.g. postgres:///rktube locally
 
@@ -58,6 +59,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		GoogleClientID:          getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret:      getenv("GOOGLE_CLIENT_SECRET"),
 		GoogleMapsJavascriptKey: getenv("GOOGLE_MAPS_JAVASCRIPT_API_KEY"),
+		AnthropicAPIKey:         getenv("ANTHROPIC_API_KEY"),
 		DatabaseURL:             getenv("DATABASE_URL"),
 		DiveBucket:              getenv("DIVE_BUCKET"),
 	}

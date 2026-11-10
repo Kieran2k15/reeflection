@@ -105,6 +105,28 @@ export async function getDive(id: string): Promise<Dive | null> {
   return res.json()
 }
 
+// GET /dive/dives/:id/reflection
+export type Reflection = {
+  text: string
+  model: string
+  created_at: string
+}
+
+// Get a reflection for a particular dive
+export async function getReflection(diveId: string): Promise<Reflection | null> {
+  const res = await apiFetch(`/dive/dives/${encodeURIComponent(diveId)}/reflection`)
+  if (res.status === 404) return null
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
+// On-demand creation of a refletion for a particular dive
+export async function createReflection(diveId: string): Promise<Reflection> {
+  const res = await apiFetch(`/dive/dives/${encodeURIComponent(diveId)}/reflection`, { method: 'POST' })
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
 // Get most recent dive
 // Returns null if there are no dives stored
 export async function getLatestDive(): Promise<Dive | null> {

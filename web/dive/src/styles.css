@@ -13,6 +13,10 @@
   --link: #0b6b7a;
   --accent: #0b6b7a;
   --accent-text: #ffffff;
+  --ai-start: #0b6b7a;
+  --ai-end: #3fb8c9;
+  --ai-bg: #eaf5f7;
+  --ai-border: #bfe0e5;
   --error: #b42318;
   --ok: #157f3c;
   --warn: #946200;
@@ -51,6 +55,10 @@
     --link: #5cc6d4;
     --accent: #2f9fb0;
     --accent-text: #ffffff;
+    --ai-start: #5cc6d4;
+    --ai-end: #a8e8f0;
+    --ai-bg: #13272b;
+    --ai-border: #24474d;
     --error: #f97066;
     --ok: #4cc27a;
     --warn: #e0b04c;
@@ -83,6 +91,20 @@ a:hover { text-decoration: underline; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 
 .muted { color: var(--muted); }
+
+/* Reflection */
+.reflection-text { margin: 0; white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+.reflection-title { display: flex; align-items: center; gap: 8px; }
+.reflection-intro { margin: 0 0 10px; font-size: 14px; }
+.ai-icon { flex: none; }
+.reflection-panel { background: var(--ai-bg); border-color: var(--ai-border); }
+
+/* Half-width columns under the dive chart */
+.dive-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+
+@media (max-width: 760px) {
+  .dive-columns { grid-template-columns: 1fr; }
+}
 .error { color: var(--error); }
 
 /* ---------- Banner above the top bar (a read-only session, e.g. the demo) ---------- */

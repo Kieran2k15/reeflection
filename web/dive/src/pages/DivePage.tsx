@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getDive, type Dive } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
+import DiveReflection from '../components/DiveReflection'
 import DiveSiteMap from '../components/DiveSiteMap'
 import DiveStats from '../components/DiveStats'
 import { formatDate, formatSource, formatTime } from '../format'
 
 // Displays /dives/:id content for a particular dive
-export default function DivePage({ mapsKey }: { mapsKey: string }) {
+// readOnly: allow fetch, but not generation
+export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readOnly: boolean }) {
 
   const { id } = useParams()
 
@@ -89,13 +91,19 @@ export default function DivePage({ mapsKey }: { mapsKey: string }) {
         {samples.length > 1 ? <DiveProfileChart samples={samples} metrics={metrics} /> : <p className="muted">This log has no samples recorded.</p>}
       </section>
 
-      {/* GPS coordinates for the dive on the map */}
-      {mapsKey && dive.latitude !== null && dive.longitude !== null && (
-        <section className="panel">
-          <h2>Dive site</h2>
-          <DiveSiteMap latitude={dive.latitude} longitude={dive.longitude} mapsKey={mapsKey} />
-        </section>
-      )}
+      <div className="dive-columns">
+
+        {/* Reflection box */}
+        <DiveReflection diveId={dive.id} readOnly={readOnly} />
+
+        {/* GPS coordinates for the dive on the map */}
+        {mapsKey && dive.latitude !== null && dive.longitude !== null && (
+          <section className="panel">
+            <h2>Dive site</h2>
+            <DiveSiteMap latitude={dive.latitude} longitude={dive.longitude} mapsKey={mapsKey} />
+          </section>
+        )}
+      </div>
     </>
   )
 }

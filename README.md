@@ -12,13 +12,23 @@ api/
       auth.go            Auth management, top level package
       user.go            User struct
       google.go          Google OAuth login
+      demo.go            read-only demo sign-in
+      access.go          whose data a request reads
     cors/              lets the frontends call the API
     db/                Postgres connection, schema.sql
     users/             rktube users and their login methods (users, identities tables)
     dive/              dive features, including log upload endpoint
-      handler.go         endpoints: upload, list dives, get dive
+      handler.go         endpoints: upload, list dives, get dive, delete
+      config.go          GET /dive/config (Google Maps key for the frontend)
+      detect.go          works out a file's format (FIT or UDDF)
       parse.go           parses raw dive files
       postgres.go        saves and loads dives
+      s3store.go         original files in S3
+      reprocess.go       re-parses stored files with the latest parser
+      reflection.go      AI reflection endpoints
+      reflection_prompt.md   instructions for LLM for reflections
+      reflection_prompt.go   turns a dive into the text Claude reads
+      claude.go          calls the Anthropic API (ClaudeClient)
 
 deploy/
   rktube.service       systemd service that runs the API on the server
@@ -36,12 +46,14 @@ web/                   web frontend(s)
     vite.config.ts       dev server on :5173
 
 scripts/
-  deploy.sh                        build, upload, restart on the server, smoke test
+  deploy.sh                        deploys the API, then the dive frontend
+  deploy_api.sh                    build, upload, restart on the server, smoke test
   smoke_test.sh                    checks production: API health, sign-in, CORS, frontend
-  run_local.sh                     run the API locally
+  run_local.sh                     run the API and the dive frontend locally
   server_shell.sh                  open a shell on the server through SSM
   cert_update.sh                   store the Cloudflare origin certificate in Parameter Store
   google_auth_secrets_update.sh    store the Google client secret in Parameter Store
+  anthropic_key_update.sh          store the Anthropic API key in Parameter Store
   setup.sh                         one-time AWS setup: buckets, IAM role, firewall, server, IP, database, server user
   setup_frontend.sh                one-time AWS setup for frontend
   deploy_frontend.sh               build and deploy frontend
@@ -50,15 +62,26 @@ scripts/
 ## Endpoints
 
 ```
-GET  /healthz                 health check
-GET  /auth/google/login       sign in with Google
-GET  /auth/google/callback    Google redirects back here after sign-in
-GET  /auth/me                 current user (401 if not signed in)
-POST /auth/logout             sign out
-POST /dive/upload             upload dive log files
-GET  /dive/dives              lists stored dives
-GET  /dive/dives/:id          returns a particular dive
+GET    /healthz                       health check
+
+GET    /auth/google/login             sign in with Google
+GET    /auth/google/callback          Google redirects back here after sign-in
+GET    /auth/me                       current user (401 if not signed in)
+POST   /auth/logout                   sign out
+POST   /auth/demo                     read-only session for the demo account
+GET    /dive/config                   settings for the frontend
+GET    /dive/dives                    lists stored dives
+GET    /dive/dives/latest             most recent dive
+GET    /dive/dives/:id                one dive, with its samples
+GET    /dive/dives/:id/reflection     saved AI reflection for a particular dive
+POST   /dive/dives/upload             upload dive log files
+DELETE /dive/dives/:id                delete a dive
+POST   /dive/dives/delete             delete several dives
+POST   /dive/dives/reprocess          re-parse all stored files with the latest parser
+POST   /dive/dives/:id/reflection     creates a Reflection for a particular dive
 ```
+
+Admins (`ADMIN_USER_IDS`) can add `?user=<id>` to work on another user's dives.
 
 ## Dev machine setup (macOS)
 
@@ -120,8 +143,11 @@ Frontend       dive.rktube.io -> CloudFront -> private S3 bucket (rktube-web-div
 Frontend TLS   ACM certificate (us-east-1)
 Storage        S3: rktube-artifacts-* (server binary)
                    rktube-dive-* (uploaded dive logs)
+                   rktube-dive-dev-* (uploads from local runs)
 Secrets        SSM Parameter Store, /rktube/*
 Sign-in        Google OAuth, signed session cookie
+Maps           Google Maps JavaScript API, key restricted to the site addresses
+AI             Claude API (Haiku) for dive reflections
 Server access  SSM (no SSH, only port 443 open)
 ```
 
@@ -131,26 +157,40 @@ Server access  SSM (no SSH, only port 443 open)
 2. Cloudflare: `api` A record to the printed IP (proxied)
 3. `./scripts/cert_update.sh cert.pem key.pem` (Cloudflare origin certificate)
 4. `./scripts/google_auth_secrets_update.sh`
-5. `./scripts/deploy.sh`
-6. `./scripts/setup_frontend.sh dive`, add the 2 CNAMEs it prints in Cloudflare (DNS only)
-7. `./scripts/deploy_frontend.sh dive`
+5. Optional: `./scripts/anthropic_key_update.sh`
+6. Optional: the Google Maps key
+
+    ```bash
+    read -r -s -p "Google Maps key: " KEY; echo
+    aws ssm put-parameter --name /rktube/google/google_maps_javascript_api_key --type SecureString --overwrite --value "$KEY"
+    unset KEY
+    ```
+
+7. `./scripts/deploy_api.sh`
+8. `./scripts/setup_frontend.sh dive`, add the 2 CNAMEs it prints in Cloudflare (DNS only)
+9. `./scripts/deploy_frontend.sh dive`
 
 ## Usage
 
 ```bash
 ./scripts/setup.sh                          # one time: bucket, IAM role, firewall, server, IP, database
 ./scripts/cert_update.sh cert.pem key.pem   # one time (mostly): store/replace the TLS certificate
-./scripts/deploy.sh                         # build, upload, restart, smoke test
+./scripts/anthropic_key_update.sh           # store/replace the Anthropic API key
+./scripts/deploy.sh                         # deploy the API, then the dive frontend (each asks y/N)
+./scripts/deploy_api.sh                     # API only: build, upload, restart, smoke test
 ./scripts/smoke_test.sh                     # Runs checks against production
 ./scripts/setup_frontend.sh dive            # one time: configures hosting for https://dive.rktube.io
 ./scripts/deploy_frontend.sh dive           # build web/dive and deploy it
 ```
 
-Run locally with Google sign-in, dive APIs and the frontend (http://localhost:5173):
+Run locally with Google sign-in, dive APIs and the frontend (http://localhost:5173).
+Uses the local Postgres database and the dev bucket, never the production one. AI reflections are off locally.
 
 ```bash
-DIVE_BUCKET=rktube-dive-494170326739 ./scripts/run_local.sh
-cd web/dive && npm install && npm run dev
+./scripts/run_local.sh              # API and frontend, opens the browser
+./scripts/run_local.sh --api        # API only
+./scripts/run_local.sh --fresh      # start with no dives (empties the local dive tables and the dev bucket)
+ADMIN_USER_IDS=<your local user ID> ./scripts/run_local.sh   # act as an admin (?user=)
 ```
 
 Run locally without sign-in (only /healthz):

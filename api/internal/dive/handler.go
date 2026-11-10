@@ -44,16 +44,23 @@ type DiveStore interface {
 	RestoreDives(ctx context.Context, userID, fileKey string) error
 	ListFiles(ctx context.Context, userID string) ([]StoredFile, error)
 	UpdateDives(ctx context.Context, userID, fileKey string, dives []Dive) (updated int, err error)
+	GetReflection(ctx context.Context, userID, diveID string) (Reflection, error)
+	SaveReflection(ctx context.Context, userID, diveID string, reflection Reflection) error
 }
 
 type Handler struct {
-	fileStore        FileStore
-	diveStore        DiveStore
-	googleMapsApiKey string
+	fileStore           FileStore
+	diveStore           DiveStore
+	googleMapsApiKey    string
+	reflectionGenerator ReflectionGenerator
 }
 
-func New(fileStore FileStore, diveStore DiveStore, googleMapsApiKey string) *Handler {
-	return &Handler{fileStore: fileStore, diveStore: diveStore, googleMapsApiKey: googleMapsApiKey}
+func New(fileStore FileStore,
+	diveStore DiveStore,
+	reflectionGenerator ReflectionGenerator,
+	googleMapsApiKey string) *Handler {
+
+	return &Handler{fileStore: fileStore, diveStore: diveStore, reflectionGenerator: reflectionGenerator, googleMapsApiKey: googleMapsApiKey}
 }
 
 // Register the dive routes
@@ -69,12 +76,14 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.GET("/dives", h.listDives)
 	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)
+	rg.GET("/dives/:id/reflection", h.getReflection)
 
 	// Some routes that change data also need permission to change the owner's data
 	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
 	rg.DELETE("/dives/:id", auth.RequireWritable(), h.deleteDive)
 	rg.POST("/dives/delete", auth.RequireWritable(), h.deleteDives)
 	rg.POST("/dives/reprocess", auth.RequireWritable(), h.reprocess)
+	rg.POST("/dives/:id/reflection", auth.RequireWritable(), h.createReflection)
 }
 
 // UploadResult reports what happened to each uploaded file.

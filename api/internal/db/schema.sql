@@ -68,5 +68,12 @@ CREATE TABLE IF NOT EXISTS sample_tank_pressures (
     FOREIGN KEY (dive_id, seconds) REFERENCES samples (dive_id, seconds) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS dive_reflections (
+    dive_id     uuid        PRIMARY KEY REFERENCES dives (id) ON DELETE CASCADE,
+    text        text        NOT NULL,
+    model       text        NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+
 -- Fast list of dives
 CREATE INDEX IF NOT EXISTS dives_user_start ON dives (user_id, start_time_local DESC);

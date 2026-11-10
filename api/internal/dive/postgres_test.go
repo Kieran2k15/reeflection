@@ -7,6 +7,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -375,5 +376,58 @@ func TestPostgresUpdateDives(t *testing.T) {
 	}
 	if !isNear(one.Latitude, 27.8134) || len(one.Samples) != 2 {
 		t.Errorf("got location %v and %d samples, want 27.8134 and 2", deref(one.Latitude), len(one.Samples))
+	}
+}
+
+// A reflection is saved per dive, replaced when saved again, and only readable by the dive's owner
+func TestPostgresReflection(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	user := testPostgresUser(t, s)
+	otherUser := testPostgresUser(t, s)
+
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveDives(ctx, user, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.ListDives(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	diveID := list[0].ID
+
+	if _, err := s.GetReflection(ctx, user, diveID); !errors.Is(err, ErrReflectionNotFound) {
+		t.Fatalf("before saving: got %v, want ErrReflectionNotFound", err)
+	}
+
+	first := Reflection{Text: "First.", Model: "model-a", CreatedAt: time.Now().UTC().Truncate(time.Microsecond)}
+	second := Reflection{Text: "Second.", Model: "model-b", CreatedAt: first.CreatedAt.Add(time.Minute)}
+
+	for _, reflection := range []Reflection{first, second} {
+		if err := s.SaveReflection(ctx, user, diveID, reflection); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The second save replaced the first
+	got, err := s.GetReflection(ctx, user, diveID)
+	if err != nil || got.Text != "Second." || got.Model != "model-b" || !got.CreatedAt.Equal(second.CreatedAt) {
+		t.Errorf("got %+v, %v", got, err)
+	}
+
+	// Another user can't read it or write to that dive
+	if _, err := s.GetReflection(ctx, otherUser, diveID); !errors.Is(err, ErrReflectionNotFound) {
+		t.Errorf("other user read: got %v", err)
+	}
+	if err := s.SaveReflection(ctx, otherUser, diveID, first); !errors.Is(err, ErrDiveNotFound) {
+		t.Errorf("other user save: got %v", err)
+	}
+
+	// Not even a UUID
+	if _, err := s.GetReflection(ctx, user, "not-a-uuid"); !errors.Is(err, ErrReflectionNotFound) {
+		t.Errorf("bad ID: got %v", err)
 	}
 }

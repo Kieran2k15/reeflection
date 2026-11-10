@@ -22,6 +22,8 @@ var testUser = auth.User{RktubeID: "user-123", Email: "diver@example.com", Name:
 type fakeStore struct {
 	saved map[string][]byte // files, by key
 	dives []fakeDive        // dives, in the order they were saved
+
+	reflections map[string]Reflection // AI reflections, by dive ID (reflection_test.go)
 }
 
 type fakeDive struct {
@@ -204,6 +206,11 @@ const testMapsKey = "test-maps-key"
 // testRouter builds the dive routes on an existing store, signed in as user.
 // Lets a test look at the same dives as a different session (e.g. a read-only one)
 func testRouter(store *fakeStore, signedIn bool, user auth.User) *gin.Engine {
+	return testRouterWithReflector(store, signedIn, user, &fakeReflector{})
+}
+
+// testRouter with a chosen stand-in for Claude (nil = AI reflections not set up)
+func testRouterWithReflector(store *fakeStore, signedIn bool, user auth.User, reflector ReflectionGenerator) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 
 	fakeAuth := func(c *gin.Context) {
@@ -227,7 +234,7 @@ func testRouter(store *fakeStore, signedIn bool, user auth.User) *gin.Engine {
 	}
 
 	r := gin.New()
-	New(store, store, testMapsKey).Register(r.Group("/dive"), fakeAuth, fakeResolveOwner)
+	New(store, store, reflector, testMapsKey).Register(r.Group("/dive"), fakeAuth, fakeResolveOwner)
 	return r
 }
 
