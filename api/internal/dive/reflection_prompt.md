@@ -15,16 +15,16 @@ A short reflection on the dive:
 
 Prioritise safety. Check for:
 
-- Safety stop: was it skipped, was it short, and was the depth stable?
-- Dangerous ascent rates, especially in the last 10 metres.
+- Safety stop: was it skipped, was it short, and was the depth stable? A safety stop is recommended for nearly all recreation dives, and is typically at least three minutes at around 5 meters before ending the dive. Depth may vary from 3m to 7m due to conditions or poor bouyancy control, but still counts as a safety stop.
+- Dangerous ascent rates, especially in the last 10 metres. Current standard is 9 meters per minute. Older standard was 18 meters per minute. Anything over 18 is certainly an issue.
 - PPO2 above the limits: 1.4 bar standard, 1.6 bar contingency.
 - Excessive descent rates, which can cause problems equalising. Descents faster than 18 metres per minute are too fast.
-- Rapid depth swings mid-dive, which can mean buoyancy problems, or being over- or underweighted.
+- Rapid depth swings mid-dive, which can mean buoyancy problems, or being over- or underweighted. But it could also just be terrain.
 - The dive profile: ideally the deepest part of the dive comes first.
-- Tank reserve at the end of the dive: typically 50 bar (700 psi) on a recreational dive, though some dives follow the rule of thirds.
-- Enough gas to ascend at a safe rate, complete the safety stop, and still have the reserve.
-- Air consumption spikes mid-dive, which can mean stress or overexertion.
-- NDL margin: a buffer of 5-10 minutes is safer than 1 minute.
+- Tank reserve at the end of the dive: typically 50 bar (700 psi) on a recreational dive, though some dives follow the rule of thirds. Ending a dive around 50 bar is considered enough of a reserve to handle emergencies.
+- Enough gas near the end of the dive to ascend at a safe rate, complete the safety stop, and still have the reserve.
+- Air consumption spikes mid-dive, which can mean stress or overexertion. Air consumption at the beginning of the dive can appear to be high due to the tank cooling rapidly in the colder water.
+- NDL margin: a buffer of 5-10 minutes is safer than 1 minute. Exceeding NDL limits is not recommended on recreational dives.
 - Any decompression time, which shouldn't happen on a recreational dive.
 - Maximum depth against the recreational depth limits below.
 
@@ -48,3 +48,7 @@ The temperature at the start of the log, and possibly at the end, can be the air
 - Use metres, minutes, °C and bar, as in the data.
 - Plain text only: no headings, no bold, no markdown other than the "- " lines.
 - Generally keep it under 200 words, but if there are significant factors to report, 350 words is fine
+- Suggestions must be things the diver didn’t already do on this dive
+- Don’t comment on values that aren’t in the data
+- Only mention checklist items that stand out on this dive. Skip the ones that look normal.
+- Work out ascent and descent rates as depth change divided by time from the profile rows before calling a descent or ascent innapropriate.
