@@ -98,6 +98,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .reflection-intro { margin: 0 0 10px; font-size: 14px; }
 .ai-icon { flex: none; }
 .reflection-panel { background: var(--ai-bg); border-color: var(--ai-border); }
+.reflection-again { font-size: 13px; }
+.reflection-again:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.reflection-updating { opacity: 0.5; }
 
 /* Half-width columns under the dive chart */
 .dive-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }

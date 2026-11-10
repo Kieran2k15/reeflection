@@ -51,10 +51,18 @@ export default function DiveReflection({ diveId, readOnly }: { diveId: string, r
     <section className="panel reflection-panel">
       <div className="panel-head">
         <h2 className="reflection-title"><AiIcon /> Reflection</h2>
+
+        {/* Re-generate the reflection */}
+        {reflection && !readOnly && (
+          <button className="link-button reflection-again" onClick={handleGenerate} disabled={generating}>
+            {generating ? 'Reflecting...' : 'Reflect again'}
+          </button>
+        )}
       </div>
 
+      {/* The reflection block */}
       {reflection
-        ? <p className="reflection-text">{reflection.text}</p>
+        ? <p className={generating ? 'reflection-text reflection-updating' : 'reflection-text'}>{reflection.text}</p>
         : (
           <div>
             <p className="muted reflection-intro">A short write-up of this dive by Claude.</p>
