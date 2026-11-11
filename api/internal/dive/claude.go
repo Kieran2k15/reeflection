@@ -17,9 +17,9 @@ import (
 const (
 	claudeURL       = "https://api.anthropic.com/v1/messages"
 	claudeVersion   = "2023-06-01"
-	claudeModel     = "claude-haiku-5-5"
+	claudeModel     = "claude-sonnet-5-5"
 	claudeMaxTokens = 1000
-	claudeThinking  = "disabled"
+	claudeThinking  = "between_tools"
 	claudeTimeout   = 25 * time.Second
 )
 
