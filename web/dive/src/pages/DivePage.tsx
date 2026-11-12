@@ -100,7 +100,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
         {mapsKey && dive.latitude !== null && dive.longitude !== null && (
           <section className="panel">
             <h2>Dive site</h2>
-            <DiveSiteMap latitude={dive.latitude} longitude={dive.longitude} mapsKey={mapsKey} />
+            <DiveSiteMap dives={[dive]} mapsKey={mapsKey} />
           </section>
         )}
       </div>

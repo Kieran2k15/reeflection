@@ -1,9 +1,27 @@
-.dive-site-map {
+.dive-map {
   height: 280px;
   border-radius: 6px;
   overflow: hidden;
 }
 
 @media (max-width: 640px) {
-  .dive-site-map { height: 220px; }
+  .dive-map { height: 220px; }
+}
+
+/* Multi dive site map */
+.dive-map-all {
+  height: 380px;
+}
+
+.dive-map-info {
+  margin: 0;
+  padding: 0 4px 0 0;
+  list-style: none;
+  color: #1f2328;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.dive-map-info a {
+  color: #0b62c4;
 }

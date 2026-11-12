@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { listDives, type Dive, type User } from '../api'
 import LatestDivePanel from '../components/LatestDivePanel'
+import DiveSiteMap from '../components/DiveSiteMap'
 import { formatDate, formatDepth, formatDuration, formatHours, formatTemp, firstName } from '../format'
 
 // 20 min dive threshold constant
@@ -10,7 +11,7 @@ const COUNTED_DIVE_SECONDS = 20 * 60
 // Recent dive list cap
 const RECENT_COUNT = 10
 
-export default function Summary({ user }: { user: User }) {
+export default function Summary({ user, mapsKey }: { user: User; mapsKey: string }) {
 
   // List of dives. null = loading
   const [dives, setDives] = useState<Dive[] | null>(null)
@@ -99,6 +100,16 @@ export default function Summary({ user }: { user: User }) {
           </dd>
         </div>
       </dl>
+
+      {/* Map of all dive sites. Hidden when no dives have GPS (e.g. Shearwater only) */}
+      {mapsKey && dives.some((d) => d.latitude !== null && d.longitude !== null) && (
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Dive sites</h2>
+          </div>
+          <DiveSiteMap dives={dives} mapsKey={mapsKey} className="dive-map-all" />
+        </section>
+      )}
 
       <div className="summary-row">
 
