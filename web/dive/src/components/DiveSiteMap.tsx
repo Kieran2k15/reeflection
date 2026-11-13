@@ -44,6 +44,31 @@ export function divePosition(d: Dive): { lat: number; lng: number } | null {
   return null
 }
 
+// Pins for a single dive: entry and exit when there's a GPS fix at both.
+// With only one of them, it's just an approximate dive site
+type DivePoint = {
+  label: 'Entry' | 'Exit' | 'Dive site'
+  position: { lat: number; lng: number }
+}
+
+function entryExitPoints(d: Dive): DivePoint[] {
+
+  const hasStart = d.start_latitude !== null && d.start_longitude !== null
+  const hasEnd = d.end_latitude !== null && d.end_longitude !== null
+
+  // Show both if both actually exist, which isn't always the case
+  if (hasStart && hasEnd) {
+    return [
+      { label: 'Entry', position: { lat: d.start_latitude!, lng: d.start_longitude! } },
+      { label: 'Exit', position: { lat: d.end_latitude!, lng: d.end_longitude! } },
+    ]
+  }
+
+  // Only one of them if both don't exist
+  const position = divePosition(d)
+  return position ? [{ label: 'Dive site', position }] : []
+}
+
 export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
   dives: Dive[]
   mapsKey: string
@@ -65,6 +90,9 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
 
   const singleDive = dives.length === 1
 
+  // Single dive: entry and exit pins. Several dives: one grouped pin per site
+  const points = singleDive ? entryExitPoints(dives[0]) : []
+
   return (
 
     <APIProvider apiKey={mapsKey}>
@@ -82,16 +110,28 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
         disableDefaultUI
         zoomControl
       >
-        <FitToDives dives={located} />
+        <FitToPoints points={singleDive ? points.map((p) => p.position) : located.map((d) => divePosition(d)!)} />
 
-        {sites.map((site) => (
+        {/* Single dive: entry (green) and exit (red) */}
+        {singleDive && points.map((point) => (
+          <AdvancedMarker key={point.label} position={point.position} title={point.label}>
+            {point.label === 'Entry'
+              ? <Pin background="#1e8e3e" borderColor="#137333" glyph="In" glyphColor="#fff" />
+              : point.label === 'Exit'
+                ? <Pin glyph="Out" glyphColor="#fff" />
+                : <Pin />}
+          </AdvancedMarker>
+        ))}
+
+        {/* Several dives: one pin per site, with the number of dives there */}
+        {!singleDive && sites.map((site) => (
           <AdvancedMarker
             key={site.key}
             position={site.position}
-            title={singleDive ? 'Dive start' : `${site.dives.length} ${site.dives.length === 1 ? 'dive' : 'dives'}`}
-            onClick={singleDive ? undefined : () => setSelected(site)}
+            title={`${site.dives.length} ${site.dives.length === 1 ? 'dive' : 'dives'}`}
+            onClick={() => setSelected(site)}
           >
-            {singleDive ? <Pin /> : <Pin glyph={String(site.dives.length)} glyphColor="#fff" />}
+            <Pin glyph={String(site.dives.length)} glyphColor="#fff" />
           </AdvancedMarker>
         ))}
 
@@ -112,18 +152,17 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
   )
 }
 
-// Adjusts the zoom of the map to fit every dive in the list
-function FitToDives({ dives }: { dives: Dive[] }): null {
+// Adjusts the zoom of the map to fit every point (dive sites, or a dive's entry and exit)
+function FitToPoints({ points }: { points: { lat: number; lng: number }[] }): null {
 
   const map = useMap()
 
   useEffect(() => {
 
-    if (!map) return
+    if (!map || points.length === 0) return
 
-    const positions = dives.map((d) => divePosition(d)!)
-    const lats = positions.map((p) => p.lat)
-    const lngs = positions.map((p) => p.lng)
+    const lats = points.map((p) => p.lat)
+    const lngs = points.map((p) => p.lng)
     const north = Math.max(...lats), south = Math.min(...lats)
     const east = Math.max(...lngs), west = Math.min(...lngs)
 
@@ -136,7 +175,7 @@ function FitToDives({ dives }: { dives: Dive[] }): null {
 
     map.fitBounds({ north, south, east, west }, 40)
 
-  }, [map, dives.length])
+  }, [map, points.length])
 
   return null
 }
