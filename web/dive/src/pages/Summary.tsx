@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { listDives, type Dive, type User } from '../api'
 import LatestDivePanel from '../components/LatestDivePanel'
-import DiveSiteMap from '../components/DiveSiteMap'
+import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
 import { formatDate, formatDepth, formatDuration, formatHours, formatTemp, firstName } from '../format'
 
 // 20 min dive threshold constant
@@ -102,7 +102,7 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
       </dl>
 
       {/* Map of all dive sites. Hidden when no dives have GPS (e.g. Shearwater only) */}
-      {mapsKey && dives.some((d) => d.latitude !== null && d.longitude !== null) && (
+      {mapsKey && dives.some((d) => divePosition(d) !== null) && (
         <section className="panel">
           <div className="panel-head">
             <h2>Dive sites</h2>

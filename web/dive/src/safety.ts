@@ -102,7 +102,7 @@ export function safetyStopHighlights(samples: Sample[]): Highlight[] {
   const stop = findSafetyStop(samples)
 
   if (!stop || stop.seconds < STOP_MIN_S) {
-    return [{ level: 'danger', note: 'Missed safety stop' }]
+    return [{ level: 'critical', note: 'Missed safety stop' }]
   }
 
   if (stop.seconds < STOP_TARGET_S) {

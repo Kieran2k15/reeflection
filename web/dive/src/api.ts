@@ -49,8 +49,10 @@ export type Dive = {
   min_temp_c: number | null
   format: string
   filename: string
-  latitude: number | null
-  longitude: number | null
+  start_latitude: number | null
+  start_longitude: number | null
+  end_latitude: number | null
+  end_longitude: number | null
   samples?: Sample[]
 }
 

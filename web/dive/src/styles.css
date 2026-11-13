@@ -404,19 +404,19 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .dive-profile-chart .highlight .recharts-reference-area-rect { fill-opacity: 1; }
 .dive-profile-chart .highlight.ok .recharts-reference-area-rect { fill: var(--chart-highlight-ok); }
 .dive-profile-chart .highlight.warn .recharts-reference-area-rect { fill: var(--chart-highlight-warn); }
-.dive-profile-chart .highlight.danger .recharts-reference-area-rect { fill: var(--chart-highlight-danger); }
+.dive-profile-chart .highlight.critical .recharts-reference-area-rect { fill: var(--chart-highlight-danger); }
 
 /* Alerts under the chart (DiveAlerts): warnings and critical only, each with its icon */
 .dive-alerts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .dive-alerts li { display: flex; align-items: center; gap: 8px; }
 .dive-alerts li.warn { color: var(--warn); }
-.dive-alerts li.danger { color: var(--error); }
+.dive-alerts li.critical { color: var(--error); }
 
 /* Highlight labels in the hover tooltip, e.g. "Safety stop". A divider separates them from the readings above */
 .tooltip-highlights { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .tooltip-highlight { display: flex; align-items: center; gap: 6px; color: var(--ok); }
 .tooltip-highlight.warn { color: var(--warn); }
-.tooltip-highlight.danger { color: var(--error); }
+.tooltip-highlight.critical { color: var(--error); }
 
 /* Alert icons in the notes (HighlightIcon): yellow triangle for warnings, red circle for critical */
 .highlight-icon { width: 15px; height: 15px; flex: none; }

@@ -28,8 +28,10 @@ type Dive struct {
 	MinTempC        *float64   `json:"min_temp_c"`
 	Format          Format     `json:"format"`
 	Filename        string     `json:"filename"`
-	Latitude        *float64   `json:"latitude"`
-	Longitude       *float64   `json:"longitude"`
+	StartLatitude   *float64   `json:"start_latitude"`
+	StartLongitude  *float64   `json:"start_longitude"`
+	EndLatitude     *float64   `json:"end_latitude"`
+	EndLongitude    *float64   `json:"end_longitude"`
 	Samples         []Sample   `json:"samples,omitempty"`
 }
 
@@ -146,12 +148,13 @@ func parseFIT(data []byte) ([]Dive, error) {
 	d.UTCOffsetS = fitUTCOffset(activity)
 	d.StartTimeLocal = localFromUTC(start, d.UTCOffsetS)
 
-	d.Latitude, d.Longitude = fitStartPosition(activity)
+	d.StartLatitude, d.StartLongitude = fitStartPosition(activity)
+	d.EndLatitude, d.EndLongitude = fitEndPosition(activity)
 
 	return []Dive{d}, nil
 }
 
-// Start position for the dive
+// Start position for the dive (GPS fix before descending)
 func fitStartPosition(activity *filedef.Activity) (*float64, *float64) {
 
 	if len(activity.Sessions) == 0 {
@@ -159,15 +162,30 @@ func fitStartPosition(activity *filedef.Activity) (*float64, *float64) {
 	}
 
 	session := activity.Sessions[0]
-	hasPosition := session.StartPositionLat != basetype.Sint32Invalid && session.StartPositionLong != basetype.Sint32Invalid
-	if !hasPosition {
+	return fitPosition(session.StartPositionLat, session.StartPositionLong)
+}
+
+// End position for the dive (GPS fix after surfacing)
+func fitEndPosition(activity *filedef.Activity) (*float64, *float64) {
+
+	if len(activity.Sessions) == 0 {
 		return nil, nil
 	}
 
-	// FIT stores poisions as an int 2^31 to represent 180 degrees
-	// Convert to degrees before returning
-	latitude := semicircles.ToDegrees(session.StartPositionLat)
-	longitude := semicircles.ToDegrees(session.StartPositionLong)
+	session := activity.Sessions[0]
+	return fitPosition(session.EndPositionLat, session.EndPositionLong)
+}
+
+// FIT stores positions as an int where 2^31 represents 180 degrees (semicircles).
+// Converts to degrees, or nil when the watch had no GPS fix
+func fitPosition(lat, long int32) (*float64, *float64) {
+
+	if lat == basetype.Sint32Invalid || long == basetype.Sint32Invalid {
+		return nil, nil
+	}
+
+	latitude := semicircles.ToDegrees(lat)
+	longitude := semicircles.ToDegrees(long)
 
 	return &latitude, &longitude
 }
@@ -244,11 +262,13 @@ func parseUDDF(data []byte) ([]Dive, error) {
 		d := Dive{StartTimeLocal: start, DurationSeconds: int(ud.Duration)}
 
 		// Dive location
+		// UDDF just has a single coordinate, not a start and end like FIT does.
+		// Assuming that this is the start of the dive, not the end
 		for _, link := range ud.Links {
 			site, found := sitesByID[link.Ref]
 			if found {
-				d.Latitude = site.Latitude
-				d.Longitude = site.Longitude
+				d.StartLatitude = site.Latitude
+				d.StartLongitude = site.Longitude
 			}
 		}
 

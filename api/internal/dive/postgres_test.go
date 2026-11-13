@@ -54,9 +54,11 @@ func TestPostgresSaveAndRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The first (10:00) dive has a location, the second doesn't
+	// The first (10:00) dive has a start and end location, the second doesn't
 	latitude, longitude := 27.8134, 33.9206
-	dives[0].Latitude, dives[0].Longitude = &latitude, &longitude
+	endLatitude, endLongitude := 27.8150, 33.9220
+	dives[0].StartLatitude, dives[0].StartLongitude = &latitude, &longitude
+	dives[0].EndLatitude, dives[0].EndLongitude = &endLatitude, &endLongitude
 
 	if err := s.SaveDives(ctx, user, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
 		t.Fatal(err)
@@ -76,11 +78,15 @@ func TestPostgresSaveAndRead(t *testing.T) {
 	}
 
 	// The location comes back for the dive that has one, and stays empty for the one that doesn't
-	hasLocation := isNear(list[1].Latitude, 27.8134) && isNear(list[1].Longitude, 33.9206)
-	noLocation := list[0].Latitude == nil && list[0].Longitude == nil
+	hasLocation := isNear(list[1].StartLatitude, 27.8134) && isNear(list[1].StartLongitude, 33.9206) &&
+		isNear(list[1].EndLatitude, 27.8150) && isNear(list[1].EndLongitude, 33.9220)
+	noLocation := list[0].StartLatitude == nil && list[0].StartLongitude == nil &&
+		list[0].EndLatitude == nil && list[0].EndLongitude == nil
 	if !hasLocation || !noLocation {
-		t.Errorf("locations: 10:00 dive %v, %v; 14:00 dive %v, %v",
-			deref(list[1].Latitude), deref(list[1].Longitude), deref(list[0].Latitude), deref(list[0].Longitude))
+		t.Errorf("locations: 10:00 dive start %v, %v end %v, %v; 14:00 dive start %v, %v",
+			deref(list[1].StartLatitude), deref(list[1].StartLongitude),
+			deref(list[1].EndLatitude), deref(list[1].EndLongitude),
+			deref(list[0].StartLatitude), deref(list[0].StartLongitude))
 	}
 
 	// One dive comes back with its samples, temperatures included
@@ -91,8 +97,9 @@ func TestPostgresSaveAndRead(t *testing.T) {
 	if len(one.Samples) != 3 || one.Samples[1].DepthM != 12.5 || one.MinTempC == nil || *one.MinTempC != 25 {
 		t.Errorf("got %+v", one)
 	}
-	if !isNear(one.Latitude, 27.8134) || !isNear(one.Longitude, 33.9206) {
-		t.Errorf("single dive location: got %v, %v", deref(one.Latitude), deref(one.Longitude))
+	if !isNear(one.StartLatitude, 27.8134) || !isNear(one.StartLongitude, 33.9206) || !isNear(one.EndLatitude, 27.8150) {
+		t.Errorf("single dive location: got start %v, %v end %v",
+			deref(one.StartLatitude), deref(one.StartLongitude), deref(one.EndLatitude))
 	}
 }
 
@@ -355,9 +362,11 @@ func TestPostgresUpdateDives(t *testing.T) {
 		t.Fatalf("files: got %+v", files)
 	}
 
-	// The parser now finds a location, and one sample fewer on the first dive
+	// The parser now finds a start and end location, and one sample fewer on the first dive
 	latitude, longitude := 27.8134, 33.9206
-	dives[0].Latitude, dives[0].Longitude = &latitude, &longitude
+	endLatitude, endLongitude := 27.8150, 33.9220
+	dives[0].StartLatitude, dives[0].StartLongitude = &latitude, &longitude
+	dives[0].EndLatitude, dives[0].EndLongitude = &endLatitude, &endLongitude
 	dives[0].Samples = dives[0].Samples[:2]
 
 	updated, err := s.UpdateDives(ctx, user, fileKey, dives)
@@ -374,8 +383,9 @@ func TestPostgresUpdateDives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !isNear(one.Latitude, 27.8134) || len(one.Samples) != 2 {
-		t.Errorf("got location %v and %d samples, want 27.8134 and 2", deref(one.Latitude), len(one.Samples))
+	if !isNear(one.StartLatitude, 27.8134) || !isNear(one.EndLatitude, 27.8150) || len(one.Samples) != 2 {
+		t.Errorf("got start %v, end %v and %d samples, want 27.8134, 27.8150 and 2",
+			deref(one.StartLatitude), deref(one.EndLatitude), len(one.Samples))
 	}
 }
 

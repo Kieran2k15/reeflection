@@ -30,8 +30,12 @@ func describeDive(dive Dive) string {
 	}
 
 	// GPS coordinates
-	if dive.Latitude != nil && dive.Longitude != nil {
-		fmt.Fprintf(&text, "Location: %.4f, %.4f\n", *dive.Latitude, *dive.Longitude)
+	if dive.StartLatitude != nil && dive.StartLongitude != nil {
+		fmt.Fprintf(&text, "Start Location: %.4f, %.4f\n", *dive.StartLatitude, *dive.StartLongitude)
+	}
+
+	if dive.EndLatitude != nil && dive.EndLongitude != nil {
+		fmt.Fprintf(&text, "End Location: %.4f, %.4f\n", *dive.EndLatitude, *dive.EndLongitude)
 	}
 
 	// Samples

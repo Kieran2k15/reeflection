@@ -91,9 +91,10 @@ export function ascentAlertHighlights(samples: Sample[]): Highlight[] {
 
   for (const alert of alerts) {
 
-    const level = alert.max > ASCENT_RATE_HIGH_THRESHOLD_M ? 'danger' : 'warn'
+    const level = alert.max > ASCENT_RATE_HIGH_THRESHOLD_M ? 'critical' : 'warn'
 
-    const note = level === 'danger' ? 'Critical ascent rate' : 'Fast ascent'
+    const note = level === 'critical' ? 'Critical ascent rate' : 'Fast ascent'
+    
     highlights.push({ level: level, start: alert.start, end: alert.end, note: note })
   }
 

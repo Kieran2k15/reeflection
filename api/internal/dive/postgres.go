@@ -17,7 +17,7 @@ import (
 var ErrDiveNotFound = errors.New("dive not found")
 
 // Columns returned for a dive, shared by the list and single dive queries
-const diveColumns = `id, start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, max_depth_m, min_temp_c, format, filename, latitude, longitude`
+const diveColumns = `id, start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, max_depth_m, min_temp_c, format, filename, start_latitude, start_longitude, end_latitude, end_longitude`
 
 type PostgresStore struct {
 	pool *pgxpool.Pool
@@ -49,13 +49,14 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 		err := tx.QueryRow(ctx,
 			`INSERT INTO dives (user_id, file_key, file_dive_index, filename, format,
 			                    start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, 
-								max_depth_m, min_temp_c, latitude, longitude)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+								max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, end_longitude)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 			 ON CONFLICT (user_id, file_key, file_dive_index) DO NOTHING
 			 RETURNING id`,
 			userID, fileKey, i, filename, string(format),
 			d.StartTimeUTC, d.UTCOffsetS, d.StartTimeLocal.Time,
-			d.DurationSeconds, d.MaxDepthM, d.MinTempC, d.Latitude, d.Longitude).Scan(&diveID)
+			d.DurationSeconds, d.MaxDepthM, d.MinTempC, d.StartLatitude,
+			d.StartLongitude, d.EndLatitude, d.EndLongitude).Scan(&diveID)
 
 		// Already saved, its samples are too
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -412,8 +413,10 @@ func scanDive(row pgx.Row, d *Dive) error {
 		&d.MinTempC,
 		&format,
 		&d.Filename,
-		&d.Latitude,
-		&d.Longitude); err != nil {
+		&d.StartLatitude,
+		&d.StartLongitude,
+		&d.EndLatitude,
+		&d.EndLongitude); err != nil {
 
 		return err
 	}

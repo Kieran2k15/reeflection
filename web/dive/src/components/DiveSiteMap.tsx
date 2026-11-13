@@ -28,6 +28,22 @@ type Site = {
   dives: Dive[]
 }
 
+// Where to put a dive's pin
+// The start position, or the end if there was no GPS fix at the start
+// null when the dive has neither
+export function divePosition(d: Dive): { lat: number; lng: number } | null {
+
+  if (d.start_latitude !== null && d.start_longitude !== null) {
+    return { lat: d.start_latitude, lng: d.start_longitude }
+  }
+
+  if (d.end_latitude !== null && d.end_longitude !== null) {
+    return { lat: d.end_latitude, lng: d.end_longitude }
+  }
+
+  return null
+}
+
 export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
   dives: Dive[]
   mapsKey: string
@@ -37,7 +53,7 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
   const [selected, setSelected] = useState<Site | null>(null)
 
   // Filter for dives with coordinates
-  const located = dives.filter((d) => d.latitude !== null && d.longitude !== null)
+  const located = dives.filter((d) => divePosition(d) !== null)
 
   // Current zoom level
   const [zoom, setZoom] = useState(located.length === 1 ? SITE_ZOOM : WORLD_ZOOM)
@@ -105,8 +121,9 @@ function FitToDives({ dives }: { dives: Dive[] }): null {
 
     if (!map) return
 
-    const lats = dives.map((d) => d.latitude!)
-    const lngs = dives.map((d) => d.longitude!)
+    const positions = dives.map((d) => divePosition(d)!)
+    const lats = positions.map((p) => p.lat)
+    const lngs = positions.map((p) => p.lng)
     const north = Math.max(...lats), south = Math.min(...lats)
     const east = Math.max(...lngs), west = Math.min(...lngs)
 
@@ -131,7 +148,8 @@ function groupBySite(dives: Dive[], radiusKm: number): Site[] {
 
   for (const d of dives) {
 
-    const position = { lat: d.latitude!, lng: d.longitude! }
+    const position = divePosition(d)
+    if (!position) continue
 
     // Is there a site in this area yet?
     const site = sites.find((s) => distanceKm(s.position, position) <= radiusKm)

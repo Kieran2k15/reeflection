@@ -14,7 +14,7 @@ export default function HighlightIcon({ level }: { level: Highlight['level'] }):
     )
   }
 
-  if (level === 'danger') {
+  if (level === 'critical') {
     return (
       <svg className="highlight-icon danger" viewBox="0 0 16 16" role="img" aria-label="Critical">
         <circle className="highlight-icon-shape" cx="8" cy="8" r="7" />

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { getDive, type Dive } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
 import DiveReflection from '../components/DiveReflection'
-import DiveSiteMap from '../components/DiveSiteMap'
+import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
 import DiveStats from '../components/DiveStats'
 import { formatDate, formatSource, formatTime } from '../format'
 
@@ -97,7 +97,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
         <DiveReflection diveId={dive.id} readOnly={readOnly} />
 
         {/* GPS coordinates for the dive on the map */}
-        {mapsKey && dive.latitude !== null && dive.longitude !== null && (
+        {mapsKey && divePosition(dive) !== null && (
           <section className="panel">
             <h2>Dive site</h2>
             <DiveSiteMap dives={[dive]} mapsKey={mapsKey} />

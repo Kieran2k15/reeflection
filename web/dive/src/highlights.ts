@@ -4,7 +4,7 @@ import { ascentAlertHighlights } from './ascent'
 
 // A stretch of the dive to highlight out on the chart
 export type Highlight = {
-  level: 'ok' | 'warn' | 'danger'
+  level: 'ok' | 'warn' | 'critical'
   note: string
   start?: number // seconds
   end?: number // seconds

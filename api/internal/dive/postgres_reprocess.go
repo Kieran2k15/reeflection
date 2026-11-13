@@ -57,12 +57,15 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 		var diveID string
 		err := tx.QueryRow(ctx,
 			`UPDATE dives SET start_time_utc = $4, utc_offset_seconds = $5, start_time_local = $6, duration_seconds = $7,
-			                  max_depth_m = $8, min_temp_c = $9, latitude = $10, longitude = $11
+			                  max_depth_m = $8, min_temp_c = $9, start_latitude = $10, start_longitude = $11, end_latitude = $12, end_longitude = $13
 			 WHERE user_id = $1 AND file_key = $2 AND file_dive_index = $3
 			 RETURNING id`,
 			userID, fileKey, index,
-			dive.StartTimeUTC, dive.UTCOffsetS, dive.StartTimeLocal.Time, dive.DurationSeconds,
-			dive.MaxDepthM, dive.MinTempC, dive.Latitude, dive.Longitude).Scan(&diveID)
+			dive.StartTimeUTC, dive.UTCOffsetS,
+			dive.StartTimeLocal.Time, dive.DurationSeconds,
+			dive.MaxDepthM, dive.MinTempC,
+			dive.StartLatitude, dive.StartLongitude,
+			dive.EndLatitude, dive.EndLongitude).Scan(&diveID)
 
 		// No saved row for this dive
 		if errors.Is(err, pgx.ErrNoRows) {

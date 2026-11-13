@@ -38,14 +38,27 @@ CREATE TABLE IF NOT EXISTS dives (
     duration_seconds    int              NOT NULL,
     max_depth_m         double precision NOT NULL,
     min_temp_c          double precision,                                                       -- NULL if the file has no temperatures
+    start_latitude      double precision,                                                       -- GPS fix where the dive started, NULL if not known
+    start_longitude     double precision,
     deleted_at          timestamptz,
     created_at          timestamptz      NOT NULL DEFAULT now(),
     
     UNIQUE (user_id, file_key, file_dive_index)
 );
 
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS latitude double precision;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS longitude double precision;
+-- latitude/longitude were renamed to start_latitude/start_longitude
+-- TODO can remove this later
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_name = 'dives' AND column_name = 'latitude') THEN
+        ALTER TABLE dives RENAME COLUMN latitude TO start_latitude;
+        ALTER TABLE dives RENAME COLUMN longitude TO start_longitude;
+    END IF;
+END $$;
+
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS end_latitude double precision;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS end_longitude double precision;
 
 CREATE TABLE IF NOT EXISTS samples (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
@@ -67,6 +80,22 @@ CREATE TABLE IF NOT EXISTS sample_tank_pressures (
     PRIMARY KEY (dive_id, seconds, ref),
     FOREIGN KEY (dive_id, seconds) REFERENCES samples (dive_id, seconds) ON DELETE CASCADE
 );
+
+-- Windows of interest in the dive profile (ex. safety stop)
+CREATE TABLE IF NOT EXISTS dive_highlights (
+    dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
+    kind            text                NOT NULL CHECK (kind IN ('safety_stop', 'ascent', 'descent')),
+    level           text                NOT NULL CHECK (level IN ('ok', 'warn', 'critical')),
+    start_s         int                 NOT NULL,
+    end_s           int                 NOT NULL,
+    start_depth_m   double precision    NOT NULL,
+    end_depth_m     double precision    NOT NULL,
+    max_rate_m_min  double precision,                                       -- ascent / descent only
+    PRIMARY KEY (dive_id, kind, start_s)
+);
+
+-- Versioning for the analysis processing, to keep track of what needs to be re-run
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS analysis_version int;
 
 CREATE TABLE IF NOT EXISTS dive_reflections (
     dive_id     uuid        PRIMARY KEY REFERENCES dives (id) ON DELETE CASCADE,

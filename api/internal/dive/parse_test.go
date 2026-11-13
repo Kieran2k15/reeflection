@@ -181,8 +181,8 @@ func deref(v *float64) any {
 	return *v
 }
 
-// Dive locations: UDDF from the dive site the dive links to, FIT from where the session started.
-// No GPS in the file means nil
+// Dive locations: UDDF from the dive site the dive links to (start only),
+// FIT from the session's start and end GPS fixes. No GPS in the file means nil
 func TestParseLocation(t *testing.T) {
 
 	// UDDF: a dive linking to a site with coordinates
@@ -198,8 +198,11 @@ func TestParseLocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !isNear(dives[0].Latitude, 27.8134) || !isNear(dives[0].Longitude, 33.9206) {
-		t.Errorf("UDDF with a site: got %v, %v", deref(dives[0].Latitude), deref(dives[0].Longitude))
+	if !isNear(dives[0].StartLatitude, 27.8134) || !isNear(dives[0].StartLongitude, 33.9206) {
+		t.Errorf("UDDF with a site: got %v, %v", deref(dives[0].StartLatitude), deref(dives[0].StartLongitude))
+	}
+	if dives[0].EndLatitude != nil || dives[0].EndLongitude != nil {
+		t.Errorf("UDDF end position: got %v, %v, want nil", deref(dives[0].EndLatitude), deref(dives[0].EndLongitude))
 	}
 
 	// UDDF without a site
@@ -207,11 +210,11 @@ func TestParseLocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dives[0].Latitude != nil || dives[0].Longitude != nil {
-		t.Errorf("UDDF without a site: got %v, %v, want nil", deref(dives[0].Latitude), deref(dives[0].Longitude))
+	if dives[0].StartLatitude != nil || dives[0].StartLongitude != nil {
+		t.Errorf("UDDF without a site: got %v, %v, want nil", deref(dives[0].StartLatitude), deref(dives[0].StartLongitude))
 	}
 
-	// FIT: the Garmin test file starts near the Channel Islands, California
+	// FIT: the Garmin test file starts and ends near the Channel Islands, California
 	data, err := os.ReadFile(filepath.Join("testdata", "24583342849_ACTIVITY.fit"))
 	if err != nil {
 		t.Skip("testdata FIT file not present")
@@ -220,8 +223,11 @@ func TestParseLocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !isNear(dives[0].Latitude, 34.03285) || !isNear(dives[0].Longitude, -119.52063) {
-		t.Errorf("FIT: got %v, %v", deref(dives[0].Latitude), deref(dives[0].Longitude))
+	if !isNear(dives[0].StartLatitude, 34.03285) || !isNear(dives[0].StartLongitude, -119.52063) {
+		t.Errorf("FIT start: got %v, %v", deref(dives[0].StartLatitude), deref(dives[0].StartLongitude))
+	}
+	if !isNear(dives[0].EndLatitude, 34.03297) || !isNear(dives[0].EndLongitude, -119.52057) {
+		t.Errorf("FIT end: got %v, %v", deref(dives[0].EndLatitude), deref(dives[0].EndLongitude))
 	}
 }
 
