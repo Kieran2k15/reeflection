@@ -80,6 +80,26 @@ export type UploadResult = {
   error?: string
 }
 
+// The dive that holds a record, and the record itself (metres, seconds or °C)
+export type DiveRecord = {
+  dive_id: string
+  value: number
+}
+
+// GET /dive/summary (api/internal/dive/summary.go)
+// Records are null when no dive qualifies, ex. no dive has a temperature
+export type DiveSummary = {
+  total_dives: number
+  total_year_dives: number    // in the last 12 months
+  total_counted_dives: number // longer than 20 minutes
+  total_seconds: number
+  deepest: DiveRecord | null
+  longest: DiveRecord | null
+  coldest: DiveRecord | null
+  warmest: DiveRecord | null  // by each dive's coldest reading
+  deep_dives_count: number    // 30 m or deeper
+}
+
 // Turns a failed response into an Error
 // Using the API's {"error": "..."} if there is one
 async function failure(res: Response): Promise<Error> {
@@ -115,6 +135,13 @@ export async function listDives(): Promise<Dive[]> {
 export async function getDive(id: string): Promise<Dive | null> {
   const res = await apiFetch(`/dive/dives/${encodeURIComponent(id)}`)
   if (res.status === 404) return null
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
+// Totals and records across all dives
+export async function getSummary(): Promise<DiveSummary> {
+  const res = await apiFetch('/dive/summary')
   if (!res.ok) throw await failure(res)
   return res.json()
 }

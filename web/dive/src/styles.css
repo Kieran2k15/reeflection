@@ -28,6 +28,8 @@
   --chart-pressure: #5b4bc4;  /* blueish */
   --chart-ppo2: #b0306a;      /* pinkish */
   --chart-ndl: #4d7a12;       /* greenish */
+  --temp-cold: #1d6fb8;       /* coldest dive on the Summary page: blue */
+  --temp-warm: #c4320a;       /* warmest: red */
   --chart-highlight-ok: rgba(21, 127, 60, 0.12);      /* highlight bands (highlights.ts): green, like --ok */
   --chart-highlight-minor: rgba(148, 98, 0, 0.08);    /* faint amber */
   --chart-highlight-warn: rgba(148, 98, 0, 0.18);     /* amber, like --warn */
@@ -71,6 +73,8 @@
     --chart-pressure: #a99cf5;
     --chart-ppo2: #e783b1;
     --chart-ndl: #a3d45a;
+    --temp-cold: #6cb6ff;
+    --temp-warm: #f38744;
     --chart-highlight-ok: rgba(76, 194, 122, 0.14);
     --chart-highlight-minor: rgba(224, 176, 76, 0.10);
     --chart-highlight-warn: rgba(224, 176, 76, 0.22);
@@ -351,19 +355,23 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .stats .danger-text { color: var(--error); }
 .stats .ok-text { color: var(--ok); }
 
-/* Summary page totals: six stats in two rows of three (the base .stats is one row) */
-.stats-totals { grid-template-columns: repeat(3, 1fr); grid-auto-flow: row; }
+/* Summary page totals: eight stats in two rows of four, totals then depth and records (the base .stats is one row) */
+.stats-totals { grid-template-columns: repeat(4, 1fr); grid-auto-flow: row; }
 
 /* Number first, label underneath as a subtitle. column-reverse flips the dt/dd order on screen only */
 .stats-totals > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .stats-totals dd { margin: 0 0 2px; }
-.stats-totals > div:nth-child(4) { border-left: 0; }
-.stats-totals > div:nth-child(n + 4) { border-top: 1px solid var(--border); }
+.stats-totals > div:nth-child(5) { border-left: 0; }
+.stats-totals > div:nth-child(n + 5) { border-top: 1px solid var(--border); }
 
-/* Records (deepest, longest, coldest): smaller and in the normal text colour, so the totals lead */
+/* Records (deepest, longest, coldest, warmest): smaller and in the normal text colour, so the totals lead */
 .stats .record dd { font-size: 16px; font-weight: 500; }
 .stats .record a { color: inherit; text-decoration: none; }
 .stats .record a:hover { text-decoration: underline; }
+
+/* Coldest and warmest dives share one box, the coldest in blue and the warmest in red */
+.stats .record a.temp-cold { color: var(--temp-cold); }
+.stats .record a.temp-warm { color: var(--temp-warm); }
 
 /* Summary page: last dive (wider) next to the recent dives list. One column on narrow screens */
 .summary-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }

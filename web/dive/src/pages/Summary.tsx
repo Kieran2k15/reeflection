@@ -1,20 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { listDives, type Dive, type User } from '../api'
+import { getSummary, listDives, type Dive, type DiveRecord, type DiveSummary, type User } from '../api'
 import LatestDivePanel from '../components/LatestDivePanel'
 import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
 import { formatDate, formatDepth, formatDuration, formatHours, formatTemp, firstName } from '../format'
-
-// 20 min dive threshold constant
-const COUNTED_DIVE_SECONDS = 20 * 60
 
 // Recent dive list cap
 const RECENT_COUNT = 10
 
 export default function Summary({ user, mapsKey }: { user: User; mapsKey: string }) {
 
-  // List of dives. null = loading
+  // List of dives, for the map and recent dives. null = loading
   const [dives, setDives] = useState<Dive[] | null>(null)
+
+  // Totals and records, worked out by the API. null = loading
+  const [summary, setSummary] = useState<DiveSummary | null>(null)
 
   const [error, setError] = useState('')
 
@@ -25,8 +25,14 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
     // Set by the cleanup below when the page closes, so a slow answer doesn't update a page that's gone
     let ignore = false
 
-    listDives()
-      .then((list) => { if (!ignore) setDives(list) })
+    // Both at once
+    Promise.all([listDives(), getSummary()])
+      .then(([list, totals]) => {
+        if (!ignore) {
+          setDives(list)
+          setSummary(totals)
+        }
+      })
       .catch((err) => { if (!ignore) setError(err.message) })
 
     return () => { ignore = true }
@@ -38,7 +44,7 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
   }
 
   // CASE: Still loading
-  if (dives === null) {
+  if (dives === null || summary === null) {
     return <p className="muted">Loading...</p>
   }
 
@@ -52,16 +58,6 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
     )
   }
 
-  // Compute some global dive stats based on the list of loaded dives.
-  const totalSeconds = dives.reduce((sum, d) => sum + d.duration_seconds, 0)
-  const countedDives = dives.filter((d) => d.duration_seconds > COUNTED_DIVE_SECONDS).length
-  const deepest = dives.reduce((best, d) => (d.max_depth_m > best.max_depth_m ? d : best))
-  const longest = dives.reduce((best, d) => (d.duration_seconds > best.duration_seconds ? d : best))
-
-  // Filter out dives that don't have temp recorded, since it's optional
-  const withTemp = dives.filter((d) => d.min_temp_c != null)
-  const coldest = withTemp.length > 0 ? withTemp.reduce((best, d) => (d.min_temp_c! < best.min_temp_c! ? d : best)) : null
-
   return (
     <>
       {/* Page header*/}
@@ -69,39 +65,48 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
         <h1>Welcome back, {firstName(user.name)}</h1>
       </div>
 
-      {/* Global dive stats */}
+      {/* Global dive stats: totals on the first row, depth and records on the second */}
       <dl className="stats stats-totals">
         <div>
           <dt>dives</dt>
-          <dd>{dives.length}</dd>
+          <dd>{summary.total_dives}</dd>
+        </div>
+        <div>
+          <dt>dives in the last 12 months</dt>
+          <dd>{summary.total_year_dives}</dd>
         </div>
         <div>
           <dt>total time underwater</dt>
-          <dd>{formatHours(totalSeconds)}</dd>
+          <dd>{formatHours(summary.total_seconds)}</dd>
         </div>
         <div>
           <dt>dives longer than 20 minutes</dt>
-          <dd>{countedDives}</dd>
+          <dd>{summary.total_counted_dives}</dd>
         </div>
-        <div className="record">
-          <dt>deepest dive</dt>
-          <dd><Link to={`/dives/${deepest.id}`}>{formatDepth(deepest.max_depth_m)}</Link></dd>
+        <div>
+          <dt>dives to 30 m or deeper</dt>
+          <dd>{summary.deep_dives_count}</dd>
         </div>
+        <RecordStat label="deepest dive" record={summary.deepest} text={formatDepth} />
+        <RecordStat label="longest dive" record={summary.longest} text={formatDuration} />
+
+        {/* Coldest and warmest together, blue and red. Warmest is by each dive's coldest reading, which the sun can't heat up.
+            Both are there or neither is (no dive has a temperature) */}
         <div className="record">
-          <dt>longest dive</dt>
-          <dd><Link to={`/dives/${longest.id}`}>{formatDuration(longest.duration_seconds)}</Link></dd>
-        </div>
-        <div className="record">
-          <dt>coldest dive</dt>
+          <dt>coldest and warmest dives</dt>
           <dd>
-            {coldest
-              ? <Link to={`/dives/${coldest.id}`}>{formatTemp(coldest.min_temp_c)}</Link>
+            {summary.coldest && summary.warmest
+              ? <>
+                  <Link className="temp-cold" to={`/dives/${summary.coldest.dive_id}`}>{formatTemp(summary.coldest.value)}</Link>
+                  {' to '}
+                  <Link className="temp-warm" to={`/dives/${summary.warmest.dive_id}`}>{formatTemp(summary.warmest.value)}</Link>
+                </>
               : 'Unknown'}
           </dd>
         </div>
       </dl>
 
-      {/* Map of all dive sites. Hidden when no dives have GPS (e.g. Shearwater only) */}
+      {/* Map of all dive sites. Hidden when no dives have GPS (ex. Shearwater only) */}
       {mapsKey && dives.some((d) => divePosition(d) !== null) && (
         <section className="panel">
           <div className="panel-head">
@@ -139,5 +144,20 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
 
       </div>
     </>
+  )
+}
+
+// One record in the stats (ex. deepest dive): its value, linking to the dive that holds it.
+// "Unknown" when no dive qualifies
+function RecordStat({ label, record, text }: {
+  label: string
+  record: DiveRecord | null
+  text: (value: number) => string
+}) {
+  return (
+    <div className="record">
+      <dt>{label}</dt>
+      <dd>{record ? <Link to={`/dives/${record.dive_id}`}>{text(record.value)}</Link> : 'Unknown'}</dd>
+    </div>
   )
 }
