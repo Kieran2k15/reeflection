@@ -37,6 +37,17 @@ export type Sample = {
   tank_pressures?: { ref: string; pressure_bar: number }[]
 }
 
+// Highlights for the dive
+export type DiveHighlight = {
+  kind: 'safety_stop' | 'ascent' | 'descent'
+  level: 'ok' | 'minor' | 'warn' | 'critical'
+  start_s: number
+  end_s: number
+  start_depth_m: number
+  end_depth_m: number
+  max_rate_m_min?: number // ascent / descent only
+}
+
 // GET /dive/dives
 // GET /dive/dives/:id
 export type Dive = {
@@ -54,6 +65,7 @@ export type Dive = {
   end_latitude: number | null
   end_longitude: number | null
   samples?: Sample[]
+  highlights?: DiveHighlight[] // single dive only
 }
 
 // POST /dive/dives/upload

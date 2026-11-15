@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { getLatestDive, type Dive } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from './DiveProfileChart'
 import DiveStats from './DiveStats'
+import { diveHighlights } from '../highlights'
 import { formatDate, formatSource, formatTime } from '../format'
 
 // Latest dive panel, used on summary page and dive list page
@@ -70,7 +71,7 @@ export default function LatestDivePanel() {
       <MetricChips samples={samples} metrics={metrics} onChange={setMetricsPreferences} />
 
       {/* Dive profile chart if the dive contains samples*/}
-      {samples.length > 1 ? <DiveProfileChart samples={samples} metrics={metrics} /> : <p className="muted">This dive log has no depth data recorded.</p>}
+      {samples.length > 1 ? <DiveProfileChart samples={samples} highlights={diveHighlights(dive)} metrics={metrics} /> : <p className="muted">This dive log has no depth data recorded.</p>}
     </section>
   )
 }

@@ -14,7 +14,7 @@ import {
 } from 'recharts'
 
 import type { Sample } from '../api'
-import { diveHighlights, type Highlight } from '../highlights'
+import type { Highlight } from '../highlights'
 import DiveAlerts from './DiveAlerts'
 import HighlightIcon from './HighlightIcon'
 
@@ -156,8 +156,9 @@ export function MetricChips({ samples, metrics, onChange }: {
 
 // Dive profile chart, drawn with Recharts (https://recharts.org).
 // metrics: the extra lines to draw over the depth profile, toggled by MetricChips above.
-// An empty list draws the depth profile only
-export default function DiveProfileChart({ samples, metrics = [] }: { samples: Sample[]; metrics?: Metric[] }) {
+// An empty list draws the depth profile only.
+// highlights: highlighted areas on the graph, like safety stop, ascent rate warnings, etc
+export default function DiveProfileChart({ samples, highlights, metrics = [] }: { samples: Sample[]; highlights: Highlight[]; metrics?: Metric[] }) {
 
   const points: Point[] = samples.map((s) => {
     const p: Point = { seconds: s.t, min: s.t / 60, depth: s.depth_m }
@@ -168,9 +169,6 @@ export default function DiveProfileChart({ samples, metrics = [] }: { samples: S
 
   // Calculate the deepest point in the sample list
   const deepest = points.reduce((a, b) => (b.depth > a.depth ? b : a))
-
-  // Highlighted areas on the graph, like safety stop, ascent rate warnings, etc
-  const highlights = diveHighlights(samples)
 
   // Y-axis scale ticks (depth)
   const depthTicks = roundTicks(deepest.depth, deepest.depth > 30 ? 10 : 5)
@@ -258,7 +256,7 @@ export default function DiveProfileChart({ samples, metrics = [] }: { samples: S
           <Tooltip content={(props) => <DiveTooltip {...props} metrics={metrics} highlights={highlights} />} />
 
           {/* Highlights on the graph */}
-          {highlights.map((highlight, index) => highlight.start != null && highlight.end != null && (
+          {highlights.map((highlight, index) => (
             <ReferenceArea
               key={index}
               yAxisId="depth"
@@ -376,8 +374,7 @@ function DiveTooltip({ active, payload, metrics, highlights }: TooltipContentPro
   const clockString = `${minutes}:${String(seconds).padStart(2, '0')}`
 
   // Highlights for this point
-  const highlightsHere = highlights.filter((highlight) =>
-    highlight.start != null && highlight.end != null && point.seconds >= highlight.start && point.seconds <= highlight.end)
+  const highlightsHere = highlights.filter((highlight) => point.seconds >= highlight.start && point.seconds <= highlight.end)
 
   return (
     <div className="chart-tooltip">

@@ -30,7 +30,7 @@ export default function DiveStats({ dive, showSafetyStop = false }: { dive: Dive
         <dt>Min temp</dt>
         <dd>{formatTemp(dive.min_temp_c)}</dd>
       </div>
-      {showSafetyStop && samples.length > 1 && <SafetyStopStat samples={samples} />}
+      {showSafetyStop && samples.length > 1 && <SafetyStopStat dive={dive} />}
     </dl>
   )
 }

@@ -1,0 +1,137 @@
+package dive
+
+import "testing"
+
+// Builds samples every step seconds, moving between depths at a steady rate.
+// legs: {depth, seconds} pairs, starting from the surface: e.g. {20, 120} = down to 20 m over 2 minutes
+func profile(step int, legs ...[2]float64) []Sample {
+
+	samples := []Sample{{Seconds: 0, DepthM: 0}}
+	t, depth := 0, 0.0
+
+	for _, leg := range legs {
+		target, duration := leg[0], int(leg[1])
+		start := depth
+		for elapsed := step; elapsed <= duration; elapsed += step {
+			t += step
+			depth = start + (target-start)*float64(elapsed)/float64(duration)
+			samples = append(samples, Sample{Seconds: t, DepthM: depth})
+		}
+		depth = target
+	}
+
+	return samples
+}
+
+// Highlights of one kind
+func ofKind(highlights []DiveHighlight, kind string) []DiveHighlight {
+	var out []DiveHighlight
+	for _, h := range highlights {
+		if h.Kind == kind {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+func TestSafetyStop(t *testing.T) {
+
+	tests := []struct {
+		name      string
+		samples   []Sample
+		wantLevel string // "" = no safety stop highlight
+	}{
+		// Down to 20 m, up to 5 m, 3 minutes there, then up
+		{"done", profile(10, [2]float64{20, 120}, [2]float64{20, 600}, [2]float64{5, 150}, [2]float64{5, 180}, [2]float64{0, 60}), LevelOK},
+		{"short", profile(10, [2]float64{20, 120}, [2]float64{20, 600}, [2]float64{5, 150}, [2]float64{5, 90}, [2]float64{0, 60}), LevelMinor},
+		// Straight up from 20 m at 10 m/min: only about 22 s at stop depth
+		{"missed", profile(10, [2]float64{20, 120}, [2]float64{20, 600}, [2]float64{0, 120}), LevelWarn},
+		// Straight up from 20 m in 10 s: no samples at stop depth at all, still skipped
+		{"no samples at stop depth", profile(10, [2]float64{20, 120}, [2]float64{20, 600}, [2]float64{0, 10}), LevelWarn},
+		// Never below 11 m: no stop needed
+		{"not required", profile(10, [2]float64{10, 60}, [2]float64{10, 600}, [2]float64{5, 60}, [2]float64{5, 30}, [2]float64{0, 60}), ""},
+		// A stop, then back down below 11 m, then straight up: the first stop doesn't count, so the stop is missed
+		{"reset by going deep again", profile(10, [2]float64{20, 120}, [2]float64{5, 150}, [2]float64{5, 180}, [2]float64{15, 60}, [2]float64{0, 120}), LevelWarn},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stops := ofKind(analyzeSamples(tt.samples), HighlightSafetyStop)
+			if tt.wantLevel == "" {
+				if len(stops) != 0 {
+					t.Fatalf("got %+v, want no safety stop", stops)
+				}
+				return
+			}
+			if len(stops) != 1 || stops[0].Level != tt.wantLevel {
+				t.Fatalf("got %+v, want one %s safety stop", stops, tt.wantLevel)
+			}
+			// A skipped stop with no time at stop depth sits at the end of the dive instead
+			if stops[0].EndSeconds > stops[0].StartSeconds && (stops[0].StartDepthM < stopShallowestM || stops[0].StartDepthM > stopDeepestM) {
+				t.Errorf("stop starts at %.1f m, want %.1f to %.1f m", stops[0].StartDepthM, stopShallowestM, stopDeepestM)
+			}
+		})
+	}
+}
+
+func TestAscentsAndDescents(t *testing.T) {
+
+	tests := []struct {
+		name      string
+		samples   []Sample
+		kind      string
+		wantLevel string // "" = no highlight of this kind
+		wantRate  float64
+	}{
+		// 20 m -> 14 m in a minute (6 m/min): fine
+		{"slow ascent", profile(10, [2]float64{20, 120}, [2]float64{14, 60}), HighlightAscent, "", 0},
+		// 20 m -> 8 m in a minute (12 m/min)
+		{"fast ascent", profile(10, [2]float64{20, 120}, [2]float64{8, 60}), HighlightAscent, LevelWarn, 12},
+		// 22 m -> 8 m in 30 s (28 m/min)
+		{"critical ascent", profile(10, [2]float64{22, 120}, [2]float64{8, 30}), HighlightAscent, LevelCritical, 28},
+		// Same with a sample every second, like Garmin
+		{"critical ascent, 1 s samples", profile(1, [2]float64{22, 120}, [2]float64{8, 30}), HighlightAscent, LevelCritical, 28},
+		// 0 -> 20 m in 2 minutes (10 m/min): fine
+		{"normal descent", profile(10, [2]float64{20, 120}), HighlightDescent, "", 0},
+		// 0 -> 28 m in a minute (28 m/min)
+		{"fast descent", profile(10, [2]float64{28, 60}), HighlightDescent, LevelWarn, 28},
+		// 0 -> 30 m in 40 s (45 m/min)
+		{"critical descent", profile(10, [2]float64{30, 40}), HighlightDescent, LevelCritical, 45},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ofKind(analyzeSamples(tt.samples), tt.kind)
+			if tt.wantLevel == "" {
+				if len(got) != 0 {
+					t.Fatalf("got %+v, want none", got)
+				}
+				return
+			}
+			if len(got) != 1 {
+				t.Fatalf("got %d highlights %+v, want 1", len(got), got)
+			}
+			h := got[0]
+			if h.Level != tt.wantLevel || h.MaxRateMMin == nil || *h.MaxRateMMin != tt.wantRate {
+				t.Errorf("got level %s, rate %v; want %s, %v", h.Level, deref(h.MaxRateMMin), tt.wantLevel, tt.wantRate)
+			}
+			if h.EndSeconds <= h.StartSeconds {
+				t.Errorf("got start %d, end %d", h.StartSeconds, h.EndSeconds)
+			}
+		})
+	}
+}
+
+// Two separate fast ascents with a slow stretch between them stay two highlights
+func TestSeparateAscents(t *testing.T) {
+	samples := profile(10,
+		[2]float64{25, 120},
+		[2]float64{15, 40},  // 15 m/min
+		[2]float64{15, 120}, // level
+		[2]float64{5, 40},   // 15 m/min
+	)
+	got := ofKind(analyzeSamples(samples), HighlightAscent)
+	if len(got) != 2 {
+		t.Fatalf("got %d ascent highlights %+v, want 2", len(got), got)
+	}
+}

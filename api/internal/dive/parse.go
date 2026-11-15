@@ -19,20 +19,21 @@ import (
 )
 
 type Dive struct {
-	ID              string     `json:"id"`
-	StartTimeUTC    *time.Time `json:"start_time_utc"`
-	UTCOffsetS      *int       `json:"utc_offset_s"`
-	StartTimeLocal  LocalTime  `json:"start_time_local"`
-	DurationSeconds int        `json:"duration_seconds"`
-	MaxDepthM       float64    `json:"max_depth_m"`
-	MinTempC        *float64   `json:"min_temp_c"`
-	Format          Format     `json:"format"`
-	Filename        string     `json:"filename"`
-	StartLatitude   *float64   `json:"start_latitude"`
-	StartLongitude  *float64   `json:"start_longitude"`
-	EndLatitude     *float64   `json:"end_latitude"`
-	EndLongitude    *float64   `json:"end_longitude"`
-	Samples         []Sample   `json:"samples,omitempty"`
+	ID              string          `json:"id"`
+	StartTimeUTC    *time.Time      `json:"start_time_utc"`
+	UTCOffsetS      *int            `json:"utc_offset_s"`
+	StartTimeLocal  LocalTime       `json:"start_time_local"`
+	DurationSeconds int             `json:"duration_seconds"`
+	MaxDepthM       float64         `json:"max_depth_m"`
+	MinTempC        *float64        `json:"min_temp_c"`
+	Format          Format          `json:"format"`
+	Filename        string          `json:"filename"`
+	StartLatitude   *float64        `json:"start_latitude"`
+	StartLongitude  *float64        `json:"start_longitude"`
+	EndLatitude     *float64        `json:"end_latitude"`
+	EndLongitude    *float64        `json:"end_longitude"`
+	Samples         []Sample        `json:"samples,omitempty"`
+	Highlights      []DiveHighlight `json:"highlights,omitempty"`
 }
 
 type LocalTime struct{ time.Time }
@@ -82,14 +83,31 @@ type SampleTankPressure struct {
 
 // Reads every dive in a file. FIT files hold one dive, UDDF files can hold many.
 func ParseFile(format Format, data []byte) ([]Dive, error) {
+
+	var dives []Dive
+	var err error
+
 	switch format {
 	case FormatFIT:
-		return parseFIT(data)
+		dives, err = parseFIT(data)
 	case FormatUDDF:
-		return parseUDDF(data)
+		dives, err = parseUDDF(data)
 	default:
 		return nil, fmt.Errorf("can't parse %s files", format)
 	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	// Analyze the samples for highlights
+	// Safety stop, ascent and descent rates, maybe more
+	// in the future.
+	for i := range dives {
+		dives[i].Highlights = analyzeSamples(dives[i].Samples)
+	}
+
+	return dives, nil
 }
 
 func parseFIT(data []byte) ([]Dive, error) {

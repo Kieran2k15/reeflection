@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS sample_tank_pressures (
 CREATE TABLE IF NOT EXISTS dive_highlights (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
     kind            text                NOT NULL CHECK (kind IN ('safety_stop', 'ascent', 'descent')),
-    level           text                NOT NULL CHECK (level IN ('ok', 'warn', 'critical')),
+    level           text                NOT NULL CHECK (level IN ('ok', 'minor', 'warn', 'critical')),
     start_s         int                 NOT NULL,
     end_s           int                 NOT NULL,
     start_depth_m   double precision    NOT NULL,
@@ -93,6 +93,10 @@ CREATE TABLE IF NOT EXISTS dive_highlights (
     max_rate_m_min  double precision,                                       -- ascent / descent only
     PRIMARY KEY (dive_id, kind, start_s)
 );
+
+-- Adds 'minor' to the level check on databases created before it existed. TODO can remove this later
+ALTER TABLE dive_highlights DROP CONSTRAINT IF EXISTS dive_highlights_level_check;
+ALTER TABLE dive_highlights ADD CONSTRAINT dive_highlights_level_check CHECK (level IN ('ok', 'minor', 'warn', 'critical'));
 
 -- Versioning for the analysis processing, to keep track of what needs to be re-run
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS analysis_version int;

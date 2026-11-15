@@ -38,6 +38,9 @@ func describeDive(dive Dive) string {
 		fmt.Fprintf(&text, "End Location: %.4f, %.4f\n", *dive.EndLatitude, *dive.EndLongitude)
 	}
 
+	// Highlights
+	text.WriteString(describeHighlights(dive))
+
 	// Samples
 	samples := profileSamples(dive.Samples)
 	if len(samples) == 0 {
@@ -54,6 +57,60 @@ func describeDive(dive Dive) string {
 			optionalNumber(sample.TempC, 1),
 			optionalNumber(sample.PPO2Bar, 2),
 			firstTankPressure(sample))
+	}
+
+	return text.String()
+}
+
+// Describe the highlights (safety stop etc) for claude processing
+func describeHighlights(dive Dive) string {
+
+	var text strings.Builder
+	text.WriteString("\nReeflection's dive analysis including checks for safety stop, ascent rate warnings, and descent rate warnings\n")
+
+	stops, ascents, descents := 0, 0, 0
+
+	for _, highlight := range dive.Highlights {
+
+		switch highlight.Kind {
+		case HighlightSafetyStop:
+			stops++
+		case HighlightAscent:
+			ascents++
+		case HighlightDescent:
+			descents++
+		}
+
+		// A skipped stop has no time at stop depth, so no times or depths worth showing
+		if highlight.Kind == HighlightSafetyStop && highlight.StartSeconds == highlight.EndSeconds {
+			fmt.Fprintf(&text, "- %s, %s: skipped, no time at safety stop depth\n", highlight.Kind, highlight.Level)
+			continue
+		}
+
+		fmt.Fprintf(&text, "- %s, %s: %.1f to %.1f min, %.1f m to %.1f m",
+			highlight.Kind,
+			highlight.Level,
+			float64(highlight.StartSeconds)/60,
+			float64(highlight.EndSeconds)/60,
+			highlight.StartDepthM,
+			highlight.EndDepthM)
+
+		if highlight.MaxRateMMin != nil {
+			fmt.Fprintf(&text, ", up to %.1f m/min", *highlight.MaxRateMMin)
+		}
+
+		text.WriteString("\n")
+	}
+
+	// Nothing found for a check
+	if stops == 0 {
+		fmt.Fprintf(&text, "- safety_stop: not needed, never below %.0f m\n", stopNeededBelow)
+	}
+	if ascents == 0 {
+		fmt.Fprintf(&text, "- ascent: none faster than %.0f m/min\n", ascentWarnMMin)
+	}
+	if descents == 0 {
+		fmt.Fprintf(&text, "- descent: none faster than %.0f m/min\n", descentWarnMMin)
 	}
 
 	return text.String()

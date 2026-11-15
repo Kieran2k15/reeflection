@@ -29,6 +29,7 @@
   --chart-ppo2: #b0306a;      /* pinkish */
   --chart-ndl: #4d7a12;       /* greenish */
   --chart-highlight-ok: rgba(21, 127, 60, 0.12);      /* highlight bands (highlights.ts): green, like --ok */
+  --chart-highlight-minor: rgba(148, 98, 0, 0.08);    /* faint amber */
   --chart-highlight-warn: rgba(148, 98, 0, 0.18);     /* amber, like --warn */
   --chart-highlight-danger: rgba(180, 35, 24, 0.16);  /* red, like --error */
   --icon-warn: #f2b705;       /* warning triangle: yellow, with a dark ! */
@@ -71,6 +72,7 @@
     --chart-ppo2: #e783b1;
     --chart-ndl: #a3d45a;
     --chart-highlight-ok: rgba(76, 194, 122, 0.14);
+    --chart-highlight-minor: rgba(224, 176, 76, 0.10);
     --chart-highlight-warn: rgba(224, 176, 76, 0.22);
     --chart-highlight-danger: rgba(249, 112, 102, 0.22);
     --icon-warn: #f5c542;
@@ -403,23 +405,29 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 /* Highlights on the chart (highlights.ts): a band behind the profile, coloured by level */
 .dive-profile-chart .highlight .recharts-reference-area-rect { fill-opacity: 1; }
 .dive-profile-chart .highlight.ok .recharts-reference-area-rect { fill: var(--chart-highlight-ok); }
+.dive-profile-chart .highlight.minor .recharts-reference-area-rect { fill: var(--chart-highlight-minor); }
 .dive-profile-chart .highlight.warn .recharts-reference-area-rect { fill: var(--chart-highlight-warn); }
 .dive-profile-chart .highlight.critical .recharts-reference-area-rect { fill: var(--chart-highlight-danger); }
 
-/* Alerts under the chart (DiveAlerts): warnings and critical only, each with its icon */
+/* Alerts under the chart (DiveAlerts): minor, warnings and critical only, each with its icon */
 .dive-alerts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .dive-alerts li { display: flex; align-items: center; gap: 8px; }
+.dive-alerts li.minor { color: var(--muted); }
 .dive-alerts li.warn { color: var(--warn); }
 .dive-alerts li.critical { color: var(--error); }
 
 /* Highlight labels in the hover tooltip, e.g. "Safety stop". A divider separates them from the readings above */
 .tooltip-highlights { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
 .tooltip-highlight { display: flex; align-items: center; gap: 6px; color: var(--ok); }
+.tooltip-highlight.minor { color: var(--muted); }
 .tooltip-highlight.warn { color: var(--warn); }
 .tooltip-highlight.critical { color: var(--error); }
 
-/* Alert icons in the notes (HighlightIcon): yellow triangle for warnings, red circle for critical */
+/* Alert icons in the notes (HighlightIcon): outlined yellow triangle for minor, yellow triangle for warnings,
+   red circle for critical */
 .highlight-icon { width: 15px; height: 15px; flex: none; }
+.highlight-icon.minor .highlight-icon-shape { fill: none; stroke: var(--icon-warn); stroke-width: 1.5; stroke-linejoin: round; }
+.highlight-icon.minor .highlight-icon-mark { fill: var(--icon-warn); }
 .highlight-icon.warn .highlight-icon-shape { fill: var(--icon-warn); }
 .highlight-icon.warn .highlight-icon-mark { fill: var(--icon-warn-mark); }
 .highlight-icon.danger .highlight-icon-shape { fill: var(--icon-danger); }

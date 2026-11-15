@@ -79,7 +79,17 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 		if _, err := tx.Exec(ctx, `DELETE FROM samples WHERE dive_id = $1`, diveID); err != nil {
 			return 0, fmt.Errorf("dive %d: delete samples: %w", index, err)
 		}
+
 		if err := saveSamples(ctx, tx, diveID, dive.Samples); err != nil {
+			return 0, fmt.Errorf("dive %d: %w", index, err)
+		}
+
+		// Replace the highlights for this dive
+		if _, err := tx.Exec(ctx, `DELETE FROM dive_highlights WHERE dive_id = $1`, diveID); err != nil {
+			return 0, fmt.Errorf("dive %d: delete highlights: %w", index, err)
+		}
+
+		if err := saveHighlights(ctx, tx, diveID, dive.Highlights); err != nil {
 			return 0, fmt.Errorf("dive %d: %w", index, err)
 		}
 

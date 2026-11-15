@@ -369,6 +369,10 @@ func TestPostgresUpdateDives(t *testing.T) {
 	dives[0].EndLatitude, dives[0].EndLongitude = &endLatitude, &endLongitude
 	dives[0].Samples = dives[0].Samples[:2]
 
+	// ...and different highlights (set by hand), which should replace the ones saved first
+	rate := 26.0
+	dives[0].Highlights = []DiveHighlight{{Kind: HighlightDescent, Level: LevelWarn, StartSeconds: 0, EndSeconds: 60, StartDepthM: 0, EndDepthM: 12.5, MaxRateMMin: &rate}}
+
 	updated, err := s.UpdateDives(ctx, user, fileKey, dives)
 	if err != nil || updated != 2 {
 		t.Fatalf("got %d updated, %v; want 2", updated, err)
@@ -386,6 +390,11 @@ func TestPostgresUpdateDives(t *testing.T) {
 	if !isNear(one.StartLatitude, 27.8134) || !isNear(one.EndLatitude, 27.8150) || len(one.Samples) != 2 {
 		t.Errorf("got start %v, end %v and %d samples, want 27.8134, 27.8150 and 2",
 			deref(one.StartLatitude), deref(one.EndLatitude), len(one.Samples))
+	}
+
+	// Only the new highlight is left
+	if len(one.Highlights) != 1 || one.Highlights[0].Kind != HighlightDescent || one.Highlights[0].StartSeconds != 0 {
+		t.Errorf("highlights: got %+v, want just the new descent", one.Highlights)
 	}
 }
 
@@ -439,5 +448,61 @@ func TestPostgresReflection(t *testing.T) {
 	// Not even a UUID
 	if _, err := s.GetReflection(ctx, user, "not-a-uuid"); !errors.Is(err, ErrReflectionNotFound) {
 		t.Errorf("bad ID: got %v", err)
+	}
+}
+
+// Highlights are saved with their dive and come back from GetDive in time order, every column intact
+// (a safety stop has no rate, so max_rate_m_min is NULL)
+func TestPostgresHighlights(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	user := testPostgresUser(t, s)
+
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Set by hand, so the test doesn't depend on the analysis rules
+	rate := 14.4
+	ascent := DiveHighlight{Kind: HighlightAscent, Level: LevelWarn, StartSeconds: 60, EndSeconds: 90, StartDepthM: 12.5, EndDepthM: 5.3, MaxRateMMin: &rate}
+	stop := DiveHighlight{Kind: HighlightSafetyStop, Level: LevelMinor, StartSeconds: 95, EndSeconds: 110, StartDepthM: 5.1, EndDepthM: 3.0}
+	dives[0].Highlights = []DiveHighlight{stop, ascent}
+	dives[1].Highlights = nil
+
+	if err := s.SaveDives(ctx, user, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+
+	// Newest first: list[1] is the 10:00 dive with the highlights
+	list, err := s.ListDives(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	withHighlights, err := s.GetDive(ctx, user, list[1].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := withHighlights.Highlights
+	if len(got) != 2 {
+		t.Fatalf("got %d highlights, want 2: %+v", len(got), got)
+	}
+
+	// Ascent (60 s) comes back before the stop (95 s)
+	first, second := got[0], got[1]
+	if first.Kind != ascent.Kind || first.Level != ascent.Level || first.StartSeconds != 60 || first.EndSeconds != 90 ||
+		first.StartDepthM != 12.5 || first.EndDepthM != 5.3 || first.MaxRateMMin == nil || *first.MaxRateMMin != 14.4 {
+		t.Errorf("ascent: got %+v (rate %v)", first, deref(first.MaxRateMMin))
+	}
+	if second.Kind != stop.Kind || second.Level != stop.Level || second.StartSeconds != 95 || second.EndSeconds != 110 ||
+		second.StartDepthM != 5.1 || second.EndDepthM != 3.0 || second.MaxRateMMin != nil {
+		t.Errorf("stop: got %+v (rate %v)", second, deref(second.MaxRateMMin))
+	}
+
+	// A dive without highlights gives an empty list, not an error
+	without, err := s.GetDive(ctx, user, list[0].ID)
+	if err != nil || len(without.Highlights) != 0 {
+		t.Errorf("dive without highlights: got %+v, %v", without.Highlights, err)
 	}
 }
