@@ -506,3 +506,85 @@ func TestPostgresHighlights(t *testing.T) {
 		t.Errorf("dive without highlights: got %+v, %v", without.Highlights, err)
 	}
 }
+
+// Totals and records cover only the user's own dives that are still showing
+func TestPostgresSummary(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	user := testPostgresUser(t, s)
+	otherUser := testPostgresUser(t, s)
+
+	// No dives: zeros and no records
+	empty, err := s.GetSummary(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if empty.TotalDives != 0 || empty.TotalSeconds != 0 || empty.Deepest != nil || empty.Longest != nil || empty.Coldest != nil || empty.Warmest != nil {
+		t.Errorf("no dives: got %+v", empty)
+	}
+
+	// First dive: 32 m (deep), 25 minutes, 25 °C, two years ago.
+	// Second dive: 5 m, 15 minutes, no temperature, last week (counts even though it's under 20 minutes)
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dives[0].DurationSeconds = 25 * 60
+	dives[0].MaxDepthM = 32
+	dives[1].DurationSeconds = 15 * 60
+	dives[0].StartTimeLocal = LocalTime{time.Now().UTC().AddDate(-2, 0, 0)}
+	dives[1].StartTimeLocal = LocalTime{time.Now().UTC().AddDate(0, 0, -7)}
+
+	if err := s.SaveDives(ctx, user, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+
+	// Newest first: list[0] is last week's dive, list[1] the one from two years ago
+	list, err := s.ListDives(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := list[1].ID, list[0].ID
+
+	summary, err := s.GetSummary(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.TotalDives != 2 || summary.TotalCountedDives != 1 || summary.TotalSeconds != 40*60 {
+		t.Errorf("totals: got %d dives, %d counted, %d s; want 2, 1, 2400", summary.TotalDives, summary.TotalCountedDives, summary.TotalSeconds)
+	}
+	if summary.TotalYearDives != 1 || summary.DeepDivesCount != 1 {
+		t.Errorf("got %d dives this year, %d deep; want 1, 1", summary.TotalYearDives, summary.DeepDivesCount)
+	}
+	if summary.Deepest == nil || summary.Deepest.DiveID != first || summary.Deepest.Value != 32 {
+		t.Errorf("deepest: got %+v", summary.Deepest)
+	}
+	if summary.Longest == nil || summary.Longest.DiveID != first || summary.Longest.Value != 25*60 {
+		t.Errorf("longest: got %+v", summary.Longest)
+	}
+	if summary.Coldest == nil || summary.Coldest.DiveID != first || summary.Coldest.Value != 25 {
+		t.Errorf("coldest: got %+v", summary.Coldest)
+	}
+	if summary.Warmest == nil || summary.Warmest.DiveID != first || summary.Warmest.Value != 25 {
+		t.Errorf("warmest: got %+v", summary.Warmest)
+	}
+
+	// Another user's summary doesn't include them
+	other, err := s.GetSummary(ctx, otherUser)
+	if err != nil || other.TotalDives != 0 || other.Deepest != nil {
+		t.Errorf("other user: got %+v, %v", other, err)
+	}
+
+	// A deleted dive no longer counts: last week's dive holds the records now, and nothing has a temperature
+	if _, _, err := s.DeleteDives(ctx, user, []string{first}); err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.GetSummary(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.TotalDives != 1 || after.TotalCountedDives != 0 || after.TotalSeconds != 15*60 ||
+		after.Deepest == nil || after.Deepest.DiveID != second || after.Coldest != nil || after.Warmest != nil {
+		t.Errorf("after delete: got %+v", after)
+	}
+}

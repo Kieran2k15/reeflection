@@ -46,6 +46,7 @@ type DiveStore interface {
 	UpdateDives(ctx context.Context, userID, fileKey string, dives []Dive) (updated int, err error)
 	GetReflection(ctx context.Context, userID, diveID string) (Reflection, error)
 	SaveReflection(ctx context.Context, userID, diveID string, reflection Reflection) error
+	GetSummary(ctx context.Context, userID string) (DiveSummary, error)
 }
 
 type Handler struct {
@@ -77,6 +78,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)
 	rg.GET("/dives/:id/reflection", h.getReflection)
+	rg.GET("/summary", h.getSummary)
 
 	// Some routes that change data also need permission to change the owner's data
 	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
