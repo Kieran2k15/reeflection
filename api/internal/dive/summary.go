@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Kieran2k15/rktube/internal/auth"
+	"github.com/Kieran2k15/reeflection/internal/auth"
 )
 
 // Dives longer than this count as "real" dives in the totals (20 minutes)

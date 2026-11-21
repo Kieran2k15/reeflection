@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Kieran2k15/rktube/internal/db"
+	"github.com/Kieran2k15/reeflection/internal/db"
 )
 
 // These tests need a real Postgres and are skipped unless TEST_DATABASE_URL is set:

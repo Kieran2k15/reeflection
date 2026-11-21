@@ -1,4 +1,4 @@
-module github.com/Kieran2k15/rktube
+module github.com/Kieran2k15/reeflection
 
 go 1.27.2
 

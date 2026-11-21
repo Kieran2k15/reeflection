@@ -119,7 +119,7 @@ Admins (`ADMIN_USER_IDS`) can add `?user=<id>` to work on another user's dives.
 5. Clone repo
 
     ```bash
-    git clone git@github.com:Kieran2k15/rktube.git
+    git clone git@github.com:Kieran2k15/reeflection.git
     ```
 
 6. Local Postgres Database

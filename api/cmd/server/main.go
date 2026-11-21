@@ -20,11 +20,11 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/gin-gonic/gin"
 
-	"github.com/Kieran2k15/rktube/internal/auth"
-	"github.com/Kieran2k15/rktube/internal/cors"
-	"github.com/Kieran2k15/rktube/internal/db"
-	"github.com/Kieran2k15/rktube/internal/dive"
-	"github.com/Kieran2k15/rktube/internal/users"
+	"github.com/Kieran2k15/reeflection/internal/auth"
+	"github.com/Kieran2k15/reeflection/internal/cors"
+	"github.com/Kieran2k15/reeflection/internal/db"
+	"github.com/Kieran2k15/reeflection/internal/dive"
+	"github.com/Kieran2k15/reeflection/internal/users"
 )
 
 func main() {
