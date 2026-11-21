@@ -19,21 +19,22 @@ import (
 )
 
 type Dive struct {
-	ID              string          `json:"id"`
-	StartTimeUTC    *time.Time      `json:"start_time_utc"`
-	UTCOffsetS      *int            `json:"utc_offset_s"`
-	StartTimeLocal  LocalTime       `json:"start_time_local"`
-	DurationSeconds int             `json:"duration_seconds"`
-	MaxDepthM       float64         `json:"max_depth_m"`
-	MinTempC        *float64        `json:"min_temp_c"`
-	Format          Format          `json:"format"`
-	Filename        string          `json:"filename"`
-	StartLatitude   *float64        `json:"start_latitude"`
-	StartLongitude  *float64        `json:"start_longitude"`
-	EndLatitude     *float64        `json:"end_latitude"`
-	EndLongitude    *float64        `json:"end_longitude"`
-	Samples         []Sample        `json:"samples,omitempty"`
-	Highlights      []DiveHighlight `json:"highlights,omitempty"`
+	ID               string          `json:"id"`
+	StartTimeUTC     *time.Time      `json:"start_time_utc"`
+	UTCOffsetS       *int            `json:"utc_offset_s"`
+	StartTimeLocal   LocalTime       `json:"start_time_local"`
+	DurationSeconds  int             `json:"duration_seconds"`
+	MaxDepthM        float64         `json:"max_depth_m"`
+	MinTempC         *float64        `json:"min_temp_c"`
+	Format           Format          `json:"format"`
+	Filename         string          `json:"filename"`
+	StartLatitude    *float64        `json:"start_latitude"`
+	StartLongitude   *float64        `json:"start_longitude"`
+	EndLatitude      *float64        `json:"end_latitude"`
+	EndLongitude     *float64        `json:"end_longitude"`
+	ExcludeFromStats bool            `json:"exclude_from_stats"`
+	Samples          []Sample        `json:"samples,omitempty"`
+	Highlights       []DiveHighlight `json:"highlights,omitempty"`
 }
 
 type LocalTime struct{ time.Time }

@@ -47,6 +47,7 @@ type DiveStore interface {
 	GetReflection(ctx context.Context, userID, diveID string) (Reflection, error)
 	SaveReflection(ctx context.Context, userID, diveID string, reflection Reflection) error
 	GetSummary(ctx context.Context, userID string) (DiveSummary, error)
+	SetExcludeFromStats(ctx context.Context, userID, diveID string, exclude bool) error
 }
 
 type Handler struct {
@@ -82,6 +83,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 
 	// Some routes that change data also need permission to change the owner's data
 	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
+	rg.PATCH("/dives/:id", auth.RequireWritable(), h.updateDive)
 	rg.DELETE("/dives/:id", auth.RequireWritable(), h.deleteDive)
 	rg.POST("/dives/delete", auth.RequireWritable(), h.deleteDives)
 	rg.POST("/dives/reprocess", auth.RequireWritable(), h.reprocess)
@@ -273,6 +275,35 @@ func (h *Handler) deleteDive(c *gin.Context) {
 	// 0 means it wasn't one of this user's visible dives, or wasn't a valid ID
 	if deletedCount == 0 {
 		c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
+// ENDPOINT: PATCH /dive/dives/:id  {"exclude_from_stats": true}
+// Changes a dive's settings. For now the only one is exclude_from_stats, which leaves the dive out of the summary
+func (h *Handler) updateDive(c *gin.Context) {
+
+	// A pointer, so a missing field can be told apart from false
+	var req struct {
+		ExcludeFromStats *bool `json:"exclude_from_stats"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil || req.ExcludeFromStats == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "send exclude_from_stats"})
+		return
+	}
+
+	err := h.diveStore.SetExcludeFromStats(c.Request.Context(), auth.Owner(c), c.Param("id"), *req.ExcludeFromStats)
+
+	if errors.Is(err, ErrDiveNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})
+		return
+	}
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not update dive"})
 		return
 	}
 

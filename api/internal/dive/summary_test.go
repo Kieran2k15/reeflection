@@ -3,8 +3,12 @@ package dive
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
 // Same rules as PostgresStore.GetSummary (the SQL is tested in postgres_test.go)
@@ -15,7 +19,7 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 
 	for _, fd := range f.dives {
 
-		if fd.userID != userID || fd.deleted {
+		if fd.userID != userID || fd.deleted || fd.ExcludeFromStats {
 			continue
 		}
 
@@ -68,5 +72,55 @@ func TestGetSummary(t *testing.T) {
 	}
 	if summary.TotalDives != 2 || summary.Deepest == nil || summary.Deepest.Value != 12.5 {
 		t.Errorf("got %+v, want 2 dives with the deepest at 12.5 m", summary)
+	}
+}
+
+// Sends a PATCH request with a JSON body, returns the status code
+func testPatch(r *gin.Engine, path, body string) int {
+	req := httptest.NewRequest(http.MethodPatch, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w.Code
+}
+
+// A dive excluded from stats still shows, with the flag set, but leaves the summary until it's included again
+func TestExcludeFromStats(t *testing.T) {
+	_, r := testServer(true)
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
+
+	var list []Dive
+	testGet(t, r, "/dive/dives", &list)
+	path := "/dive/dives/" + list[0].ID
+
+	if code := testPatch(r, path, `{"exclude_from_stats":true}`); code != http.StatusNoContent {
+		t.Fatalf("exclude: got %d, want 204", code)
+	}
+
+	var summary DiveSummary
+	testGet(t, r, "/dive/summary", &summary)
+	if summary.TotalDives != 1 {
+		t.Errorf("summary after exclude: got %d dives, want 1", summary.TotalDives)
+	}
+
+	var d Dive
+	if code := testGet(t, r, path, &d); code != http.StatusOK || !d.ExcludeFromStats {
+		t.Errorf("get after exclude: got %d with exclude_from_stats %v, want 200 and true", code, d.ExcludeFromStats)
+	}
+
+	if code := testPatch(r, path, `{"exclude_from_stats":false}`); code != http.StatusNoContent {
+		t.Fatalf("include: got %d, want 204", code)
+	}
+	testGet(t, r, "/dive/summary", &summary)
+	if summary.TotalDives != 2 {
+		t.Errorf("summary after including again: got %d dives, want 2", summary.TotalDives)
+	}
+
+	// A body without the setting, and a dive that isn't there
+	if code := testPatch(r, path, `{}`); code != http.StatusBadRequest {
+		t.Errorf("empty body: got %d, want 400", code)
+	}
+	if code := testPatch(r, "/dive/dives/not-a-dive", `{"exclude_from_stats":true}`); code != http.StatusNotFound {
+		t.Errorf("unknown dive: got %d, want 404", code)
 	}
 }

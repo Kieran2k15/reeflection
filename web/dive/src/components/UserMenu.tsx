@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useRef, useState, type ReactElement } from 'react'
 import { reprocessDives, type User } from '../api'
 import { initials } from '../format'
+import { useDismiss } from '../useDismiss'
 
 // The account menu in top right toolbar
 export default function UserMenu({ user, readOnly, onSignOut }: {
@@ -18,29 +19,7 @@ export default function UserMenu({ user, readOnly, onSignOut }: {
   const menuRef = useRef<HTMLDivElement>(null)
 
   // Close on a click anywhere outside the menu, or on Escape
-  useEffect(() => {
-    if (!open) return
-
-    // Close the menu when clicking elsewhere
-    function handleClick(event: MouseEvent) {
-      const clickedInside = menuRef.current?.contains(event.target as Node)
-      if (!clickedInside) setOpen(false)
-    }
-
-    // Close the menu with 'esc' key
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-
-    document.addEventListener('mousedown', handleClick)
-    document.addEventListener('keydown', handleKey)
-
-    // Remove the listeners when the menu closes
-    return () => {
-      document.removeEventListener('mousedown', handleClick)
-      document.removeEventListener('keydown', handleKey)
-    }
-  }, [open])
+  useDismiss(menuRef, open, () => setOpen(false))
 
   // Kicks off reprocessing of dive files
   async function handleReprocess() {

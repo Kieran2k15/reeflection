@@ -575,6 +575,41 @@ func TestPostgresSummary(t *testing.T) {
 		t.Errorf("other user: got %+v, %v", other, err)
 	}
 
+	// An excluded dive no longer counts, the same as deleting it below
+	if err := s.SetExcludeFromStats(ctx, user, first, true); err != nil {
+		t.Fatal(err)
+	}
+	excluded, err := s.GetSummary(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if excluded.TotalDives != 1 || excluded.TotalCountedDives != 0 || excluded.TotalSeconds != 15*60 || excluded.DeepDivesCount != 0 ||
+		excluded.Deepest == nil || excluded.Deepest.DiveID != second || excluded.Coldest != nil || excluded.Warmest != nil {
+		t.Errorf("after exclude: got %+v", excluded)
+	}
+
+	// The dive itself still shows, with the flag set
+	excludedDive, err := s.GetDive(ctx, user, first)
+	if err != nil || !excludedDive.ExcludeFromStats {
+		t.Errorf("excluded dive: got exclude_from_stats %v, %v; want true", excludedDive.ExcludeFromStats, err)
+	}
+
+	// Including it again brings the totals back
+	if err := s.SetExcludeFromStats(ctx, user, first, false); err != nil {
+		t.Fatal(err)
+	}
+	included, err := s.GetSummary(ctx, user)
+	if err != nil || included.TotalDives != 2 {
+		t.Errorf("after including again: got %d dives, %v; want 2", included.TotalDives, err)
+	}
+
+	// Another user's dive, an unknown ID and a non-UUID are all not found
+	for _, c := range []struct{ userID, diveID string }{{otherUser, first}, {user, "00000000-0000-0000-0000-000000000000"}, {user, "not-a-uuid"}} {
+		if err := s.SetExcludeFromStats(ctx, c.userID, c.diveID, true); !errors.Is(err, ErrDiveNotFound) {
+			t.Errorf("exclude %s as %s: got %v, want ErrDiveNotFound", c.diveID, c.userID, err)
+		}
+	}
+
 	// A deleted dive no longer counts: last week's dive holds the records now, and nothing has a temperature
 	if _, _, err := s.DeleteDives(ctx, user, []string{first}); err != nil {
 		t.Fatal(err)

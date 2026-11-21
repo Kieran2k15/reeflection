@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { getDive, type Dive } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
 import DiveReflection from '../components/DiveReflection'
+import DiveSettings from '../components/DiveSettings'
 import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
 import DiveStats from '../components/DiveStats'
 import { diveHighlights } from '../highlights'
@@ -68,12 +69,18 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
       {/* Link to return to main page */}
       <Link to="/dives" className="back">← All dives</Link>
 
-      {/* Page header, just the date for now. */}
-      <div className="page-head">
-        <h1>{formatDate(dive.start_time_local)}</h1>
-        <p className="muted">
-          {formatTime(dive.start_time_local)} · {formatSource(dive.format)} · {dive.filename}
-        </p>
+      {/* Page header, date + dive's settings */}
+      <div className="page-head page-head-row">
+        <div className="page-head">
+          <h1>{formatDate(dive.start_time_local)}</h1>
+          <p className="muted">
+            {formatTime(dive.start_time_local)} · {formatSource(dive.format)} · {dive.filename}
+            {dive.exclude_from_stats && ' · Excluded from stats'}
+          </p>
+        </div>
+
+        {/* Read-only sessions can't change settings */}
+        {!readOnly && <DiveSettings dive={dive} onChange={setDive} />}
       </div>
 
       {/* Dive stats summary block */}

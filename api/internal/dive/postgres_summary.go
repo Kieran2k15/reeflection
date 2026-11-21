@@ -14,32 +14,32 @@ import (
 // Postgres queries for summary data
 const (
 	deepestDiveQuery = `SELECT id, max_depth_m FROM dives
-		WHERE user_id = $1 AND deleted_at IS NULL
+		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats
 		ORDER BY max_depth_m DESC, start_time_local DESC LIMIT 1`
 
 	longestDiveQuery = `SELECT id, duration_seconds FROM dives
-		WHERE user_id = $1 AND deleted_at IS NULL
+		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats
 		ORDER BY duration_seconds DESC, start_time_local DESC LIMIT 1`
 
 	coldestDiveQuery = `SELECT id, min_temp_c FROM dives
-		WHERE user_id = $1 AND deleted_at IS NULL AND min_temp_c IS NOT NULL
+		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND min_temp_c IS NOT NULL
 		ORDER BY min_temp_c ASC, start_time_local DESC LIMIT 1`
 
 	// Uses each dive's coldest sample
 	warmestDiveQuery = `SELECT id, min_temp_c FROM dives
-		WHERE user_id = $1 AND deleted_at IS NULL AND min_temp_c IS NOT NULL
+		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND min_temp_c IS NOT NULL
 		ORDER BY min_temp_c DESC, start_time_local DESC LIMIT 1`
 
 	deepDivesCountQuery = `SELECT count(*) FILTER (WHERE max_depth_m >= $2)
-		FROM dives WHERE user_id = $1 AND deleted_at IS NULL`
+		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
 
 	totalDivesQuery = `SELECT count(*),
 		count(*) FILTER (WHERE duration_seconds > $2),
 		COALESCE(sum(duration_seconds), 0)
-		FROM dives WHERE user_id = $1 AND deleted_at IS NULL`
+		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
 
 	totalDivesYearQuery = `SELECT count(*) FILTER (WHERE start_time_local >= $2)
-		FROM dives WHERE user_id = $1 AND deleted_at IS NULL`
+		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
 )
 
 func (s *PostgresStore) GetSummary(ctx context.Context, userID string) (DiveSummary, error) {

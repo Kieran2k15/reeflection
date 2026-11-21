@@ -89,6 +89,17 @@ func (f *fakeStore) GetDive(ctx context.Context, userID, diveID string) (Dive, e
 	return Dive{}, ErrDiveNotFound
 }
 
+// Like PostgresStore.SetExcludeFromStats
+func (f *fakeStore) SetExcludeFromStats(ctx context.Context, userID, diveID string, exclude bool) error {
+	for i, fd := range f.dives {
+		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
+			f.dives[i].ExcludeFromStats = exclude
+			return nil
+		}
+	}
+	return ErrDiveNotFound
+}
+
 // Newest showing dive for the user, like PostgresStore.GetLatestDive
 func (f *fakeStore) GetLatestDive(ctx context.Context, userID string) (Dive, error) {
 	var latest *Dive
@@ -583,6 +594,9 @@ func TestReadOnlySessionCantChangeAnything(t *testing.T) {
 	if code := testDelete(ro, "/dive/dives/"+list[0].ID); code != http.StatusForbidden {
 		t.Errorf("delete: got %d, want 403", code)
 	}
+	if code := testPatch(ro, "/dive/dives/"+list[0].ID, `{"exclude_from_stats":true}`); code != http.StatusForbidden {
+		t.Errorf("exclude from stats: got %d, want 403", code)
+	}
 	batch := httptest.NewRequest(http.MethodPost, "/dive/dives/delete", strings.NewReader(`{"ids":["`+list[0].ID+`"]}`))
 	batch.Header.Set("Content-Type", "application/json")
 	w = httptest.NewRecorder()
@@ -596,6 +610,11 @@ func TestReadOnlySessionCantChangeAnything(t *testing.T) {
 	testGet(t, r, "/dive/dives", &after)
 	if len(after) != len(list) || len(store.saved) != files {
 		t.Errorf("got %d dives and %d files after, want %d and %d", len(after), len(store.saved), len(list), files)
+	}
+	for _, d := range after {
+		if d.ExcludeFromStats {
+			t.Errorf("dive %s: excluded from stats by a read-only session", d.ID)
+		}
 	}
 }
 

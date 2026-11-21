@@ -40,25 +40,17 @@ CREATE TABLE IF NOT EXISTS dives (
     min_temp_c          double precision,                                                       -- NULL if the file has no temperatures
     start_latitude      double precision,                                                       -- GPS fix where the dive started, NULL if not known
     start_longitude     double precision,
+    end_latitude        double precision,                                                       -- GPS fix where the dive ended, NULL if not known
+    end_longitude       double precision,
+    analysis_version    int,                                                                    -- versioning for the analysis processing, to keep track of what needs to be re-run
     deleted_at          timestamptz,
     created_at          timestamptz      NOT NULL DEFAULT now(),
     
     UNIQUE (user_id, file_key, file_dive_index)
 );
 
--- latitude/longitude were renamed to start_latitude/start_longitude
--- TODO can remove this later
-DO $$
-BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.columns
-               WHERE table_name = 'dives' AND column_name = 'latitude') THEN
-        ALTER TABLE dives RENAME COLUMN latitude TO start_latitude;
-        ALTER TABLE dives RENAME COLUMN longitude TO start_longitude;
-    END IF;
-END $$;
-
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS end_latitude double precision;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS end_longitude double precision;
+-- Set by the user to leave a dive out of the summary stats
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS exclude_from_stats boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS samples (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
@@ -93,13 +85,6 @@ CREATE TABLE IF NOT EXISTS dive_highlights (
     max_rate_m_min  double precision,                                       -- ascent / descent only
     PRIMARY KEY (dive_id, kind, start_s)
 );
-
--- Adds 'minor' to the level check on databases created before it existed. TODO can remove this later
-ALTER TABLE dive_highlights DROP CONSTRAINT IF EXISTS dive_highlights_level_check;
-ALTER TABLE dive_highlights ADD CONSTRAINT dive_highlights_level_check CHECK (level IN ('ok', 'minor', 'warn', 'critical'));
-
--- Versioning for the analysis processing, to keep track of what needs to be re-run
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS analysis_version int;
 
 CREATE TABLE IF NOT EXISTS dive_reflections (
     dive_id     uuid        PRIMARY KEY REFERENCES dives (id) ON DELETE CASCADE,

@@ -160,6 +160,31 @@ func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive,
 	return d, nil
 }
 
+// Sets whether one of the user's dives counts towards the summary stats
+func (s *PostgresStore) SetExcludeFromStats(ctx context.Context, userID, diveID string, exclude bool) error {
+
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE dives SET exclude_from_stats = $3 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+		diveID, userID, exclude)
+
+	// The ID isn't even a valid UUID
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+		return ErrDiveNotFound
+	}
+
+	if err != nil {
+		return fmt.Errorf("set exclude from stats: %w", err)
+	}
+
+	// Nothing updated, error
+	if tag.RowsAffected() == 0 {
+		return ErrDiveNotFound
+	}
+
+	return nil
+}
+
 // 'Deletes' one or more of the user's dives, all in one transaction
 //
 // Each dive is first marked 'deleted' (deleted_at is set). Then, for each source file those dives came from:
