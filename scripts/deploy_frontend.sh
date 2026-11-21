@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 
 #
-# Build a frontend from web/<name> and deploy it to https://<name>.rktube.io
-# Defaults to web/dive but can take a parameter
+# Build the REEFlection frontend (web/dive) and deploy it to https://reeflection.ai
 #
-#   scripts/deploy_frontend.sh          # dive
-#   scripts/deploy_frontend.sh other    # web/other
+#   scripts/deploy_frontend.sh
 #
 
 set -euo pipefail
@@ -18,8 +16,8 @@ cd "$(dirname "$0")/.."
 step() { printf '\n==> %s\n' "$*"; }
 
 NAME=rktube
-SITE=${1:-dive}
-DOMAIN="$SITE.rktube.io"
+SITE=dive
+DOMAIN=reeflection.ai
 
 # STEP 0 - Check login status
 step "Checking AWS login status"
@@ -45,7 +43,7 @@ DIST_ID=$(aws cloudfront list-distributions \
 
 # Setup failure
 if [[ "$DIST_ID" == "None" ]]; then
-  echo "No CloudFront distribution for $DOMAIN. Run scripts/setup_frontend.sh $SITE first." >&2
+  echo "No CloudFront distribution for $DOMAIN. Run scripts/setup_frontend.sh first." >&2
   exit 1
 fi
 

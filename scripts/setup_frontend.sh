@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
 #
-# One-time AWS setup to host frontend from web/<name>, at https://<name>.rktube.io
+# One-time AWS setup to host the REEFlection frontend (web/dive) at https://reeflection.ai
 #
-#   scripts/setup_frontend.sh          # dive -> dive.rktube.io
+#   scripts/setup_frontend.sh
 #
 #
 # Safely idempotent
@@ -16,8 +16,8 @@ export AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-west-2}
 step() { printf '\n==> %s\n' "$*"; }
 
 NAME=rktube
-SITE=${1:-dive}
-DOMAIN="$SITE.rktube.io"
+SITE=dive
+DOMAIN=reeflection.ai
 
 # STEP 0 - Check login status
 step "Checking AWS login status"
@@ -83,7 +83,7 @@ if [[ "$CERT_STATUS" != "ISSUED" ]]; then
 
   echo
   echo "CNAME for Cloudflare DNS record."
-  echo "This goes into Cloudflare (DNS -> Records -> Add record)"
+  echo "This goes into Cloudflare, in the $DOMAIN zone (DNS -> Records -> Add record)"
   echo "DO NOT REMOVE - ACM will re-use it to renew the ertificate"
   echo
   echo "  Type:    CNAME"
@@ -94,7 +94,7 @@ if [[ "$CERT_STATUS" != "ISSUED" ]]; then
   echo "Waiting for AWS to see it..."
 
   # Waits until CNAME record is added
-  # Cloudflare → rktube.io → DNS → Records → Add record
+  # Cloudflare → reeflection.ai → DNS → Records → Add record
   # Getting the record back proves we own the domain
   # NOTE: Using east here because CloudFront only looks for certs from there.
   aws acm wait certificate-validated --region us-east-1 --certificate-arn "$CERT_ARN"
@@ -142,7 +142,7 @@ if [[ "$DIST_ID" == "None" ]]; then
   DIST_CONFIG=$(cat <<JSON
 {
   "CallerReference": "$DOMAIN-$(date +%s)",
-  "Comment": "$NAME $SITE frontend",
+  "Comment": "REEFlection frontend ($DOMAIN)",
   "Enabled": true,
   "Aliases": {"Quantity": 1, "Items": ["$DOMAIN"]},
   "DefaultRootObject": "index.html",
@@ -181,11 +181,17 @@ JSON
     --query Distribution.Id --output text)
 fi
 
-# STEP 5 - Bucket policy: CloudFront can read files, but only for this distribution.
+# STEP 5 - Bucket policy: CloudFront can read files, but only for the distributions that serve this bucket.
 step "Setting bucket policy"
+
+# ARNs of every distribution with this bucket as an origin, as a JSON list
+DIST_ARNS=$(aws cloudfront list-distributions \
+  --query "DistributionList.Items[?Origins.Items[?DomainName=='$BUCKET.s3.$AWS_DEFAULT_REGION.amazonaws.com']].ARN" \
+  --output json)
 
 echo "  Bucket:        ${BUCKET}"
 echo "  Account:       ${ACCOUNT}"
+echo "  Readable by:   $(echo "$DIST_ARNS" | tr -d '\n ')"
 
 aws s3api put-bucket-policy --bucket "$BUCKET" --policy "{
   \"Version\": \"2012-10-17\",
@@ -194,7 +200,7 @@ aws s3api put-bucket-policy --bucket "$BUCKET" --policy "{
     \"Principal\": {\"Service\": \"cloudfront.amazonaws.com\"},
     \"Action\": \"s3:GetObject\",
     \"Resource\": \"arn:aws:s3:::$BUCKET/*\",
-    \"Condition\": {\"StringEquals\": {\"AWS:SourceArn\": \"arn:aws:cloudfront::$ACCOUNT:distribution/$DIST_ID\"}}
+    \"Condition\": {\"StringEquals\": {\"AWS:SourceArn\": $DIST_ARNS}}
   }]
 }"
 
@@ -207,10 +213,11 @@ echo "Setup complete"
 echo
 echo "Add this record in Cloudflare:"
 echo
+echo "  Zone:    $DOMAIN"
 echo "  Type:    CNAME"
-echo "  Name:    $SITE"
+echo "  Name:    @"
 echo "  Target:  $DIST_DOMAIN"
 echo "  Proxy:   off"
 echo
-echo "Run scripts/deploy_frontend.sh $SITE to deploy"
+echo "Replaces the current $DOMAIN redirect. Run scripts/deploy_frontend.sh to deploy"
 echo

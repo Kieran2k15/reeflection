@@ -1,7 +1,7 @@
 // Wrapper for go API
 
 // API_URL is empty when running locally - Vite handles forwarding
-// Production builds read it from .env.production (https://api.rktube.io)
+// Production builds read it from .env.production (https://api.reeflection.ai)
 export const API_URL = import.meta.env.VITE_API_URL ?? ''
 
 // fetch for API calls: adds the API address, and attaches the sign-in cookie.
@@ -211,7 +211,7 @@ export async function deleteDives(ids: string[]): Promise<number> {
 }
 
 // multipart/form-data upload
-// ex. curl -b "$COOKIE" https://api.rktube.io/dive/dives/upload -F "files=@dive.fit" -F "files=@dive.uddf"
+// ex. curl -b "$COOKIE" https://api.reeflection.ai/dive/dives/upload -F "files=@dive.fit" -F "files=@dive.uddf"
 export async function uploadFiles(files: File[]): Promise<UploadResult[]> {
 
   const form = new FormData()

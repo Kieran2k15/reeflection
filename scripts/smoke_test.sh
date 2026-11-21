@@ -9,11 +9,11 @@
 
 set -euo pipefail
 
-API=https://api.rktube.io
-FRONTEND=https://dive.rktube.io
+API=https://api.reeflection.ai
+FRONTEND=https://reeflection.ai
 
 # Origins that must be rejected: a lookalike subdomain (proves exact matching), and another site
-BAD_ORIGINS=(https://not.rktube.io https://google.ca)
+BAD_ORIGINS=(https://not.reeflection.ai https://google.ca)
 
 FAILED=0
 
@@ -136,13 +136,6 @@ expect_status "http redirects to https" 301 "http://${FRONTEND#https://}/"
 
 # index.html is never cached, so a new deploy shows up straight away (deploy_frontend.sh step 2)
 expect_header "index.html not cached" Cache-Control "no-cache" "$FRONTEND/"
-
-step "Domain https://reeflection.ai"
-
-# For now the brand domain is a temporary (302) redirect to the app, keeping the path.
-# Set up in Cloudflare (DNS + Redirect Rule), see README
-expect_status "reeflection.ai redirects (302)" 302 "https://reeflection.ai/some/page"
-expect_header "reeflection.ai goes to the app" Location "$FRONTEND/some/page" "https://reeflection.ai/some/page"
 
 echo
 if ((FAILED > 0)); then

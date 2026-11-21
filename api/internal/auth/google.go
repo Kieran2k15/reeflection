@@ -48,7 +48,7 @@ type loginState struct {
 	ReturnTo string // the frontend page to go back to afterwards, "" means /auth/me
 }
 
-// ENDPOINT: /auth/google/login?return_to=https://dive.rktube.io/
+// ENDPOINT: /auth/google/login?return_to=https://reeflection.ai/
 // Kicks off login process. Return address is specified, must match endpoint list
 func (a *Auth) googleLogin(c *gin.Context) {
 

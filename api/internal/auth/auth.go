@@ -33,7 +33,7 @@ const (
 )
 
 type Config struct {
-	BaseURL            string // https://api.rktube.io
+	BaseURL            string // https://api.reeflection.ai
 	GoogleClientID     string // Stored in rktube.service, passed in
 	GoogleClientSecret string // Sekrit, stored in paramaemeter store, passed in
 	SessionKey         []byte // for signing, generated in scripts/setup.sh and passed in

@@ -1,7 +1,7 @@
 // Allows frontends (FRONTEND_URLS) to call the API from the browser.
 //
 // Browsers don't let JavaScript on one site read responses from another site
-// (the same-origin policy). dive.rktube.io and api.rktube.io are different origins,
+// (the same-origin policy). reeflection.ai and api.reeflection.ai are different origins,
 // so the API has to say which sites are allowed, with Access-Control-* headers.
 // The browser enforces this, curl ignores it. Sign-in (RequireUser) is still
 // what protects the API, CORS only decides which web pages can use it.
@@ -49,7 +49,7 @@ func New(origins []string) gin.HandlerFunc {
 		// Before sending non-simple requests, browser may send an OPTIONS request which is handled here
 		// Example: request is a DELETE on dives/dive endpoint. This OPTIONS request is sent first to
 		// check if the route is allowable.
-		// Origin: https://dive.rktube.io with header Access-Control-Request-Method: DELETE
+		// Origin: https://reeflection.ai with header Access-Control-Request-Method: DELETE
 		if c.Request.Method == http.MethodOptions {
 			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
 			h.Set("Access-Control-Allow-Headers", "Content-Type")

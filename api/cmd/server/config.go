@@ -27,7 +27,7 @@ type config struct {
 	SessionKey              []byte // SESSION_KEY, base64, at least 32 bytes once decoded, from Parameter Store
 	DatabaseURL             string // DATABASE_URL, e.g. postgres:///rktube locally
 
-	// Frontends sign-in can send the browser back to (ex https://dive.rktube.io)
+	// Frontends sign-in can send the browser back to (ex https://reeflection.ai)
 	FrontendURLs []string // FRONTEND_URLS
 
 	// List of admin user IDs
@@ -112,7 +112,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 
 		u, err := url.Parse(f)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.User != nil {
-			problems = append(problems, fmt.Sprintf("FRONTEND_URLS: %q should look like https://dive.rktube.io", f))
+			problems = append(problems, fmt.Sprintf("FRONTEND_URLS: %q should look like https://reeflection.ai", f))
 			continue
 		}
 
