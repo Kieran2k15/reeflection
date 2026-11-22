@@ -52,6 +52,13 @@ func TestSafetyStop(t *testing.T) {
 		{"not required", profile(10, [2]float64{10, 60}, [2]float64{10, 600}, [2]float64{5, 60}, [2]float64{5, 30}, [2]float64{0, 60}), ""},
 		// A stop, then back down below 11 m, then straight up: the first stop doesn't count, so the stop is missed
 		{"reset by going deep again", profile(10, [2]float64{20, 120}, [2]float64{5, 150}, [2]float64{5, 180}, [2]float64{15, 60}, [2]float64{0, 120}), LevelWarn},
+		// Stop at 5 m, dropped to 9 m for a minute, then back to 5 m to finish: the stop pauses and resumes like a dive computer.
+		// About 4 minutes at stop depth in total, so done (starting over after the drop would leave under 2 minutes)
+		{"paused and resumed", profile(10, [2]float64{20, 120}, [2]float64{20, 600}, [2]float64{5, 150}, [2]float64{5, 100}, [2]float64{9, 20}, [2]float64{9, 60}, [2]float64{5, 20}, [2]float64{5, 100}, [2]float64{0, 60}), LevelOK},
+		// Same, but only 40 s at 5 m either side of 2 minutes at 9 m: about 2.5 minutes at stop depth without the time at 9 m, so short
+		{"time below stop depth doesn't count", profile(10, [2]float64{20, 120}, [2]float64{20, 600}, [2]float64{5, 150}, [2]float64{5, 40}, [2]float64{9, 20}, [2]float64{9, 120}, [2]float64{5, 20}, [2]float64{5, 40}, [2]float64{0, 60}), LevelMinor},
+		// 3 minutes at 6.5 m, near the deep edge of the stop band (stopDeepestM)
+		{"stop at 6.5 m", profile(10, [2]float64{20, 120}, [2]float64{20, 600}, [2]float64{6.5, 135}, [2]float64{6.5, 180}, [2]float64{0, 60}), LevelOK},
 	}
 
 	for _, tt := range tests {
