@@ -58,6 +58,10 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 		if err := saveHighlights(ctx, tx, diveID, d.Highlights); err != nil {
 			return fmt.Errorf("dive %d: %w", i, err)
 		}
+
+		if err := saveEvents(ctx, tx, diveID, d.Events); err != nil {
+			return fmt.Errorf("dive %d: %w", i, err)
+		}
 	}
 
 	return tx.Commit(ctx)
@@ -119,8 +123,12 @@ func (s *PostgresStore) GetDive(ctx context.Context, userID, diveID string) (Div
 		return Dive{}, err
 	}
 
-	// Get the highlights too
+	// Get the highlights and events too
 	if d.Highlights, err = s.getHighlights(ctx, d.ID); err != nil {
+		return Dive{}, err
+	}
+
+	if d.Events, err = s.getEvents(ctx, d.ID); err != nil {
 		return Dive{}, err
 	}
 
@@ -154,6 +162,10 @@ func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive,
 	}
 
 	if d.Highlights, err = s.getHighlights(ctx, d.ID); err != nil {
+		return Dive{}, err
+	}
+
+	if d.Events, err = s.getEvents(ctx, d.ID); err != nil {
 		return Dive{}, err
 	}
 

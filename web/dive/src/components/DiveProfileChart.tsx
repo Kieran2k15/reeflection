@@ -14,7 +14,7 @@ import {
 } from 'recharts'
 
 import type { Sample } from '../api'
-import type { Highlight } from '../highlights'
+import type { ChartEvent, Highlight } from '../highlights'
 import DiveAlerts from './DiveAlerts'
 import HighlightIcon from './HighlightIcon'
 
@@ -158,7 +158,13 @@ export function MetricChips({ samples, metrics, onChange }: {
 // metrics: the extra lines to draw over the depth profile, toggled by MetricChips above.
 // An empty list draws the depth profile only.
 // highlights: highlighted areas on the graph, like safety stop, ascent rate warnings, etc
-export default function DiveProfileChart({ samples, highlights, metrics = [] }: { samples: Sample[]; highlights: Highlight[]; metrics?: Metric[] }) {
+// events: moments the dive computer logged, drawn as markers on the profile
+export default function DiveProfileChart({ samples, highlights, events = [], metrics = [] }: {
+  samples: Sample[]
+  highlights: Highlight[]
+  events?: ChartEvent[]
+  metrics?: Metric[]
+}) {
 
   const points: Point[] = samples.map((s) => {
     const p: Point = { seconds: s.t, min: s.t / 60, depth: s.depth_m }
@@ -253,7 +259,7 @@ export default function DiveProfileChart({ samples, highlights, metrics = [] }: 
           ))}
 
           {/* Hover tooltip on the chart which displays dive profile information for a specific point */}
-          <Tooltip content={(props) => <DiveTooltip {...props} metrics={metrics} highlights={highlights} />} />
+          <Tooltip content={(props) => <DiveTooltip {...props} metrics={metrics} highlights={highlights} events={events} diveSeconds={points[points.length - 1].seconds} />} />
 
           {/* Highlights on the graph */}
           {highlights.map((highlight, index) => (
@@ -293,6 +299,21 @@ export default function DiveProfileChart({ samples, highlights, metrics = [] }: 
             />
           ))}
 
+          {/* Dive computer events */}
+          {events.map((event, index) => {
+            const point = pointAt(points, event.seconds)
+            return (
+              <ReferenceDot
+                key={index}
+                yAxisId="depth"
+                x={point.min}
+                y={point.depth}
+                r={5}
+                className="event-dot"
+              />
+            )
+          })}
+
           {/* Deepest point dot. Following the depth line because that's the most relevant and will always be displayed */}
           <ReferenceDot
             yAxisId="depth"
@@ -310,6 +331,15 @@ export default function DiveProfileChart({ samples, highlights, metrics = [] }: 
     </div>
   )
 }
+
+// The point closest in time, to put an event's marker on the profile
+function pointAt(points: Point[], seconds: number): Point {
+  return points.reduce((a, b) => (Math.abs(b.seconds - seconds) < Math.abs(a.seconds - seconds) ? b : a))
+}
+
+// How close the hovered point has to be for the tooltip to show an event
+const EVENT_TOOLTIP_SHARE = 0.015
+const EVENT_TOOLTIP_MIN_S = 3
 
 // Returns an array of the tick values for an axis
 function roundTicks(max: number, step: number) {
@@ -361,7 +391,12 @@ function niceTicks(min: number, max: number) {
 }
 
 // Hover tooltip for dive profile data at a specific point
-function DiveTooltip({ active, payload, metrics, highlights }: TooltipContentProps & { metrics: Metric[]; highlights: Highlight[] }) {
+function DiveTooltip({ active, payload, metrics, highlights, events, diveSeconds }: TooltipContentProps & {
+  metrics: Metric[]
+  highlights: Highlight[]
+  events: ChartEvent[]
+  diveSeconds: number
+}) {
 
   if (!active || !payload?.length) return null
 
@@ -375,6 +410,10 @@ function DiveTooltip({ active, payload, metrics, highlights }: TooltipContentPro
 
   // Highlights for this point
   const highlightsHere = highlights.filter((highlight) => point.seconds >= highlight.start && point.seconds <= highlight.end)
+
+  // Dive computer events near this point
+  const nearS = Math.max(EVENT_TOOLTIP_MIN_S, diveSeconds * EVENT_TOOLTIP_SHARE)
+  const eventsHere = events.filter((event) => Math.abs(event.seconds - point.seconds) <= nearS)
 
   return (
     <div className="chart-tooltip">
@@ -394,6 +433,15 @@ function DiveTooltip({ active, payload, metrics, highlights }: TooltipContentPro
               <HighlightIcon level={highlight.level} />
               {highlight.note}
             </div>
+          ))}
+        </div>
+      )}
+
+      {/* What the dive computer logged */}
+      {eventsHere.length > 0 && (
+        <div className="tooltip-events">
+          {eventsHere.map((event, index) => (
+            <div key={index} className="tooltip-event">Dive computer: {event.note}</div>
           ))}
         </div>
       )}

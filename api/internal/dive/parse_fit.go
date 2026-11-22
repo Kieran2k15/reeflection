@@ -12,6 +12,8 @@ import (
 	"github.com/muktihari/fit/kit/semicircles"
 	"github.com/muktihari/fit/profile/basetype"
 	"github.com/muktihari/fit/profile/filedef"
+	"github.com/muktihari/fit/profile/mesgdef"
+	"github.com/muktihari/fit/profile/typedef"
 )
 
 func parseFIT(data []byte) ([]Dive, error) {
@@ -73,6 +75,9 @@ func parseFIT(data []byte) ([]Dive, error) {
 	d.StartLatitude, d.StartLongitude = fitStartPosition(activity)
 	d.EndLatitude, d.EndLongitude = fitEndPosition(activity)
 
+	// Parse events from FIT file
+	d.Events = fitEvents(fitAlerts(activity.Events, start))
+
 	return []Dive{d}, nil
 }
 
@@ -121,4 +126,66 @@ func fitUTCOffset(activity *filedef.Activity) *int {
 
 	offset := int(a.LocalTimestamp.Sub(a.Timestamp).Seconds())
 	return &offset
+}
+
+type fitAlert struct {
+	seconds int
+	alert   typedef.DiveAlert
+}
+
+func fitAlerts(events []*mesgdef.Event, start time.Time) []fitAlert {
+
+	var alerts []fitAlert
+	for _, event := range events {
+
+		if event.Event != typedef.EventDiveAlert || event.Timestamp.IsZero() {
+			continue
+		}
+
+		alerts = append(alerts, fitAlert{
+			seconds: int(event.Timestamp.Sub(start).Seconds()),
+			alert:   typedef.DiveAlert(event.Data),
+		})
+	}
+
+	return alerts
+}
+
+func fitEvents(alerts []fitAlert) []DiveEvent {
+
+	var events []DiveEvent
+	paused := false
+
+	for _, a := range alerts {
+
+		var kind string
+
+		switch a.alert {
+
+		case typedef.DiveAlertSafetyStopStarted:
+
+			kind = EventSafetyStopStarted
+			if paused {
+				kind = EventSafetyStopResumed
+			}
+			paused = false
+
+		case typedef.DiveAlertSafetyStopBroken:
+
+			kind = EventSafetyStopPaused
+			paused = true
+
+		case typedef.DiveAlertSafetyStopComplete:
+
+			kind = EventSafetyStopComplete
+			paused = false
+
+		default:
+			continue
+		}
+
+		events = append(events, DiveEvent{Kind: kind, Seconds: a.seconds})
+	}
+
+	return events
 }

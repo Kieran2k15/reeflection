@@ -507,6 +507,57 @@ func TestPostgresHighlights(t *testing.T) {
 	}
 }
 
+func TestPostgresEvents(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	user := testPostgresUser(t, s)
+
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Out of order, with a duplicate, which is only saved once
+	dives[0].Events = []DiveEvent{
+		{EventSafetyStopComplete, 280},
+		{EventSafetyStopStarted, 100},
+		{EventSafetyStopStarted, 100},
+	}
+
+	if err := s.SaveDives(ctx, user, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+
+	// Newest first: list[1] is the 10:00 dive with the events
+	list, err := s.ListDives(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// In time order, from GetDive and GetLatestDive alike
+	want := []DiveEvent{{EventSafetyStopStarted, 100}, {EventSafetyStopComplete, 280}}
+	with, err := s.GetDive(ctx, user, list[1].ID)
+	if err != nil || len(with.Events) != 2 || with.Events[0] != want[0] || with.Events[1] != want[1] {
+		t.Errorf("events: got %+v, %v; want %+v", with.Events, err, want)
+	}
+
+	// The other dive has none, an empty list rather than an error
+	latest, err := s.GetLatestDive(ctx, user)
+	if err != nil || latest.ID != list[0].ID || len(latest.Events) != 0 {
+		t.Errorf("latest dive: got %s with events %+v, %v; want %s with none", latest.ID, latest.Events, err, list[0].ID)
+	}
+
+	// Reprocessing replaces them
+	dives[0].Events = []DiveEvent{{EventSafetyStopPaused, 150}}
+	if _, err := s.UpdateDives(ctx, user, "uploads/test/two.uddf", dives); err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.GetDive(ctx, user, list[1].ID)
+	if err != nil || len(after.Events) != 1 || after.Events[0] != (DiveEvent{EventSafetyStopPaused, 150}) {
+		t.Errorf("after update: got %+v, %v; want just the pause", after.Events, err)
+	}
+}
+
 // Totals and records cover only the user's own dives that are still showing
 func TestPostgresSummary(t *testing.T) {
 	ctx := context.Background()

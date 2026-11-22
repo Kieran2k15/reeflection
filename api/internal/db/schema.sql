@@ -86,6 +86,14 @@ CREATE TABLE IF NOT EXISTS dive_highlights (
     PRIMARY KEY (dive_id, kind, start_s)
 );
 
+-- Moments the dive computer logged itself (ex. its safety stop countdown starting)
+CREATE TABLE IF NOT EXISTS dive_events (
+    dive_id     uuid        NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
+    seconds     int         NOT NULL,
+    kind        text        NOT NULL CHECK (kind IN ('safety_stop_started', 'safety_stop_paused', 'safety_stop_resumed', 'safety_stop_complete')),
+    PRIMARY KEY (dive_id, seconds, kind)
+);
+
 CREATE TABLE IF NOT EXISTS dive_reflections (
     dive_id     uuid        PRIMARY KEY REFERENCES dives (id) ON DELETE CASCADE,
     text        text        NOT NULL,

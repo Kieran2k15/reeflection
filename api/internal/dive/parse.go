@@ -27,6 +27,7 @@ type Dive struct {
 	ExcludeFromStats bool            `json:"exclude_from_stats"`
 	Samples          []Sample        `json:"samples,omitempty"`
 	Highlights       []DiveHighlight `json:"highlights,omitempty"`
+	Events           []DiveEvent     `json:"events,omitempty"`
 }
 
 type LocalTime struct{ time.Time }

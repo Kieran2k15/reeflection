@@ -6,7 +6,7 @@ import DiveReflection from '../components/DiveReflection'
 import DiveSettings from '../components/DiveSettings'
 import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
 import DiveStats from '../components/DiveStats'
-import { diveHighlights } from '../highlights'
+import { diveEvents, diveHighlights } from '../highlights'
 import { formatDate, formatSource, formatTime } from '../format'
 
 // Displays /dives/:id content for a particular dive
@@ -96,7 +96,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
         </div>
 
         {/* Only show if there us sample data */}
-        {samples.length > 1 ? <DiveProfileChart samples={samples} highlights={diveHighlights(dive)} metrics={metrics} /> : <p className="muted">This log has no samples recorded.</p>}
+        {samples.length > 1 ? <DiveProfileChart samples={samples} highlights={diveHighlights(dive)} events={diveEvents(dive)} metrics={metrics} /> : <p className="muted">This log has no samples recorded.</p>}
       </section>
 
       <div className="dive-columns">

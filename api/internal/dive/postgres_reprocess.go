@@ -93,6 +93,15 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 			return 0, fmt.Errorf("dive %d: %w", index, err)
 		}
 
+		// Events
+		if _, err := tx.Exec(ctx, `DELETE FROM dive_events WHERE dive_id = $1`, diveID); err != nil {
+			return 0, fmt.Errorf("dive %d: delete events: %w", index, err)
+		}
+
+		if err := saveEvents(ctx, tx, diveID, dive.Events); err != nil {
+			return 0, fmt.Errorf("dive %d: %w", index, err)
+		}
+
 		updated++
 	}
 

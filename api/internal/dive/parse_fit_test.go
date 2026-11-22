@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/muktihari/fit/profile/typedef"
 )
 
 func TestParseFITNDLAndPPO2(t *testing.T) {
@@ -34,5 +36,70 @@ func TestParseFITNDLAndPPO2(t *testing.T) {
 	}
 	if maxPPO2 != 0.42 {
 		t.Errorf("max PPO2 %v bar, want 0.42", maxPPO2)
+	}
+}
+
+// The watch's safety stop alerts become events: broken reads as paused, started again as resumed
+func TestFitEvents(t *testing.T) {
+
+	tests := []struct {
+		name   string
+		alerts []fitAlert
+		want   []DiveEvent
+	}{
+		{"complete",
+			[]fitAlert{{870, typedef.DiveAlertSafetyStopStarted}, {1050, typedef.DiveAlertSafetyStopComplete}},
+			[]DiveEvent{{EventSafetyStopStarted, 870}, {EventSafetyStopComplete, 1050}}},
+		{"paused and resumed",
+			[]fitAlert{{870, typedef.DiveAlertSafetyStopStarted}, {900, typedef.DiveAlertSafetyStopBroken},
+				{920, typedef.DiveAlertSafetyStopStarted}, {1050, typedef.DiveAlertSafetyStopComplete}},
+			[]DiveEvent{{EventSafetyStopStarted, 870}, {EventSafetyStopPaused, 900}, {EventSafetyStopResumed, 920}, {EventSafetyStopComplete, 1050}}},
+		// Started twice without a pause between (ex. went back below stop depth): a new start, not a resume
+		{"started twice",
+			[]fitAlert{{870, typedef.DiveAlertSafetyStopStarted}, {980, typedef.DiveAlertSafetyStopStarted}},
+			[]DiveEvent{{EventSafetyStopStarted, 870}, {EventSafetyStopStarted, 980}}},
+		// Other alerts (near the surface, dismissed...) aren't events yet
+		{"other alerts", []fitAlert{{1100, typedef.DiveAlertNearSurface}, {1105, typedef.DiveAlertAlertDismissedByTimeout}}, nil},
+		{"no alerts", nil, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := fitEvents(tt.alerts)
+			if len(got) != len(tt.want) {
+				t.Fatalf("got %+v, want %+v", got, tt.want)
+			}
+			for i := range got {
+				if got[i] != tt.want[i] {
+					t.Errorf("event %d: got %+v, want %+v", i, got[i], tt.want[i])
+				}
+			}
+		})
+	}
+}
+
+// A real dive: the watch's 3 minute stop comes back as events, while the safety stop
+// highlight is REEFlection's own zone (longer than the watch's countdown)
+func TestParseFITEvents(t *testing.T) {
+
+	data, err := os.ReadFile(filepath.Join("testdata", "25118835450_ACTIVITY.fit"))
+	if err != nil {
+		t.Skip("testdata/25118835450_ACTIVITY.fit not present")
+	}
+
+	dives, err := ParseFile(FormatFIT, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := dives[0]
+
+	want := []DiveEvent{{EventSafetyStopStarted, 2538}, {EventSafetyStopComplete, 2718}}
+	if len(d.Events) != len(want) || d.Events[0] != want[0] || d.Events[1] != want[1] {
+		t.Errorf("events: got %+v, want %+v", d.Events, want)
+	}
+
+	stops := ofKind(d.Highlights, HighlightSafetyStop)
+	if len(stops) != 1 || stops[0].Level != LevelOK || stops[0].StartSeconds > 2538 || stops[0].EndSeconds < 2718 {
+		t.Errorf("safety stop highlight: got %+v, want an ok zone around the watch's stop", stops)
 	}
 }

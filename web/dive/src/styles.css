@@ -420,6 +420,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .dive-profile-chart .recharts-tooltip-cursor { stroke: var(--muted); stroke-dasharray: 3 3; }
 .dive-profile-chart .depth-max circle, .dive-profile-chart circle.depth-max { fill: var(--chart-line); stroke: none; }
 .dive-profile-chart .depth-max-label { fill: var(--text); font-weight: 600; }
+.dive-profile-chart .event-dot circle, .dive-profile-chart circle.event-dot { fill: var(--bg); stroke: var(--text); stroke-width: 2; }
 
 /* Temperature: line and its axis labels in the same colour, so it's clear which axis is which */
 .dive-profile-chart .temp-line .recharts-line-curve { stroke: var(--chart-temp); }
@@ -451,6 +452,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .tooltip-highlight.minor { color: var(--muted); }
 .tooltip-highlight.warn { color: var(--warn); }
 .tooltip-highlight.critical { color: var(--error); }
+.tooltip-events { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); }
 
 /* Alert icons in the notes (HighlightIcon): outlined yellow triangle for minor, yellow triangle for warnings,
    red circle for critical */
