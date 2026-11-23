@@ -28,6 +28,7 @@ type Dive struct {
 	Samples          []Sample        `json:"samples,omitempty"`
 	Highlights       []DiveHighlight `json:"highlights,omitempty"`
 	Events           []DiveEvent     `json:"events,omitempty"`
+	Issues           []DiveIssue     `json:"issues,omitempty"`
 }
 
 type LocalTime struct{ time.Time }

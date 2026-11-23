@@ -1,7 +1,8 @@
-import type { Dive, DiveEvent, DiveHighlight } from './api'
+import type { Dive, DiveEvent, DiveHighlight, DiveIssue } from './api'
 
 // A stretch of the dive to highlight out on the chart
 export type Highlight = {
+  kind: DiveHighlight['kind']
   level: DiveHighlight['level']
   note: string
   start: number // seconds
@@ -12,6 +13,7 @@ export type Highlight = {
 export function diveHighlights(dive: Dive): Highlight[] {
   const highlights = dive.highlights ?? []
   return highlights.map((highlight) => ({
+    kind: highlight.kind,
     level: highlight.level,
     note: highlightNote(highlight),
     start: highlight.start_s,
@@ -20,7 +22,7 @@ export function diveHighlights(dive: Dive): Highlight[] {
 }
 
 // Label for a highlight, e.g. "Short safety stop"
-function highlightNote(highlight: DiveHighlight): string {
+export function highlightNote(highlight: Pick<DiveHighlight, 'kind' | 'level'>): string {
   switch (highlight.kind) {
     case 'safety_stop':
       if (highlight.level === 'ok') return 'Safety stop'
@@ -56,4 +58,13 @@ function eventNote(event: DiveEvent): string {
     case 'safety_stop_complete':
       return 'Safety stop complete'
   }
+}
+
+// How bad each issue level is, for picking the worst one and sorting the dives list
+export const ISSUE_RANK: Record<DiveIssue['level'], number> = { minor: 1, warn: 2, critical: 3 }
+
+// The worst of a dive's issues, or undefined if it has none
+export function worstIssue(issues: DiveIssue[] = []): DiveIssue | undefined {
+  return issues.reduce<DiveIssue | undefined>((worst, issue) =>
+    !worst || ISSUE_RANK[issue.level] > ISSUE_RANK[worst.level] ? issue : worst, undefined)
 }

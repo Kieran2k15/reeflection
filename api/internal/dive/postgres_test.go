@@ -505,6 +505,30 @@ func TestPostgresHighlights(t *testing.T) {
 	if err != nil || len(without.Highlights) != 0 {
 		t.Errorf("dive without highlights: got %+v, %v", without.Highlights, err)
 	}
+
+	// The list flags issues: the fast ascent, and the short (minor) stop, not anything ok
+	issues := list[1].Issues
+	if len(issues) != 2 ||
+		issues[0] != (DiveIssue{Kind: HighlightAscent, Level: LevelWarn, StartSeconds: 60}) ||
+		issues[1] != (DiveIssue{Kind: HighlightSafetyStop, Level: LevelMinor, StartSeconds: 95}) {
+		t.Errorf("list issues: got %+v, want the ascent and the short stop", issues)
+	}
+	if len(list[0].Issues) != 0 {
+		t.Errorf("dive without highlights: got issues %+v, want none", list[0].Issues)
+	}
+
+	// An ok stop isn't an issue
+	if _, err := s.UpdateDives(ctx, user, "uploads/test/two.uddf", []Dive{{
+		StartTimeLocal: dives[0].StartTimeLocal, DurationSeconds: dives[0].DurationSeconds, MaxDepthM: dives[0].MaxDepthM,
+		Samples:    dives[0].Samples,
+		Highlights: []DiveHighlight{{Kind: HighlightSafetyStop, Level: LevelOK, StartSeconds: 95, EndSeconds: 290, StartDepthM: 5.1, EndDepthM: 3.0}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	list, err = s.ListDives(ctx, user)
+	if err != nil || len(list[1].Issues) != 0 {
+		t.Errorf("after an ok stop: got issues %+v, %v; want none", list[1].Issues, err)
+	}
 }
 
 func TestPostgresEvents(t *testing.T) {

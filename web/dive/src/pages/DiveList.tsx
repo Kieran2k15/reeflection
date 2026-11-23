@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { deleteDives, listDives, type Dive } from '../api'
+import { deleteDives, listDives, type Dive, type DiveIssue } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog'
 import LatestDivePanel from '../components/LatestDivePanel'
 import { formatDate, formatDepth, formatDuration, formatSource, formatTemp, formatTime } from '../format'
+import IssueIcon from '../components/IssueIcon'
+import { highlightNote, ISSUE_RANK, worstIssue } from '../highlights'
 
 // The columns the table can be sorted by
-type SortKey = 'date' | 'time' | 'depth' | 'duration' | 'temp' | 'computer'
+type SortKey = 'date' | 'time' | 'depth' | 'duration' | 'temp' | 'computer' | 'issues'
 
 // Ascending or descending direction
 type SortDir = 'asc' | 'desc'
@@ -25,6 +27,8 @@ const SORT_COLUMNS: Record<SortKey, {
   duration: { label: 'Duration', num: true, value: (d) => d.duration_seconds, firstDir: 'desc' },
   temp: { label: 'Min temp', num: true, value: (d) => d.min_temp_c, firstDir: 'asc' },
   computer: { label: 'Computer', value: (d) => formatSource(d.format), firstDir: 'asc' },
+  // Worst issue first, dives without any last
+  issues: { label: 'Issues', value: (d) => { const worst = worstIssue(d.issues); return worst ? ISSUE_RANK[worst.level] : null }, firstDir: 'desc' },
 }
 
 // Home page: every dive in a table, newest first
@@ -217,6 +221,7 @@ export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
                 <td className="num">{formatDuration(d.duration_seconds)}</td>
                 <td className="num">{formatTemp(d.min_temp_c)}</td>
                 <td className="muted">{formatSource(d.format)}</td>
+                <IssuesCell issues={d.issues} />
                 {!readOnly && (
                   <td className="row-select">
                     <input
@@ -284,4 +289,24 @@ function sortDives(dives: Dive[], key: SortKey, dir: SortDir) {
     
     return dir === 'asc' ? order : -order
   })
+}
+
+// One badge per kind of issue, at that kind's worst level, worst first (ex. a red ascent, then a short stop).
+// Hovering a badge gives its label
+function IssuesCell({ issues = [] }: { issues?: DiveIssue[] }) {
+
+  const worstByKind = new Map<DiveIssue['kind'], DiveIssue>()
+  for (const issue of issues) {
+    const seen = worstByKind.get(issue.kind)
+    if (!seen || ISSUE_RANK[issue.level] > ISSUE_RANK[seen.level]) worstByKind.set(issue.kind, issue)
+  }
+  const badges = [...worstByKind.values()].sort((a, b) => ISSUE_RANK[b.level] - ISSUE_RANK[a.level])
+
+  return (
+    <td className="issues-cell">
+      {badges.map((issue) => (
+        <IssueIcon key={issue.kind} kind={issue.kind} level={issue.level} title={highlightNote(issue)} />
+      ))}
+    </td>
+  )
 }

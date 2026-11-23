@@ -58,6 +58,12 @@ type DiveHighlight struct {
 	MaxRateMMin  *float64 `json:"max_rate_m_min,omitempty"` // ascents and descents only
 }
 
+type DiveIssue struct {
+	Kind         string `json:"kind"`
+	Level        string `json:"level"`
+	StartSeconds int    `json:"start_s"`
+}
+
 // Parse the samples and generate highlights
 func analyzeSamples(samples []Sample) []DiveHighlight {
 

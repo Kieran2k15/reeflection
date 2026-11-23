@@ -74,6 +74,16 @@ func (f *fakeStore) ListDives(ctx context.Context, userID string) ([]Dive, error
 		if fd.userID == userID && !fd.deleted {
 			d := fd.Dive
 			d.Samples = nil // the list doesn't include samples
+
+			// ...or highlights, just the ones worse than ok as issues, like PostgresStore.ListDives
+			d.Issues = nil
+			for _, h := range d.Highlights {
+				if h.Level != LevelOK {
+					d.Issues = append(d.Issues, DiveIssue{Kind: h.Kind, Level: h.Level, StartSeconds: h.StartSeconds})
+				}
+			}
+			d.Highlights = nil
+
 			dives = append(dives, d)
 		}
 	}

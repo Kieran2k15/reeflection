@@ -16,7 +16,7 @@ import {
 import type { Sample } from '../api'
 import type { ChartEvent, Highlight } from '../highlights'
 import DiveAlerts from './DiveAlerts'
-import HighlightIcon from './HighlightIcon'
+import IssueIcon from './IssueIcon'
 
 
 // One point on the chart. Recharts reads fields by name (dataKey="depth")
@@ -430,7 +430,7 @@ function DiveTooltip({ active, payload, metrics, highlights, events, diveSeconds
         <div className="tooltip-highlights">
           {highlightsHere.map((highlight, index) => (
             <div key={index} className={`tooltip-highlight ${highlight.level}`}>
-              <HighlightIcon level={highlight.level} />
+              {highlight.level !== 'ok' && <IssueIcon kind={highlight.kind} level={highlight.level} />}
               {highlight.note}
             </div>
           ))}

@@ -452,17 +452,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .tooltip-highlight.minor { color: var(--muted); }
 .tooltip-highlight.warn { color: var(--warn); }
 .tooltip-highlight.critical { color: var(--error); }
+/* Dives list issue badges (IssueIcon): outlined for minor, yellow for warn, red for critical */
+.issue-icon { display: inline-flex; width: 18px; height: 18px; border-radius: 5px; align-items: center; justify-content: center; box-sizing: border-box; vertical-align: middle; }
+.issue-icon + .issue-icon { margin-left: 4px; }
+.issue-icon svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.issue-icon.minor { border: 1.5px solid var(--icon-warn); color: var(--icon-warn); }
+.issue-icon.warn { background: var(--icon-warn); color: var(--icon-warn-mark); }
+.issue-icon.critical { background: var(--icon-danger); color: var(--icon-danger-mark); }
 .tooltip-events { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); }
-
-/* Alert icons in the notes (HighlightIcon): outlined yellow triangle for minor, yellow triangle for warnings,
-   red circle for critical */
-.highlight-icon { width: 15px; height: 15px; flex: none; }
-.highlight-icon.minor .highlight-icon-shape { fill: none; stroke: var(--icon-warn); stroke-width: 1.5; stroke-linejoin: round; }
-.highlight-icon.minor .highlight-icon-mark { fill: var(--icon-warn); }
-.highlight-icon.warn .highlight-icon-shape { fill: var(--icon-warn); }
-.highlight-icon.warn .highlight-icon-mark { fill: var(--icon-warn-mark); }
-.highlight-icon.danger .highlight-icon-shape { fill: var(--icon-danger); }
-.highlight-icon.danger .highlight-icon-mark { fill: var(--icon-danger-mark); }
 
 /* Tooltip lines for the extra metrics, in the line's colour */
 .temp-text { color: var(--chart-temp); }

@@ -48,6 +48,13 @@ export type DiveHighlight = {
   max_rate_m_min?: number // ascent / descent only
 }
 
+// A highlight worth flagging on the dives list: anything worse than ok (DiveIssue in analysis.go)
+export type DiveIssue = {
+  kind: DiveHighlight['kind']
+  level: 'minor' | 'warn' | 'critical'
+  start_s: number
+}
+
 // Dive event from computer
 export type DiveEvent = {
   kind: 'safety_stop_started' | 'safety_stop_paused' | 'safety_stop_resumed' | 'safety_stop_complete'
@@ -74,6 +81,7 @@ export type Dive = {
   samples?: Sample[]
   highlights?: DiveHighlight[] // single dive only
   events?: DiveEvent[] // single dive only
+  issues?: DiveIssue[] // dives list only
 }
 
 // POST /dive/dives/upload
