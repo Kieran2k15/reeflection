@@ -25,7 +25,7 @@ export function diveHighlights(dive: Dive): Highlight[] {
 export function highlightNote(highlight: Pick<DiveHighlight, 'kind' | 'level'>): string {
   switch (highlight.kind) {
     case 'safety_stop':
-      if (highlight.level === 'ok') return 'Safety stop'
+      if (highlight.level === 'ok') return 'Safety stop zone'
       if (highlight.level === 'minor') return 'Short safety stop'
       return 'Missed safety stop'
     case 'ascent':
