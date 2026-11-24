@@ -43,14 +43,15 @@ CREATE TABLE IF NOT EXISTS dives (
     end_latitude        double precision,                                                       -- GPS fix where the dive ended, NULL if not known
     end_longitude       double precision,
     analysis_version    int,                                                                    -- versioning for the analysis processing, to keep track of what needs to be re-run
+    exclude_from_stats  boolean          NOT NULL DEFAULT false,                                -- set by the user to leave the dive out of the summary stats
     deleted_at          timestamptz,
     created_at          timestamptz      NOT NULL DEFAULT now(),
     
     UNIQUE (user_id, file_key, file_dive_index)
 );
 
--- Set by the user to leave a dive out of the summary stats
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS exclude_from_stats boolean NOT NULL DEFAULT false;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS site_name text;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS location text;
 
 CREATE TABLE IF NOT EXISTS samples (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,

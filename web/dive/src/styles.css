@@ -229,6 +229,47 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .menu-hint { display: block; color: var(--muted); font-size: 13px; }
 .menu-status.error { color: var(--error); }
 
+/* Text you can edit in place (InlineEdit): the pencil shows on hover, or always on touch screens */
+.inline-edit { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.inline-edit-button {
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.inline-edit:hover .inline-edit-button, tr:hover .inline-edit-button, .inline-edit-button:focus-visible { opacity: 1; }
+.inline-edit-button:hover { color: var(--text); background: var(--bg-subtle); }
+@media (hover: none) { .inline-edit-button { opacity: 0.7; } }
+.inline-edit.editing { flex-direction: column; align-items: stretch; gap: 2px; }
+.inline-edit input {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 6px;
+  min-width: 14em;
+}
+.inline-edit input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.inline-edit-error { color: var(--error); font-size: 13px; }
+
+/* Dives list: the site name stands out a little from the rest of the row */
+.site-cell > .inline-edit > a { font-size: 16px; font-weight: 500; }
+
+/* A second, quieter line in a table cell, ex. the area under a dive site */
+.cell-sub { color: var(--muted); font-size: 13px; }
+
+/* A dive without a site name yet: italic, so it doesn't read as a real name (links keep their colour) */
+.unnamed { font-style: italic; }
+h1 .unnamed { color: var(--muted); font-weight: 500; }
+.cell-sub-empty { visibility: hidden; }
+tr:hover .cell-sub-empty, .cell-sub-empty:focus-within { visibility: visible; }
+@media (hover: none) { .cell-sub-empty { visibility: visible; } }
+
 /* ---------- Page ---------- */
 
 .page {

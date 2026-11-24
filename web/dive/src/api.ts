@@ -77,6 +77,8 @@ export type Dive = {
   start_longitude: number | null
   end_latitude: number | null
   end_longitude: number | null
+  site_name: string | null
+  location: string | null
   exclude_from_stats: boolean
   samples?: Sample[]
   highlights?: DiveHighlight[] // single dive only
@@ -199,12 +201,21 @@ export async function deleteDive(id: string): Promise<void> {
   if (!res.ok) throw await failure(res)
 }
 
-// Optionally excludes a dive a from the Summary processing via PATCH /dive/dives/:id
-export async function setExcludeFromStats(id: string, exclude: boolean): Promise<void> {
+// User editable changes for a particular dive 
+// PATCH /dive/dives/:id
+// All fields optional
+export type DiveChanges = {
+  exclude_from_stats?: boolean
+  site_name?: string
+  location?: string
+}
+
+// Changes a dive
+export async function updateDive(id: string, changes: DiveChanges): Promise<void> {
   const res = await apiFetch(`/dive/dives/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ exclude_from_stats: exclude }),
+    body: JSON.stringify(changes),
   })
   if (!res.ok) throw await failure(res)
 }

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactElement } from 'react'
-import { setExcludeFromStats, type Dive } from '../api'
+import { updateDive, type Dive } from '../api'
 import { useDismiss } from '../useDismiss'
 
 // Settings for one dive: a gear button on the dive page, with a dropdown under it
@@ -24,7 +24,7 @@ export default function DiveSettings({ dive, onChange }: {
     setError('')
 
     try {
-      await setExcludeFromStats(dive.id, exclude)
+      await updateDive(dive.id, { exclude_from_stats: exclude })
       onChange({ ...dive, exclude_from_stats: exclude })
     } catch (err) {
       setError(`Couldn't save: ${(err as Error).message}`)

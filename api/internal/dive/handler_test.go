@@ -99,11 +99,29 @@ func (f *fakeStore) GetDive(ctx context.Context, userID, diveID string) (Dive, e
 	return Dive{}, ErrDiveNotFound
 }
 
-// Like PostgresStore.SetExcludeFromStats
-func (f *fakeStore) SetExcludeFromStats(ctx context.Context, userID, diveID string, exclude bool) error {
+// Like PostgresStore.UpdateDive
+func (f *fakeStore) UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error {
+
+	// An empty name clears it, like NULLIF in Postgres
+	name := func(s *string) *string {
+		if *s == "" {
+			return nil
+		}
+		v := *s
+		return &v
+	}
+
 	for i, fd := range f.dives {
 		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
-			f.dives[i].ExcludeFromStats = exclude
+			if changes.ExcludeFromStats != nil {
+				f.dives[i].ExcludeFromStats = *changes.ExcludeFromStats
+			}
+			if changes.SiteName != nil {
+				f.dives[i].SiteName = name(changes.SiteName)
+			}
+			if changes.Location != nil {
+				f.dives[i].Location = name(changes.Location)
+			}
 			return nil
 		}
 	}

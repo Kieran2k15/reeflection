@@ -81,6 +81,14 @@ func TestParseFileErrors(t *testing.T) {
 	}
 }
 
+// For logging optional strings
+func derefString(v *string) any {
+	if v == nil {
+		return "none"
+	}
+	return *v
+}
+
 // For logging optional values
 func deref(v *float64) any {
 	if v == nil {
@@ -93,9 +101,9 @@ func deref(v *float64) any {
 // FIT from the session's start and end GPS fixes. No GPS in the file means nil
 func TestParseLocation(t *testing.T) {
 
-	// UDDF: a dive linking to a site with coordinates
+	// UDDF: a dive linking to a site with a name, an area and coordinates
 	withSite := []byte(`<uddf>
-  <divesite><site id="reef"><geography><latitude>27.8134</latitude><longitude>33.9206</longitude></geography></site></divesite>
+  <divesite><site id="reef"><name> SS Thistlegorm </name><geography><location>Red Sea, Egypt</location><latitude>27.8134</latitude><longitude>33.9206</longitude></geography></site></divesite>
   <profiledata><repetitiongroup><dive>
     <informationbeforedive><link ref="reef"/><datetime>2026-03-15T07:12:00Z</datetime></informationbeforedive>
     <samples><waypoint><depth>0</depth><divetime>0</divetime></waypoint><waypoint><depth>10</depth><divetime>60</divetime></waypoint></samples>
@@ -112,14 +120,18 @@ func TestParseLocation(t *testing.T) {
 	if dives[0].EndLatitude != nil || dives[0].EndLongitude != nil {
 		t.Errorf("UDDF end position: got %v, %v, want nil", deref(dives[0].EndLatitude), deref(dives[0].EndLongitude))
 	}
+	if dives[0].SiteName == nil || *dives[0].SiteName != "SS Thistlegorm" || dives[0].Location == nil || *dives[0].Location != "Red Sea, Egypt" {
+		t.Errorf("UDDF site: got name %v, location %v", derefString(dives[0].SiteName), derefString(dives[0].Location))
+	}
 
 	// UDDF without a site
 	dives, err = ParseFile(FormatUDDF, twoDiveUDDF)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dives[0].StartLatitude != nil || dives[0].StartLongitude != nil {
-		t.Errorf("UDDF without a site: got %v, %v, want nil", deref(dives[0].StartLatitude), deref(dives[0].StartLongitude))
+	if dives[0].StartLatitude != nil || dives[0].StartLongitude != nil || dives[0].SiteName != nil || dives[0].Location != nil {
+		t.Errorf("UDDF without a site: got %v, %v, name %v, location %v; want nil",
+			deref(dives[0].StartLatitude), deref(dives[0].StartLongitude), derefString(dives[0].SiteName), derefString(dives[0].Location))
 	}
 
 	// FIT: the Garmin test file starts and ends near the Channel Islands, California

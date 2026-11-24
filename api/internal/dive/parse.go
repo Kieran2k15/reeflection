@@ -24,6 +24,8 @@ type Dive struct {
 	StartLongitude   *float64        `json:"start_longitude"`
 	EndLatitude      *float64        `json:"end_latitude"`
 	EndLongitude     *float64        `json:"end_longitude"`
+	SiteName         *string         `json:"site_name"`
+	Location         *string         `json:"location"`
 	ExcludeFromStats bool            `json:"exclude_from_stats"`
 	Samples          []Sample        `json:"samples,omitempty"`
 	Highlights       []DiveHighlight `json:"highlights,omitempty"`

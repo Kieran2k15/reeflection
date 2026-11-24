@@ -16,6 +16,8 @@ type uddfTankPressure struct {
 
 type uddfFileSite struct {
 	ID        string   `xml:"id,attr"`
+	Name      string   `xml:"name"`
+	Location  string   `xml:"geography>location"`
 	Latitude  *float64 `xml:"geography>latitude"`
 	Longitude *float64 `xml:"geography>longitude"`
 }
@@ -73,6 +75,8 @@ func parseUDDF(data []byte) ([]Dive, error) {
 			if found {
 				d.StartLatitude = site.Latitude
 				d.StartLongitude = site.Longitude
+				d.SiteName = nameFromFile(site.Name)
+				d.Location = nameFromFile(site.Location)
 			}
 		}
 

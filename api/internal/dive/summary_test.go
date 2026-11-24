@@ -124,3 +124,52 @@ func TestExcludeFromStats(t *testing.T) {
 		t.Errorf("unknown dive: got %d, want 404", code)
 	}
 }
+
+// Site names over HTTP: trimmed, read back, too long refused
+func TestUpdateDiveNames(t *testing.T) {
+	_, r := testServer(true)
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
+
+	var list []Dive
+	testGet(t, r, "/dive/dives", &list)
+	path := "/dive/dives/" + list[0].ID
+
+	if code := testPatch(r, path, `{"site_name": "  Palancar Reef ", "location": "Cozumel, Mexico"}`); code != http.StatusNoContent {
+		t.Fatalf("set names: got %d, want 204", code)
+	}
+
+	var d Dive
+	testGet(t, r, path, &d)
+	if derefString(d.SiteName) != "Palancar Reef" || derefString(d.Location) != "Cozumel, Mexico" {
+		t.Errorf("got %v, %v; want Palancar Reef, Cozumel, Mexico", derefString(d.SiteName), derefString(d.Location))
+	}
+
+	// A NUL and a newline are cleaned up rather than reaching the database (Postgres refuses NUL)
+	if code := testPatch(r, path, `{"site_name": "Palancar\u0000Reef\nNorth"}`); code != http.StatusNoContent {
+		t.Fatalf("control characters: got %d, want 204", code)
+	}
+	testGet(t, r, path, &d)
+	if derefString(d.SiteName) != "Palancar Reef North" {
+		t.Errorf("control characters: got %v, want Palancar Reef North", derefString(d.SiteName))
+	}
+
+	// A body over the limit is refused before it's read in full
+	huge := strings.Repeat(" ", maxUpdateBytes) + `{"site_name": "Big Reef"}`
+	if code := testPatch(r, path, huge); code != http.StatusBadRequest {
+		t.Errorf("huge body: got %d, want 400", code)
+	}
+
+	long := strings.Repeat("a", maxDiveNameLength+1)
+	if code := testPatch(r, path, `{"site_name": "`+long+`"}`); code != http.StatusBadRequest {
+		t.Errorf("too long: got %d, want 400", code)
+	}
+
+	// A key that isn't a field is refused, even next to a good one, and nothing changes
+	if code := testPatch(r, path, `{"sitename": "Typo Reef", "location": "Elsewhere"}`); code != http.StatusBadRequest {
+		t.Errorf("unknown key: got %d, want 400", code)
+	}
+	testGet(t, r, path, &d)
+	if derefString(d.Location) != "Cozumel, Mexico" {
+		t.Errorf("after an unknown key: location %v, want it unchanged", derefString(d.Location))
+	}
+}

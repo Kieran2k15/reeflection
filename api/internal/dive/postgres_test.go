@@ -59,6 +59,8 @@ func TestPostgresSaveAndRead(t *testing.T) {
 	endLatitude, endLongitude := 27.8150, 33.9220
 	dives[0].StartLatitude, dives[0].StartLongitude = &latitude, &longitude
 	dives[0].EndLatitude, dives[0].EndLongitude = &endLatitude, &endLongitude
+	siteName, location := "SS Thistlegorm", "Red Sea, Egypt"
+	dives[0].SiteName, dives[0].Location = &siteName, &location
 
 	if err := s.SaveDives(ctx, user, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
 		t.Fatal(err)
@@ -82,6 +84,8 @@ func TestPostgresSaveAndRead(t *testing.T) {
 		isNear(list[1].EndLatitude, 27.8150) && isNear(list[1].EndLongitude, 33.9220)
 	noLocation := list[0].StartLatitude == nil && list[0].StartLongitude == nil &&
 		list[0].EndLatitude == nil && list[0].EndLongitude == nil
+	hasLocation = hasLocation && derefString(list[1].SiteName) == "SS Thistlegorm" && derefString(list[1].Location) == "Red Sea, Egypt"
+	noLocation = noLocation && list[0].SiteName == nil && list[0].Location == nil
 	if !hasLocation || !noLocation {
 		t.Errorf("locations: 10:00 dive start %v, %v end %v, %v; 14:00 dive start %v, %v",
 			deref(list[1].StartLatitude), deref(list[1].StartLongitude),
@@ -362,7 +366,9 @@ func TestPostgresUpdateDives(t *testing.T) {
 		t.Fatalf("files: got %+v", files)
 	}
 
-	// The parser now finds a start and end location, and one sample fewer on the first dive
+	// The parser now finds a start and end location, a site, and one sample fewer on the first dive
+	siteName := "SS Thistlegorm"
+	dives[0].SiteName = &siteName
 	latitude, longitude := 27.8134, 33.9206
 	endLatitude, endLongitude := 27.8150, 33.9220
 	dives[0].StartLatitude, dives[0].StartLongitude = &latitude, &longitude
@@ -386,6 +392,9 @@ func TestPostgresUpdateDives(t *testing.T) {
 	one, err := s.GetDive(ctx, user, list[0].ID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if derefString(one.SiteName) != "SS Thistlegorm" {
+		t.Errorf("site after update: got %v, want SS Thistlegorm", derefString(one.SiteName))
 	}
 	if !isNear(one.StartLatitude, 27.8134) || !isNear(one.EndLatitude, 27.8150) || len(one.Samples) != 2 {
 		t.Errorf("got start %v, end %v and %d samples, want 27.8134, 27.8150 and 2",
@@ -651,7 +660,8 @@ func TestPostgresSummary(t *testing.T) {
 	}
 
 	// An excluded dive no longer counts, the same as deleting it below
-	if err := s.SetExcludeFromStats(ctx, user, first, true); err != nil {
+	yes, no := true, false
+	if err := s.UpdateDive(ctx, user, first, DiveChanges{ExcludeFromStats: &yes}); err != nil {
 		t.Fatal(err)
 	}
 	excluded, err := s.GetSummary(ctx, user)
@@ -670,7 +680,7 @@ func TestPostgresSummary(t *testing.T) {
 	}
 
 	// Including it again brings the totals back
-	if err := s.SetExcludeFromStats(ctx, user, first, false); err != nil {
+	if err := s.UpdateDive(ctx, user, first, DiveChanges{ExcludeFromStats: &no}); err != nil {
 		t.Fatal(err)
 	}
 	included, err := s.GetSummary(ctx, user)
@@ -680,7 +690,7 @@ func TestPostgresSummary(t *testing.T) {
 
 	// Another user's dive, an unknown ID and a non-UUID are all not found
 	for _, c := range []struct{ userID, diveID string }{{otherUser, first}, {user, "00000000-0000-0000-0000-000000000000"}, {user, "not-a-uuid"}} {
-		if err := s.SetExcludeFromStats(ctx, c.userID, c.diveID, true); !errors.Is(err, ErrDiveNotFound) {
+		if err := s.UpdateDive(ctx, c.userID, c.diveID, DiveChanges{ExcludeFromStats: &yes}); !errors.Is(err, ErrDiveNotFound) {
 			t.Errorf("exclude %s as %s: got %v, want ErrDiveNotFound", c.diveID, c.userID, err)
 		}
 	}
@@ -696,5 +706,72 @@ func TestPostgresSummary(t *testing.T) {
 	if after.TotalDives != 1 || after.TotalCountedDives != 0 || after.TotalSeconds != 15*60 ||
 		after.Deepest == nil || after.Deepest.DiveID != second || after.Coldest != nil || after.Warmest != nil {
 		t.Errorf("after delete: got %+v", after)
+	}
+}
+
+// Site names and locations: set, changed one at a time, cleared, and kept by reprocessing
+func TestPostgresUpdateDiveNames(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	user := testPostgresUser(t, s)
+	fileKey := "uploads/test/two.uddf"
+
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveDives(ctx, user, fileKey, "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.ListDives(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := list[1].ID // the 10:00 dive
+
+	names := func() (string, string) {
+		d, err := s.GetDive(ctx, user, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(derefString(d.SiteName)), fmt.Sprint(derefString(d.Location))
+	}
+	str := func(s string) *string { return &s }
+
+	// Both at once
+	if err := s.UpdateDive(ctx, user, id, DiveChanges{SiteName: str("Palancar Reef"), Location: str("Cozumel, Mexico")}); err != nil {
+		t.Fatal(err)
+	}
+	if site, location := names(); site != "Palancar Reef" || location != "Cozumel, Mexico" {
+		t.Errorf("set both: got %q, %q", site, location)
+	}
+
+	// Only the location changes, and excluding from stats leaves both alone
+	yes := true
+	if err := s.UpdateDive(ctx, user, id, DiveChanges{Location: str("Cozumel")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateDive(ctx, user, id, DiveChanges{ExcludeFromStats: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	if site, location := names(); site != "Palancar Reef" || location != "Cozumel" {
+		t.Errorf("one at a time: got %q, %q", site, location)
+	}
+
+	// Reprocessing keeps the user's names, even when the file has its own
+	dives[0].SiteName, dives[0].Location = str("Somewhere else"), nil
+	if _, err := s.UpdateDives(ctx, user, fileKey, dives); err != nil {
+		t.Fatal(err)
+	}
+	if site, location := names(); site != "Palancar Reef" || location != "Cozumel" {
+		t.Errorf("after reprocess: got %q, %q", site, location)
+	}
+
+	// An empty name clears it
+	if err := s.UpdateDive(ctx, user, id, DiveChanges{SiteName: str("")}); err != nil {
+		t.Fatal(err)
+	}
+	if site, location := names(); site != "none" || location != "Cozumel" {
+		t.Errorf("cleared: got %q, %q", site, location)
 	}
 }

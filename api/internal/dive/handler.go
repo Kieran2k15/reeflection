@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -21,6 +22,7 @@ import (
 const (
 	maxRequestBytes = 100 << 20 // 100 MB per upload request
 	maxFileBytes    = 20 << 20  // 20 MB per file
+	maxUpdateBytes  = 64 << 10  // 64 KB per PATCH /dive/dives/:id
 )
 
 const maxDeleteIDs = 1000
@@ -47,7 +49,7 @@ type DiveStore interface {
 	GetReflection(ctx context.Context, userID, diveID string) (Reflection, error)
 	SaveReflection(ctx context.Context, userID, diveID string, reflection Reflection) error
 	GetSummary(ctx context.Context, userID string) (DiveSummary, error)
-	SetExcludeFromStats(ctx context.Context, userID, diveID string, exclude bool) error
+	UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error
 }
 
 type Handler struct {
@@ -281,21 +283,36 @@ func (h *Handler) deleteDive(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// ENDPOINT: PATCH /dive/dives/:id  {"exclude_from_stats": true}
-// Changes a dive's settings. For now the only one is exclude_from_stats, which leaves the dive out of the summary
+// The settings a user can change on a dive
+type DiveChanges struct {
+	ExcludeFromStats *bool   `json:"exclude_from_stats"`
+	SiteName         *string `json:"site_name"`
+	Location         *string `json:"location"`
+}
+
+// ENDPOINT: PATCH /dive/dives/:id
+// Changes a dive's settings. All fields are optional
 func (h *Handler) updateDive(c *gin.Context) {
 
-	// A pointer, so a missing field can be told apart from false
-	var req struct {
-		ExcludeFromStats *bool `json:"exclude_from_stats"`
-	}
+	var changes DiveChanges
 
-	if err := c.ShouldBindJSON(&req); err != nil || req.ExcludeFromStats == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "send exclude_from_stats"})
+	// Reject requests with unknown fields, and bodies over 64 KB (plenty for a few names)
+	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, maxUpdateBytes))
+	decoder.DisallowUnknownFields()
+
+	// Reject requests with nothing sent
+	if err := decoder.Decode(&changes); err != nil || changes == (DiveChanges{}) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "send at least one of exclude_from_stats, site_name, location"})
 		return
 	}
 
-	err := h.diveStore.SetExcludeFromStats(c.Request.Context(), auth.Owner(c), c.Param("id"), *req.ExcludeFromStats)
+	// Input sanitation on the location strings
+	if !cleanSentName(changes.SiteName) || !cleanSentName(changes.Location) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("names can be at most %d characters", maxDiveNameLength)})
+		return
+	}
+
+	err := h.diveStore.UpdateDive(c.Request.Context(), auth.Owner(c), c.Param("id"), changes)
 
 	if errors.Is(err, ErrDiveNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})

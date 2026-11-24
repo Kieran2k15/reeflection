@@ -33,14 +33,14 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 		err := tx.QueryRow(ctx,
 			`INSERT INTO dives (user_id, file_key, file_dive_index, filename, format,
 			                    start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, 
-								max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, end_longitude)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+								max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 			 ON CONFLICT (user_id, file_key, file_dive_index) DO NOTHING
 			 RETURNING id`,
 			userID, fileKey, i, filename, string(format),
 			d.StartTimeUTC, d.UTCOffsetS, d.StartTimeLocal.Time,
 			d.DurationSeconds, d.MaxDepthM, d.MinTempC, d.StartLatitude,
-			d.StartLongitude, d.EndLatitude, d.EndLongitude).Scan(&diveID)
+			d.StartLongitude, d.EndLatitude, d.EndLongitude, d.SiteName, d.Location).Scan(&diveID)
 
 		// Already saved, its samples are too
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -222,12 +222,19 @@ func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive,
 	return d, nil
 }
 
-// Sets whether one of the user's dives counts towards the summary stats
-func (s *PostgresStore) SetExcludeFromStats(ctx context.Context, userID, diveID string, exclude bool) error {
+// Changes one of the user's dives with a DiveChanges object
+// Returns ErrDiveNotFound if the user has no such dive
+func (s *PostgresStore) UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error {
 
 	tag, err := s.pool.Exec(ctx,
-		`UPDATE dives SET exclude_from_stats = $3 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-		diveID, userID, exclude)
+		`UPDATE dives SET
+		     exclude_from_stats = COALESCE($3, exclude_from_stats),
+		     site_name = CASE WHEN $4 THEN NULLIF($5, '') ELSE site_name END,
+		     location = CASE WHEN $6 THEN NULLIF($7, '') ELSE location END
+		 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+		diveID, userID, changes.ExcludeFromStats,
+		changes.SiteName != nil, changes.SiteName,
+		changes.Location != nil, changes.Location)
 
 	// The ID isn't even a valid UUID
 	var pgErr *pgconn.PgError
@@ -236,7 +243,7 @@ func (s *PostgresStore) SetExcludeFromStats(ctx context.Context, userID, diveID 
 	}
 
 	if err != nil {
-		return fmt.Errorf("set exclude from stats: %w", err)
+		return fmt.Errorf("update dive: %w", err)
 	}
 
 	// Nothing updated, error

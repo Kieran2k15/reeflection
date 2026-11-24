@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { getDive, type Dive } from '../api'
+import { getDive, updateDive, type Dive, type DiveChanges } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
 import DiveReflection from '../components/DiveReflection'
 import DiveSettings from '../components/DiveSettings'
+import InlineEdit from '../components/InlineEdit'
 import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
 import DiveStats from '../components/DiveStats'
 import { diveEvents, diveHighlights } from '../highlights'
@@ -64,6 +65,14 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
 
   const samples = dive.samples ?? []
 
+  // Saves a site name or location typed into the header, then shows it
+  async function saveName(changes: DiveChanges) {
+    if (!dive) return
+    await updateDive(dive.id, changes)
+    const trimmed = (value: string | undefined, before: string | null) => (value === undefined ? before : value.trim() || null)
+    setDive({ ...dive, site_name: trimmed(changes.site_name, dive.site_name), location: trimmed(changes.location, dive.location) })
+  }
+
   return (
     <>
       {/* Link to return to main page */}
@@ -72,9 +81,24 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
       {/* Page header, date + dive's settings */}
       <div className="page-head page-head-row">
         <div className="page-head">
-          <h1>{formatDate(dive.start_time_local)}</h1>
+          {/* The site, editable in place. The date is always on the line under it */}
+          <h1>
+            <InlineEdit value={dive.site_name} label={dive.site_name ? 'Edit site' : 'Name this site'} placeholder="ex. Palancar Reef"
+              readOnly={readOnly} onSave={(value) => saveName({ site_name: value })}>
+              {dive.site_name ?? <span className="unnamed">Unnamed site</span>}
+            </InlineEdit>
+          </h1>
           <p className="muted">
-            {formatTime(dive.start_time_local)} · {formatSource(dive.format)} · {dive.filename}
+            {(dive.location || !readOnly) && (
+              <>
+                <InlineEdit value={dive.location} label="Edit location" placeholder="ex. Cozumel, Mexico"
+                  readOnly={readOnly} onSave={(value) => saveName({ location: value })}>
+                  {dive.location ?? 'Add location'}
+                </InlineEdit>
+                {' · '}
+              </>
+            )}
+            {formatDate(dive.start_time_local)} · {formatTime(dive.start_time_local)} · {formatSource(dive.format)}
             {dive.exclude_from_stats && ' · Excluded from stats'}
           </p>
         </div>
