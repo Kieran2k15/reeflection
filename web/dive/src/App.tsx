@@ -7,6 +7,7 @@ import Summary from './pages/Summary'
 import DiveList from './pages/DiveList'
 import DivePage from './pages/DivePage'
 import SignIn from './pages/SignIn'
+import Footer from './components/Footer'
 import Upload from './pages/Upload'
 
 export default function App() {
@@ -59,7 +60,12 @@ export default function App() {
   }
 
   if (user === null) {
-    return <SignIn onDemo={setUser} />
+    return (
+      <>
+        <SignIn onDemo={setUser} />
+        <Footer />
+      </>
+    )
   }
 
   // Read-only session
@@ -111,6 +117,8 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+
+      <Footer />
     </>
   )
 }

@@ -266,9 +266,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 /* A dive without a site name yet: italic, so it doesn't read as a real name (links keep their colour) */
 .unnamed { font-style: italic; }
 h1 .unnamed { color: var(--muted); font-weight: 500; }
-.cell-sub-empty { visibility: hidden; }
-tr:hover .cell-sub-empty, .cell-sub-empty:focus-within { visibility: visible; }
-@media (hover: none) { .cell-sub-empty { visibility: visible; } }
 
 /* ---------- Page ---------- */
 
@@ -281,6 +278,21 @@ tr:hover .cell-sub-empty, .cell-sub-empty:focus-within { visibility: visible; }
   gap: 20px;
 }
 .page-status { padding: 40px 20px; text-align: center; color: var(--muted); }
+
+/* Footer (Footer.tsx): small print under every page */
+.footer { border-top: 1px solid var(--border); }
+.footer-inner {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 16px 20px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.footer a { color: inherit; text-decoration: underline; }
 .page-head { display: flex; flex-direction: column; gap: 4px; }
 .page-head p { margin: 0; }
 

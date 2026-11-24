@@ -81,19 +81,19 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
       {/* Page header, date + dive's settings */}
       <div className="page-head page-head-row">
         <div className="page-head">
-          {/* The site, editable in place. The date is always on the line under it */}
+          {/* Where the dive was, editable in place. The site's name and the date are on the line under it */}
           <h1>
-            <InlineEdit value={dive.site_name} label={dive.site_name ? 'Edit site' : 'Name this site'} placeholder="ex. Palancar Reef"
-              readOnly={readOnly} onSave={(value) => saveName({ site_name: value })}>
-              {dive.site_name ?? <span className="unnamed">Unnamed site</span>}
+            <InlineEdit value={dive.location} label="Edit location" placeholder="ex. Cozumel, Mexico"
+              readOnly={readOnly} onSave={(value) => saveName({ location: value })}>
+              {dive.location ?? <span className="unnamed">Unknown location</span>}
             </InlineEdit>
           </h1>
           <p className="muted">
-            {(dive.location || !readOnly) && (
+            {(dive.site_name || !readOnly) && (
               <>
-                <InlineEdit value={dive.location} label="Edit location" placeholder="ex. Cozumel, Mexico"
-                  readOnly={readOnly} onSave={(value) => saveName({ location: value })}>
-                  {dive.location ?? 'Add location'}
+                <InlineEdit value={dive.site_name} label={dive.site_name ? 'Edit site' : 'Name this site'} placeholder="ex. Palancar Reef"
+                  readOnly={readOnly} onSave={(value) => saveName({ site_name: value })}>
+                  {dive.site_name ?? <span className="unnamed">Add site name</span>}
                 </InlineEdit>
                 {' · '}
               </>

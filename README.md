@@ -210,3 +210,7 @@ Open a shell on the server through SSM
 ```bash
 ./scripts/server_shell.sh
 ```
+
+## Data credits
+
+Geo tagging for GPS coordinates come from [GeoNames](https://www.geonames.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

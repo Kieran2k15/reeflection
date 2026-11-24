@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"math"
 	"time"
+
+	"github.com/Kieran2k15/reeflection/internal/places"
 )
 
 type Dive struct {
@@ -102,9 +104,38 @@ func ParseFile(format Format, data []byte) ([]Dive, error) {
 	// in the future.
 	for i := range dives {
 		dives[i].Highlights = analyzeSamples(dives[i].Samples)
+
+		// Use pre-generated location if the dive log itself doesn't provide one
+		if dives[i].Location == nil {
+			dives[i].Location = diveArea(dives[i])
+		}
 	}
 
 	return dives, nil
+}
+
+// The region and country a dive was in
+// Uses the entry position if possible, exit if not.
+// If no GPS coordinates, returns nil
+func diveArea(d Dive) *string {
+
+	lat, lng := d.StartLatitude, d.StartLongitude
+
+	if lat == nil || lng == nil {
+		lat, lng = d.EndLatitude, d.EndLongitude
+	}
+
+	if lat == nil || lng == nil {
+		return nil
+	}
+
+	area := places.Area(*lat, *lng)
+
+	if area == "" {
+		return nil
+	}
+
+	return &area
 }
 
 // Get the max depth and coldest temperature from the samples

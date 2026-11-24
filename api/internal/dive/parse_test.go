@@ -149,6 +149,43 @@ func TestParseLocation(t *testing.T) {
 	if !isNear(dives[0].EndLatitude, 34.03297) || !isNear(dives[0].EndLongitude, -119.52057) {
 		t.Errorf("FIT end: got %v, %v", deref(dives[0].EndLatitude), deref(dives[0].EndLongitude))
 	}
+
+	// FIT files have no place names: the area comes from the GPS position
+	if derefString(dives[0].Location) != "California, United States" {
+		t.Errorf("FIT area: got %v, want California, United States", derefString(dives[0].Location))
+	}
+}
+
+// The area comes from GPS when the file doesn't name one, and the file's own name wins when it does
+func TestParseArea(t *testing.T) {
+
+	site := func(location string) []byte {
+		return []byte(`<uddf>
+  <divesite><site id="wreck"><geography>` + location + `<latitude>27.8134</latitude><longitude>33.9206</longitude></geography></site></divesite>
+  <profiledata><repetitiongroup><dive>
+    <informationbeforedive><link ref="wreck"/><datetime>2026-03-14T07:05:00Z</datetime></informationbeforedive>
+    <samples><waypoint><depth>0</depth><divetime>0</divetime></waypoint><waypoint><depth>10</depth><divetime>60</divetime></waypoint></samples>
+  </dive></repetitiongroup></profiledata>
+</uddf>`)
+	}
+
+	// No location in the file: the Thistlegorm, out at sea, is still near enough to towns in South Sinai
+	dives, err := ParseFile(FormatUDDF, site(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if derefString(dives[0].Location) != "South Sinai, Egypt" {
+		t.Errorf("from GPS: got %v, want South Sinai, Egypt", derefString(dives[0].Location))
+	}
+
+	// The file's own location is kept
+	dives, err = ParseFile(FormatUDDF, site("<location>Red Sea, Egypt</location>"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if derefString(dives[0].Location) != "Red Sea, Egypt" {
+		t.Errorf("from the file: got %v, want Red Sea, Egypt", derefString(dives[0].Location))
+	}
 }
 
 // Whether a coordinate is set and within about 10 m of want

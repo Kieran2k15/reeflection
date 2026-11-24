@@ -22,8 +22,8 @@ const SORT_COLUMNS: Record<SortKey, {
   value: (d: Dive) => number | string | null
   firstDir: SortDir
 }> = {
-  // Dives without a name go last
-  site: { label: 'Site', value: (d) => d.site_name?.toLowerCase() ?? null, firstDir: 'asc' },
+  // By location, then site name. Dives without a location go last
+  site: { label: 'Location', value: (d) => d.location ? `${d.location} ${d.site_name ?? ''}`.toLowerCase() : null, firstDir: 'asc' },
   date: { label: 'Date', value: (d) => d.start_time_local, firstDir: 'desc' },
   time: { label: 'Time', value: (d) => minutesPastMidnight(d.start_time_local), firstDir: 'asc' },
   depth: { label: 'Max depth', num: true, value: (d) => d.max_depth_m, firstDir: 'desc' },
@@ -226,17 +226,17 @@ export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
             {/* Dive content rows */}
             {sortedDives.map((d) => (
               <tr key={d.id} className={selected.has(d.id) ? 'selected' : undefined}>
-                {/* Link to individual dive page: the site, with its area under it. Both editable in place */}
+                {/* Link to individual dive page: where it was, with the site's name under it. Both editable in place */}
                 <td className="site-cell">
-                  <InlineEdit value={d.site_name} label="Edit site" placeholder="ex. Palancar Reef" readOnly={readOnly}
-                    onSave={(value) => saveName(d, { site_name: value })}>
-                    <Link to={`/dives/${d.id}`} className={d.site_name ? undefined : 'unnamed'}>{d.site_name ?? 'Unnamed site'}</Link>
+                  <InlineEdit value={d.location} label="Edit location" placeholder="ex. Cozumel, Mexico" readOnly={readOnly}
+                    onSave={(value) => saveName(d, { location: value })}>
+                    <Link to={`/dives/${d.id}`} className={d.location ? undefined : 'unnamed'}>{d.location ?? 'Unknown location'}</Link>
                   </InlineEdit>
-                  {(d.location || !readOnly) && (
-                    <div className={`cell-sub${d.location ? '' : ' cell-sub-empty'}`}>
-                      <InlineEdit value={d.location} label="Edit location" placeholder="ex. Cozumel, Mexico" readOnly={readOnly}
-                        onSave={(value) => saveName(d, { location: value })}>
-                        {d.location ?? 'Add location'}
+                  {(d.site_name || !readOnly) && (
+                    <div className="cell-sub">
+                      <InlineEdit value={d.site_name} label="Edit site" placeholder="ex. Palancar Reef" readOnly={readOnly}
+                        onSave={(value) => saveName(d, { site_name: value })}>
+                        {d.site_name ?? <span className="unnamed">Add site name</span>}
                       </InlineEdit>
                     </div>
                   )}
