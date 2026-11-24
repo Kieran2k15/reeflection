@@ -22,7 +22,7 @@ import (
 var placesData []byte
 
 // Max distance for hit
-const maxDistanceKm = 50.0
+const maxDistanceKm = 100.0
 
 // Kilometres per degree of latitude (about the same everywhere, unlike longitude)
 const kmPerDegreeLatitude = 111.0

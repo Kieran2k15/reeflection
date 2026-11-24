@@ -2,7 +2,7 @@ package places
 
 import "testing"
 
-// Known dive sites get the region and country they're in. Positions with no town within 50 km get nothing
+// Known dive sites get the region and country they're in. Positions with no town within 100 km get nothing
 func TestArea(t *testing.T) {
 
 	tests := []struct {
@@ -16,6 +16,10 @@ func TestArea(t *testing.T) {
 		{"SS Thistlegorm, out at sea", 27.8134, 33.9206, "South Sinai, Egypt"},
 		{"Barracuda Point, Sipadan", 4.1146, 118.6296, "Sabah, Malaysia"},
 		{"Tulamben, Bali", -8.2747, 115.5933, "Bali, Indonesia"},
+		{"Cape Kri, Raja Ampat", -0.556, 130.69, "Southwest Papua, Indonesia"},
+		{"Wayag, Raja Ampat, 70 km from a town", 0.17, 130.03, "Southwest Papua, Indonesia"},
+		{"Boo Windows, Misool, 63 km from a town", -2.10, 130.33, "Southwest Papua, Indonesia"},
+		{"Tubbataha, 148 km from a town", 8.95, 119.85, ""},
 		{"Osprey Reef, 230 km offshore", -13.817, 146.556, ""},
 		{"Middle of the Pacific", 0, -150, ""},
 	}
