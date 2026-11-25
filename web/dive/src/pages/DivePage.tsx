@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getDive, updateDive, type Dive, type DiveChanges } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
+import DiveNotes from '../components/DiveNotes'
 import DiveReflection from '../components/DiveReflection'
 import DiveSettings from '../components/DiveSettings'
 import InlineEdit from '../components/InlineEdit'
@@ -73,6 +74,12 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
     setDive({ ...dive, site_name: trimmed(changes.site_name, dive.site_name), location: trimmed(changes.location, dive.location) })
   }
 
+  async function saveNotes(notes: string) {
+    if (!dive) return
+    await updateDive(dive.id, { dive_notes: notes })
+    setDive((d) => d && { ...d, dive_notes: notes.trim() || null })
+  }
+
   return (
     <>
       {/* Link to return to main page */}
@@ -81,7 +88,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
       {/* Page header, date + dive's settings */}
       <div className="page-head page-head-row">
         <div className="page-head">
-          {/* Where the dive was, editable in place. The site's name and the date are on the line under it */}
+          {/* Dive location and site info, user editable */}
           <h1>
             <InlineEdit value={dive.location} label="Edit location" placeholder="ex. Cozumel, Mexico"
               readOnly={readOnly} onSave={(value) => saveName({ location: value })}>
@@ -125,8 +132,11 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
 
       <div className="dive-columns">
 
-        {/* Reflection box */}
-        <DiveReflection diveId={dive.id} readOnly={readOnly} />
+        {/* Reflection, with notes under it */}
+        <div className="dive-column">
+          <DiveReflection diveId={dive.id} readOnly={readOnly} />
+          <DiveNotes key={dive.id} notes={dive.dive_notes} readOnly={readOnly} onSave={saveNotes} />
+        </div>
 
         {/* GPS coordinates for the dive on the map */}
         {mapsKey && divePosition(dive) !== null && (

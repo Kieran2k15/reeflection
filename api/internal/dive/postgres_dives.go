@@ -230,11 +230,13 @@ func (s *PostgresStore) UpdateDive(ctx context.Context, userID, diveID string, c
 		`UPDATE dives SET
 		     exclude_from_stats = COALESCE($3, exclude_from_stats),
 		     site_name = CASE WHEN $4 THEN NULLIF($5, '') ELSE site_name END,
-		     location = CASE WHEN $6 THEN NULLIF($7, '') ELSE location END
+		     location = CASE WHEN $6 THEN NULLIF($7, '') ELSE location END,
+		     dive_notes = CASE WHEN $8 THEN NULLIF($9, '') ELSE dive_notes END
 		 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
 		diveID, userID, changes.ExcludeFromStats,
 		changes.SiteName != nil, changes.SiteName,
-		changes.Location != nil, changes.Location)
+		changes.Location != nil, changes.Location,
+		changes.DiveNotes != nil, changes.DiveNotes)
 
 	// The ID isn't even a valid UUID
 	var pgErr *pgconn.PgError

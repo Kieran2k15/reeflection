@@ -758,6 +758,11 @@ func TestPostgresUpdateDiveNames(t *testing.T) {
 		t.Errorf("one at a time: got %q, %q", site, location)
 	}
 
+	// Notes, with their line breaks
+	if err := s.UpdateDive(ctx, user, id, DiveChanges{DiveNotes: str("Turtle\nMask fogged")}); err != nil {
+		t.Fatal(err)
+	}
+
 	// Reprocessing keeps the user's names, even when the file has its own
 	dives[0].SiteName, dives[0].Location = str("Somewhere else"), nil
 	if _, err := s.UpdateDives(ctx, user, fileKey, dives); err != nil {
@@ -765,6 +770,9 @@ func TestPostgresUpdateDiveNames(t *testing.T) {
 	}
 	if site, location := names(); site != "Palancar Reef" || location != "Cozumel" {
 		t.Errorf("after reprocess: got %q, %q", site, location)
+	}
+	if d, err := s.GetDive(ctx, user, id); err != nil || derefString(d.DiveNotes) != "Turtle\nMask fogged" {
+		t.Errorf("notes after reprocess: got %v, %v", derefString(d.DiveNotes), err)
 	}
 
 	// An empty name clears it

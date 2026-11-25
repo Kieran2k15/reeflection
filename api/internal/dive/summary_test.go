@@ -173,3 +173,40 @@ func TestUpdateDiveNames(t *testing.T) {
 		t.Errorf("after an unknown key: location %v, want it unchanged", derefString(d.Location))
 	}
 }
+
+// Notes over HTTP: cleaned but keep their line breaks, too long refused, empty clears them
+func TestUpdateDiveNotes(t *testing.T) {
+	_, r := testServer(true)
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
+
+	var list []Dive
+	testGet(t, r, "/dive/dives", &list)
+	path := "/dive/dives/" + list[0].ID
+
+	if code := testPatch(r, path, `{"dive_notes": " Turtle\r\nMask\u0000fogged "}`); code != http.StatusNoContent {
+		t.Fatalf("set notes: got %d, want 204", code)
+	}
+
+	var d Dive
+	testGet(t, r, path, &d)
+	if got := derefString(d.DiveNotes); got != "Turtle\nMask fogged" {
+		t.Errorf("notes: got %q, want %q", got, "Turtle\nMask fogged")
+	}
+
+	// Counted in characters, not bytes: the limit in turtles is fine, one more isn't
+	turtles := strings.Repeat("🐢", maxDiveNotesLength)
+	if code := testPatch(r, path, `{"dive_notes": "`+turtles+`"}`); code != http.StatusNoContent {
+		t.Errorf("at the limit: got %d, want 204", code)
+	}
+	if code := testPatch(r, path, `{"dive_notes": "`+turtles+`🐢"}`); code != http.StatusBadRequest {
+		t.Errorf("too long: got %d, want 400", code)
+	}
+
+	if code := testPatch(r, path, `{"dive_notes": ""}`); code != http.StatusNoContent {
+		t.Fatalf("clear notes: got %d, want 204", code)
+	}
+	testGet(t, r, path, &d)
+	if d.DiveNotes != nil {
+		t.Errorf("cleared: got %q, want none", *d.DiveNotes)
+	}
+}

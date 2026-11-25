@@ -288,6 +288,7 @@ type DiveChanges struct {
 	ExcludeFromStats *bool   `json:"exclude_from_stats"`
 	SiteName         *string `json:"site_name"`
 	Location         *string `json:"location"`
+	DiveNotes        *string `json:"dive_notes"`
 }
 
 // ENDPOINT: PATCH /dive/dives/:id
@@ -302,13 +303,18 @@ func (h *Handler) updateDive(c *gin.Context) {
 
 	// Reject requests with nothing sent
 	if err := decoder.Decode(&changes); err != nil || changes == (DiveChanges{}) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "send at least one of exclude_from_stats, site_name, location"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "send at least one of exclude_from_stats, site_name, location, dive_notes"})
 		return
 	}
 
 	// Input sanitation on the location strings
 	if !cleanSentName(changes.SiteName) || !cleanSentName(changes.Location) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("names can be at most %d characters", maxDiveNameLength)})
+		return
+	}
+
+	if !cleanDiveNotes(changes.DiveNotes) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("dive notes can be at most %d characters", maxDiveNotesLength)})
 		return
 	}
 

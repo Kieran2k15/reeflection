@@ -108,8 +108,25 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .reflection-again:disabled { color: var(--muted); cursor: default; text-decoration: none; }
 .reflection-updating { opacity: 0.5; }
 
+/* Dive notes: keep the diver's line breaks */
+.notes-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes-input {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+.notes-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.notes-status { font-size: 13px; }
+
 /* Half-width columns under the dive chart */
 .dive-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.dive-column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 
 @media (max-width: 760px) {
   .dive-columns { grid-template-columns: 1fr; }
@@ -260,6 +277,35 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 /* Dives list: the site name stands out a little from the rest of the row */
 .site-cell > .inline-edit > a { font-size: 16px; font-weight: 500; }
 .table td.site-cell { white-space: normal; min-width: 12em; }
+.notes-button { display: inline-flex; }
+.notes-icon {
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.notes-icon:hover, .notes-icon[aria-expanded="true"] { color: var(--text); background: var(--bg-subtle); }
+.notes-popover {
+  position: fixed;
+  z-index: 20;
+  width: max-content;
+  box-sizing: border-box;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font-size: 14px;
+  font-weight: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 /* A second, quieter line in a table cell, ex. the area under a dive site */
 .cell-sub { color: var(--muted); font-size: 13px; }

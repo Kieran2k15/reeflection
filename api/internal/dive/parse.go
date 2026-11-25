@@ -29,6 +29,7 @@ type Dive struct {
 	SiteName         *string         `json:"site_name"`
 	Location         *string         `json:"location"`
 	ExcludeFromStats bool            `json:"exclude_from_stats"`
+	DiveNotes        *string         `json:"dive_notes"`
 	Samples          []Sample        `json:"samples,omitempty"`
 	Highlights       []DiveHighlight `json:"highlights,omitempty"`
 	Events           []DiveEvent     `json:"events,omitempty"`

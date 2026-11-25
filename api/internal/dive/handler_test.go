@@ -122,6 +122,9 @@ func (f *fakeStore) UpdateDive(ctx context.Context, userID, diveID string, chang
 			if changes.Location != nil {
 				f.dives[i].Location = name(changes.Location)
 			}
+			if changes.DiveNotes != nil {
+				f.dives[i].DiveNotes = name(changes.DiveNotes)
+			}
 			return nil
 		}
 	}

@@ -3,13 +3,14 @@ import { Link } from 'react-router'
 import { deleteDives, listDives, updateDive, type Dive, type DiveChanges, type DiveIssue } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog'
 import LatestDivePanel from '../components/LatestDivePanel'
-import { formatDate, formatDepth, formatDuration, formatSource, formatTemp, formatTime } from '../format'
+import { formatDate, formatDepth, formatDuration, formatTemp, formatTime } from '../format'
 import InlineEdit from '../components/InlineEdit'
 import IssueIcon from '../components/IssueIcon'
+import NotesButton from '../components/NotesButton'
 import { highlightNote, ISSUE_RANK, worstIssue } from '../highlights'
 
 // The columns the table can be sorted by
-type SortKey = 'site' | 'date' | 'time' | 'depth' | 'duration' | 'temp' | 'computer' | 'issues'
+type SortKey = 'site' | 'date' | 'time' | 'depth' | 'duration' | 'temp' | 'issues'
 
 // Ascending or descending direction
 type SortDir = 'asc' | 'desc'
@@ -29,7 +30,6 @@ const SORT_COLUMNS: Record<SortKey, {
   depth: { label: 'Max depth', num: true, value: (d) => d.max_depth_m, firstDir: 'desc' },
   duration: { label: 'Duration', num: true, value: (d) => d.duration_seconds, firstDir: 'desc' },
   temp: { label: 'Min temp', num: true, value: (d) => d.min_temp_c, firstDir: 'asc' },
-  computer: { label: 'Computer', value: (d) => formatSource(d.format), firstDir: 'asc' },
   // Worst issue first, dives without any last
   issues: { label: 'Issues', value: (d) => { const worst = worstIssue(d.issues); return worst ? ISSUE_RANK[worst.level] : null }, firstDir: 'desc' },
 }
@@ -231,6 +231,7 @@ export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
                   <InlineEdit value={d.location} label="Edit location" placeholder="ex. Cozumel, Mexico" readOnly={readOnly}
                     onSave={(value) => saveName(d, { location: value })}>
                     <Link to={`/dives/${d.id}`} className={d.location ? undefined : 'unnamed'}>{d.location ?? 'Unknown location'}</Link>
+                    {d.dive_notes && <NotesButton notes={d.dive_notes} />}
                   </InlineEdit>
                   {(d.site_name || !readOnly) && (
                     <div className="cell-sub">
@@ -246,7 +247,6 @@ export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
                 <td className="num">{formatDepth(d.max_depth_m)}</td>
                 <td className="num">{formatDuration(d.duration_seconds)}</td>
                 <td className="num">{formatTemp(d.min_temp_c)}</td>
-                <td className="muted">{formatSource(d.format)}</td>
                 <IssuesCell issues={d.issues} />
                 {!readOnly && (
                   <td className="row-select">

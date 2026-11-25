@@ -29,6 +29,29 @@ func TestCleanName(t *testing.T) {
 	}
 }
 
+// Notes keep their line breaks, everything else is cleaned like a name
+func TestCleanNotes(t *testing.T) {
+
+	tests := []struct {
+		name, in, want string
+	}{
+		{"plain", "Turtle at the wall", "Turtle at the wall"},
+		{"line breaks kept", "Turtle\n\nMask fogged", "Turtle\n\nMask fogged"},
+		{"Windows line breaks", "Turtle\r\nMask fogged", "Turtle\nMask fogged"},
+		{"tab and NUL", "Turtle\tat\x00the wall", "Turtle at the wall"},
+		{"ends trimmed", "  \nTurtle\n  ", "Turtle"},
+		{"only whitespace", " \n\t ", ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := cleanNotes(tt.in); got != tt.want {
+				t.Errorf("cleanNotes(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
 // Names from files are cut to the limit instead of being refused, and blank ones become nil
 func TestNameFromFile(t *testing.T) {
 

@@ -8,8 +8,9 @@ import (
 	"unicode/utf8"
 )
 
-// Longest site name or location, in characters
+// User input length limitations
 const maxDiveNameLength = 100
+const maxDiveNotesLength = 1000
 
 // Sanitation for string input for names
 // Want to avoid newlines, tabs, NUL and other control characters
@@ -26,6 +27,36 @@ func cleanName(s string) string {
 
 	// Regroup the string
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// Like cleanName, but keeps line breaks
+func cleanNotes(s string) string {
+
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	s = strings.Map(func(r rune) rune {
+
+		if r == '\n' {
+			return r
+		}
+
+		if unicode.IsControl(r) {
+			return ' '
+		}
+
+		return r
+	}, s)
+
+	return strings.TrimSpace(s)
+}
+
+func cleanDiveNotes(notes *string) bool {
+
+	if notes == nil {
+		return true
+	}
+
+	*notes = cleanNotes(*notes)
+	return utf8.RuneCountInString(*notes) <= maxDiveNotesLength
 }
 
 func cleanSentName(name *string) bool {

@@ -38,6 +38,11 @@ func describeDive(dive Dive) string {
 		fmt.Fprintf(&text, "End Location: %.4f, %.4f\n", *dive.EndLatitude, *dive.EndLongitude)
 	}
 
+	// The diver's own notes, if any
+	if dive.DiveNotes != nil {
+		fmt.Fprintf(&text, "\nDiver's notes:\n%s\n", *dive.DiveNotes)
+	}
+
 	// Highlights
 	text.WriteString(describeHighlights(dive))
 

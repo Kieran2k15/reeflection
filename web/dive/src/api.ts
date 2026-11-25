@@ -79,6 +79,7 @@ export type Dive = {
   end_longitude: number | null
   site_name: string | null
   location: string | null
+  dive_notes: string | null
   exclude_from_stats: boolean
   samples?: Sample[]
   highlights?: DiveHighlight[] // single dive only
@@ -208,6 +209,7 @@ export type DiveChanges = {
   exclude_from_stats?: boolean
   site_name?: string
   location?: string
+  dive_notes?: string
 }
 
 // Changes a dive
