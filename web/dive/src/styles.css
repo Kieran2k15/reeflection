@@ -622,8 +622,28 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 
 /* ---------- Upload ---------- */
 
-.upload-form { flex-direction: row; align-items: center; flex-wrap: wrap; }
-.upload-form input[type="file"] { flex: 1; min-width: 0; }
+.upload-form .button { align-self: flex-start; }
+
+/* Upload drop zone: a dashed box that lights up while a file is dragged over it */
+.drop-zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 32px 16px;
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+}
+.drop-zone:hover, .drop-zone.dragging { border-color: var(--accent); background: var(--chart-fill); }
+.drop-zone:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drop-zone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop-zone-files { margin-top: 8px; font-size: 14px; overflow-wrap: anywhere; }
+
+/* Children would fire dragleave on the box as the file passes over them, making it flicker */
+.drop-zone.dragging * { pointer-events: none; }
 
 .status { font-weight: 500; text-transform: capitalize; }
 .status-stored { color: var(--ok); }

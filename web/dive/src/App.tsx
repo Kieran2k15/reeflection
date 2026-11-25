@@ -94,12 +94,12 @@ export default function App() {
           <nav className="nav">
             <NavLink to="/summary">Summary</NavLink>
             <NavLink to="/dives">Dives</NavLink>
-            {!readOnly && <NavLink to="/upload">Upload</NavLink>}
           </nav>
 
-          {/* Account Menu */}
+          {/* Upload, then the account menu, on the right */}
           <div className="account">
             {signOutError && <span className="error">{signOutError}</span>}
+            {!readOnly && <Link to="/upload" className="button button-small">Upload</Link>}
             <UserMenu user={user} readOnly={readOnly} onSignOut={handleSignOut} />
           </div>
         </div>

@@ -10,6 +10,9 @@ export default function Upload() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  // A file is being dragged over the drop zone
+  const [dragging, setDragging] = useState(false)
+
   async function handleSubmit(e: React.FormEvent) {
 
     // Stops the browser doing a normal form submit (page reload)
@@ -39,13 +42,32 @@ export default function Upload() {
 
       {/* Upload Pane */}
       <form className="panel upload-form" onSubmit={handleSubmit}>
-        <input
-          id="files"
-          type="file"
-          multiple
-          accept=".fit,.uddf"
-          onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
-        />
+        {/* Drag and drop file picker */}
+        <label
+          className={dragging ? 'drop-zone dragging' : 'drop-zone'}
+          onDragOver={(e) => {
+            e.preventDefault() // without this the browser opens the file instead
+            setDragging(true)
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDragging(false)
+            setFiles(Array.from(e.dataTransfer.files))
+          }}
+        >
+          <input
+            id="files"
+            type="file"
+            multiple
+            accept=".fit,.uddf"
+            onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+          />
+          <strong>Drop dive logs here</strong>
+          <span className="muted">or click to choose files</span>
+          {files.length > 0 && <span className="drop-zone-files">{fileSummary(files)}</span>}
+        </label>
+
         {/* Upload button */}
         <button className="button" type="submit" disabled={files.length === 0 || busy}>
           {busy ? 'Uploading...' : 'Upload'}
@@ -91,4 +113,9 @@ export default function Upload() {
       )}
     </>
   )
+}
+
+function fileSummary(files: File[]): string {
+  const names = files.slice(0, 3).map((f) => f.name).join(', ')
+  return files.length > 3 ? `${names} and ${files.length - 3} more` : names
 }
