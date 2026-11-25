@@ -8,6 +8,12 @@
   .dive-map { height: 220px; }
 }
 
+/* The latest dive card on the dives list */
+.dive-map-mini {
+  flex: 0 0 240px;
+  height: 140px;
+}
+
 /* Multi dive site map */
 .dive-map-all {
   height: 380px;

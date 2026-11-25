@@ -128,6 +128,22 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .dive-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
 .dive-column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 
+/* Latest dive card on the dives list: details, mini profile and mini map side by side */
+.panel.latest-card { flex-direction: row; align-items: center; gap: 20px; }
+.latest-card-info { flex: 0 0 220px; display: flex; flex-direction: column; gap: 2px; }
+.latest-card-info p { margin: 0; font-size: 14px; }
+.latest-card-info .latest-card-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+.latest-card-title { font-size: 18px; font-weight: 600; }
+.latest-card-open { align-self: flex-start; margin-top: 8px; }
+.latest-card-chart { flex: 1; min-width: 0; color: inherit; }
+.latest-card-chart:hover { text-decoration: none; }
+
+@media (max-width: 760px) {
+  .panel.latest-card { flex-direction: column; align-items: stretch; }
+  .latest-card-info { flex-basis: auto; }
+  .latest-card .dive-map-mini { flex-basis: auto; }
+}
+
 @media (max-width: 760px) {
   .dive-columns { grid-template-columns: 1fr; }
 }
@@ -346,6 +362,10 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 /* Page title with a button on the right, e.g. Dives + Select */
 .page-head-row { flex-direction: row; align-items: center; justify-content: space-between; min-height: 36px; }
 .back { font-size: 14px; }
+
+/* Dive page: back to the list on the left, older and newer dives on the right */
+.dive-page-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dive-nav { display: flex; align-items: center; gap: 12px; font-size: 14px; }
 .footnote { font-size: 14px; margin: 0; }
 
 .empty {

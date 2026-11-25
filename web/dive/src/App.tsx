@@ -111,7 +111,7 @@ export default function App() {
           {/* Home goes to the Summary page */}
           <Route path="/" element={<Navigate to="/summary" replace />} />
           <Route path="/summary" element={<Summary user={user} mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} />} />
-          <Route path="/dives" element={<DiveList readOnly={readOnly} />} />
+          <Route path="/dives" element={<DiveList mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/dives/:id" element={<DivePage mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/upload" element={readOnly ? <Navigate to="/summary" replace /> : <Upload />} />
           <Route path="*" element={<NotFound />} />

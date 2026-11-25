@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { getDive, updateDive, type Dive, type DiveChanges } from '../api'
+import { getDive, listDives, updateDive, type Dive, type DiveChanges } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
+import DiveNav from '../components/DiveNav'
 import DiveNotes from '../components/DiveNotes'
 import DiveReflection from '../components/DiveReflection'
 import DiveSettings from '../components/DiveSettings'
@@ -20,6 +21,15 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   // undefined = loading, null = not found
   const [dive, setDive] = useState<Dive | null | undefined>(undefined)
   const [error, setError] = useState('')
+
+  // Every dive's ID, oldest first, for the older and newer links. Loaded once, not for every dive
+  const [diveIds, setDiveIds] = useState<string[] | null>(null)
+
+  useEffect(() => {
+    listDives()
+      .then((dives) => setDiveIds(dives.map((d) => d.id).reverse()))
+      .catch(() => setDiveIds(null))
+  }, [])
 
   // Toggle display of extra data in the dive profile chart
   const [metrics, setMetrics] = useStoredMetricsPreferences([])
@@ -76,14 +86,20 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
 
   async function saveNotes(notes: string) {
     if (!dive) return
-    await updateDive(dive.id, { dive_notes: notes })
-    setDive((d) => d && { ...d, dive_notes: notes.trim() || null })
+    const diveId = dive.id
+    await updateDive(diveId, { dive_notes: notes })
+
+    // Notes saved on the way to another dive belong to the old one, not the one showing now
+    setDive((d) => (d && d.id === diveId ? { ...d, dive_notes: notes.trim() || null } : d))
   }
 
   return (
     <>
-      {/* Link to return to main page */}
-      <Link to="/dives" className="back">← All dives</Link>
+      {/* Back to the list, with older and newer dives on the right */}
+      <div className="dive-page-nav">
+        <Link to="/dives" className="back">← All dives</Link>
+        <DiveNav diveId={dive.id} ids={diveIds} />
+      </div>
 
       {/* Page header, date + dive's settings */}
       <div className="page-head page-head-row">

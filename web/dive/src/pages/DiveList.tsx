@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { deleteDives, listDives, updateDive, type Dive, type DiveChanges, type DiveIssue } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog'
-import LatestDivePanel from '../components/LatestDivePanel'
+import LatestDiveCard from '../components/LatestDiveCard'
 import { formatDate, formatDepth, formatDuration, formatTemp, formatTime } from '../format'
 import InlineEdit from '../components/InlineEdit'
 import IssueIcon from '../components/IssueIcon'
@@ -35,7 +35,7 @@ const SORT_COLUMNS: Record<SortKey, {
 }
 
 // Home page: every dive in a table, newest first
-export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
+export default function DiveList({ mapsKey, readOnly = false }: { mapsKey: string, readOnly?: boolean }) {
 
   // Array of Dive type, stores retrieved dives
   // null = still loading
@@ -180,9 +180,8 @@ export default function DiveList({ readOnly = false }: { readOnly?: boolean }) {
 
       {deleteError && <p className="error">Couldn't delete: {deleteError}</p>}
 
-      {/* Chart showing latest dive */}
-      {/* If dives[0] changes, chart will reload */}
-      <LatestDivePanel key={dives[0].id} />
+      {/* A small look at the latest dive. If dives[0] changes, it reloads */}
+      <LatestDiveCard key={dives[0].id} mapsKey={mapsKey} />
 
       {/* Dive Table */}
       <div className="table-wrap">
