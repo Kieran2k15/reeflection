@@ -230,8 +230,8 @@ export default function DiveList({ mapsKey, readOnly = false }: { mapsKey: strin
                   <InlineEdit value={d.location} label="Edit location" placeholder="ex. Cozumel, Mexico" readOnly={readOnly}
                     onSave={(value) => saveName(d, { location: value })}>
                     <Link to={`/dives/${d.id}`} className={d.location ? undefined : 'unnamed'}>{d.location ?? 'Unknown location'}</Link>
-                    {d.dive_notes && <NotesButton notes={d.dive_notes} />}
                   </InlineEdit>
+                  {d.dive_notes && <NotesButton notes={d.dive_notes} />}
                   {(d.site_name || !readOnly) && (
                     <div className="cell-sub">
                       <InlineEdit value={d.site_name} label="Edit site" placeholder="ex. Palancar Reef" readOnly={readOnly}

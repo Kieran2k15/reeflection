@@ -293,7 +293,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 /* Dives list: the site name stands out a little from the rest of the row */
 .site-cell > .inline-edit > a { font-size: 16px; font-weight: 500; }
 .table td.site-cell { white-space: normal; min-width: 12em; }
-.notes-button { display: inline-flex; }
+.notes-button { display: inline-flex; vertical-align: middle; margin-left: 4px; }
 .notes-icon {
   display: inline-flex;
   padding: 3px;
