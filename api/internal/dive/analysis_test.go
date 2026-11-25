@@ -93,7 +93,11 @@ func TestAscentsAndDescents(t *testing.T) {
 		// 20 m -> 14 m in a minute (6 m/min): fine
 		{"slow ascent", profile(10, [2]float64{20, 120}, [2]float64{14, 60}), HighlightAscent, "", 0},
 		// 20 m -> 8 m in a minute (12 m/min)
-		{"fast ascent", profile(10, [2]float64{20, 120}, [2]float64{8, 60}), HighlightAscent, LevelWarn, 12},
+		{"slightly fast ascent", profile(10, [2]float64{20, 120}, [2]float64{8, 60}), HighlightAscent, LevelMinor, 12},
+		// 20 m -> 6 m in a minute (14 m/min)
+		{"fast ascent", profile(10, [2]float64{20, 120}, [2]float64{6, 60}), HighlightAscent, LevelWarn, 14},
+		// 20 m -> 18 m in 10 s (12 m/min), but only 2 m: a burst, not an ascent
+		{"short burst", profile(10, [2]float64{20, 120}, [2]float64{18, 10}, [2]float64{18, 120}), HighlightAscent, "", 0},
 		// 22 m -> 8 m in 30 s (28 m/min)
 		{"critical ascent", profile(10, [2]float64{22, 120}, [2]float64{8, 30}), HighlightAscent, LevelCritical, 28},
 		// Same with a sample every second, like Garmin

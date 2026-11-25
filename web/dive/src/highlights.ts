@@ -29,7 +29,8 @@ export function highlightNote(highlight: Pick<DiveHighlight, 'kind' | 'level'>):
       if (highlight.level === 'minor') return 'Short safety stop'
       return 'Missed safety stop'
     case 'ascent':
-      return highlight.level === 'critical' ? 'Critical ascent rate' : 'Fast ascent'
+      if (highlight.level === 'critical') return 'Critical ascent rate'
+      return highlight.level === 'minor' ? 'Slightly fast ascent' : 'Fast ascent'
     case 'descent':
       return highlight.level === 'critical' ? 'Critical descent rate' : 'Fast descent'
   }

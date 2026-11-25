@@ -29,9 +29,10 @@ const (
 	stopMinS        = 60
 )
 
-// Ascent rate: 9 m/min is the usual maximum, 9-18m/min is a warning, over 18 m/min is critical
+// Ascent rate: 9 m/min is the usual maximum, 9-12 m/min is minor, 12-18 m/min is a warning, over 18 m/min is critical
 const (
-	ascentWarnMMin     = 9.0
+	ascentMinorMMin    = 9.0
+	ascentWarnMMin     = 12.0
 	ascentCriticalMMin = 18.0
 )
 
@@ -41,10 +42,12 @@ const (
 	descentCriticalMMin = 40.0
 )
 
-// Rates are worked out over the last 15 seconds, and never over less than 10
+// Rates are worked out over the last 15 seconds, and never over less than 10.
+// A fast stretch has to cover at least 3 m, so short bursts (ex. the last metre or two to the surface) don't count
 const (
-	rateWindowS  = 15
-	rateMinSpanS = 10
+	rateWindowS    = 15
+	rateMinSpanS   = 10
+	rateMinTravelM = 3.0
 )
 
 // A highlight window, can be various types and alert levels
@@ -154,19 +157,20 @@ func analyzeSamplesForSafetyStop(samples []Sample) *DiveHighlight {
 }
 
 func analyzeSamplesForAscents(samples []Sample) []DiveHighlight {
-	return rateHighlights(samples, HighlightAscent, 1, ascentWarnMMin, ascentCriticalMMin)
+	return rateHighlights(samples, HighlightAscent, 1, ascentMinorMMin, ascentWarnMMin, ascentCriticalMMin)
 }
 
 func analyzeSamplesForDescents(samples []Sample) []DiveHighlight {
-	return rateHighlights(samples, HighlightDescent, -1, descentWarnMMin, descentCriticalMMin)
+	return rateHighlights(samples, HighlightDescent, -1, descentWarnMMin, descentWarnMMin, descentCriticalMMin)
 }
 
-// Finds stretches where depth changes faster than warnRate, for ascents (direction 1) or descents (direction -1).
+// Finds stretches where depth changes faster than minorRate, for ascents (direction 1) or descents (direction -1).
+// Descents have no minor level
 //
 // For each sample, the rate is the change since the deepest (ascent) or shallowest (descent) point in the
 // last 15 seconds. That extreme point is kept in a monotonic queue, so each sample is only looked at a few times.
 // Overlapping fast stretches join into one highlight, with the highest rate seen
-func rateHighlights(samples []Sample, kind string, direction float64, warnRate, criticalRate float64) []DiveHighlight {
+func rateHighlights(samples []Sample, kind string, direction float64, minorRate, warnRate, criticalRate float64) []DiveHighlight {
 
 	// For ascents, a deeper sample is "more extreme". For descents, a shallower one is
 	score := func(s Sample) float64 { return s.DepthM * direction }
@@ -194,7 +198,7 @@ func rateHighlights(samples []Sample, kind string, direction float64, warnRate, 
 		seconds := max(sample.Seconds-extreme.Seconds, rateMinSpanS)
 		rate := math.Round(change/(float64(seconds)/60)*10) / 10
 
-		if rate <= warnRate {
+		if rate <= minorRate {
 			current = nil
 			continue
 		}
@@ -220,15 +224,40 @@ func rateHighlights(samples []Sample, kind string, direction float64, warnRate, 
 		*current.MaxRateMMin = max(*current.MaxRateMMin, rate)
 	}
 
-	// Levels from the fastest rate in each stretch
-	for i := range highlights {
-		highlights[i].Level = LevelWarn
-		if *highlights[i].MaxRateMMin > criticalRate {
-			highlights[i].Level = LevelCritical
+	// Filter out higlights less than rateMinTravelM
+	var kept []DiveHighlight
+	for _, highlight := range highlights {
+
+		if travelled(samples, highlight, direction) < rateMinTravelM {
+			continue
+		}
+
+		switch rate := *highlight.MaxRateMMin; {
+		case rate > criticalRate:
+			highlight.Level = LevelCritical
+		case rate > warnRate:
+			highlight.Level = LevelWarn
+		default:
+			highlight.Level = LevelMinor
+		}
+
+		kept = append(kept, highlight)
+	}
+
+	return kept
+}
+
+// How far a stretch went up (direction 1) or down (direction -1) from where it started, in metres
+func travelled(samples []Sample, highlight DiveHighlight, direction float64) float64 {
+
+	furthest := 0.0
+	for _, s := range samples {
+		if s.Seconds >= highlight.StartSeconds && s.Seconds <= highlight.EndSeconds {
+			furthest = max(furthest, (highlight.StartDepthM-s.DepthM)*direction)
 		}
 	}
 
-	return highlights
+	return furthest
 }
 
 // Whether a sample is in the safety stop depth range (2.4m to 7 m)

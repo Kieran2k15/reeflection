@@ -107,7 +107,7 @@ func describeHighlights(dive Dive) string {
 		fmt.Fprintf(&text, "- safety_stop: not needed, never below %.0f m\n", stopNeededBelow)
 	}
 	if ascents == 0 {
-		fmt.Fprintf(&text, "- ascent: none faster than %.0f m/min\n", ascentWarnMMin)
+		fmt.Fprintf(&text, "- ascent: none faster than %.0f m/min\n", ascentMinorMMin)
 	}
 	if descents == 0 {
 		fmt.Fprintf(&text, "- descent: none faster than %.0f m/min\n", descentWarnMMin)
