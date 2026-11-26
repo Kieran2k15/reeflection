@@ -78,7 +78,7 @@ function MiniProfile({ dive }: { dive: Dive }) {
           <XAxis dataKey="min" type="number" domain={[0, 'dataMax']} hide />
           <YAxis reversed domain={[0, 'dataMax']} hide />
           {diveHighlights(dive).map((highlight, index) => (
-            <ReferenceArea key={index} x1={highlight.start / 60} x2={highlight.end / 60} className={`highlight ${highlight.level}`} />
+            <ReferenceArea key={index} x1={highlight.start / 60} x2={highlight.end / 60} className={`highlight ${highlight.kind} ${highlight.level}`} />
           ))}
           <Area type="monotone" dataKey="depth" strokeWidth={2} dot={false} isAnimationActive={false} />
         </AreaChart>

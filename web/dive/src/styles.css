@@ -38,6 +38,10 @@
   --icon-warn-mark: #1d2125;
   --icon-danger: #d92d20;     /* critical circle: red, with a white ! */
   --icon-danger-mark: #ffffff;
+  --deco: #1d5fd1;            /* deco that cleared: blue, so it doesn't read as a mistake */
+  --chart-highlight-deco: rgba(29, 95, 209, 0.14);
+  --icon-deco: #2f6fe0;
+  --icon-deco-mark: #ffffff;
 
   /* System fonts: what the OS uses, looks native everywhere */
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -83,6 +87,10 @@
     --icon-warn-mark: #15181c;
     --icon-danger: #f04438;
     --icon-danger-mark: #ffffff;
+    --deco: #7aa7f5;
+    --chart-highlight-deco: rgba(122, 167, 245, 0.2);
+    --icon-deco: #4f86ec;
+    --icon-deco-mark: #ffffff;
     color-scheme: dark;
   }
 }
@@ -558,6 +566,7 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .dive-profile-chart .highlight.minor .recharts-reference-area-rect { fill: var(--chart-highlight-minor); }
 .dive-profile-chart .highlight.warn .recharts-reference-area-rect { fill: var(--chart-highlight-warn); }
 .dive-profile-chart .highlight.critical .recharts-reference-area-rect { fill: var(--chart-highlight-danger); }
+.dive-profile-chart .highlight.deco.warn .recharts-reference-area-rect { fill: var(--chart-highlight-deco); }
 
 /* Alerts under the chart (DiveAlerts): minor, warnings and critical only, each with its icon */
 .dive-alerts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
@@ -565,6 +574,7 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .dive-alerts li.minor { color: var(--muted); }
 .dive-alerts li.warn { color: var(--warn); }
 .dive-alerts li.critical { color: var(--error); }
+.dive-alerts li.deco.warn { color: var(--deco); }
 
 /* Highlight labels in the hover tooltip, e.g. "Safety stop". A divider separates them from the readings above */
 .tooltip-highlights { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
@@ -572,6 +582,7 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .tooltip-highlight.minor { color: var(--muted); }
 .tooltip-highlight.warn { color: var(--warn); }
 .tooltip-highlight.critical { color: var(--error); }
+.tooltip-highlight.deco.warn { color: var(--deco); }
 /* Dives list flag badges (FlagIcon): outlined for minor, yellow for warn, red for critical */
 .flag-icon { display: inline-flex; width: 18px; height: 18px; border-radius: 5px; align-items: center; justify-content: center; box-sizing: border-box; vertical-align: middle; }
 .flag-icon + .flag-icon { margin-left: 4px; }
@@ -579,6 +590,9 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .flag-icon.minor { border: 1.5px solid var(--icon-warn); color: var(--icon-warn); }
 .flag-icon.warn { background: var(--icon-warn); color: var(--icon-warn-mark); }
 .flag-icon.critical { background: var(--icon-danger); color: var(--icon-danger-mark); }
+
+/* Deco that cleared is blue. Surfacing in deco stays red (critical) */
+.flag-icon.deco.warn { background: var(--icon-deco); color: var(--icon-deco-mark); }
 .tooltip-events { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); }
 
 /* Tooltip lines for the extra metrics, in the line's colour */

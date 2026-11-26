@@ -269,7 +269,7 @@ export default function DiveProfileChart({ samples, highlights, events = [], met
               x1={highlight.start / 60}
               x2={highlight.end / 60}
               zIndex={-50}
-              className={`highlight ${highlight.level}`}
+              className={`highlight ${highlight.kind} ${highlight.level}`}
             />
           ))}
 
@@ -429,7 +429,7 @@ function DiveTooltip({ active, payload, metrics, highlights, events, diveSeconds
       {highlightsHere.length > 0 && (
         <div className="tooltip-highlights">
           {highlightsHere.map((highlight, index) => (
-            <div key={index} className={`tooltip-highlight ${highlight.level}`}>
+            <div key={index} className={`tooltip-highlight ${highlight.kind} ${highlight.level}`}>
               {highlight.level !== 'ok' && <FlagIcon kind={highlight.kind} level={highlight.level} />}
               {highlight.note}
             </div>

@@ -15,7 +15,7 @@ export default function DiveAlerts({ highlights }: { highlights: Highlight[] }):
   return (
     <ul className="dive-alerts" aria-label="Alerts">
       {alerts.map((alert, index) => (
-        <li key={index} className={alert.level}>
+        <li key={index} className={`${alert.kind} ${alert.level}`}>
           <FlagIcon kind={alert.kind} level={alert.level} />
           {alert.note}
         </li>

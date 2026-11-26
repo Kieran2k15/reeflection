@@ -39,7 +39,7 @@ export default function FlagIcon({ kind, level, title }: {
 }): ReactElement {
 
   return (
-    <span className={`flag-icon ${level}`} title={title} role="img" aria-label={title}>
+    <span className={`flag-icon ${kind} ${level}`} title={title} role="img" aria-label={title}>
       <svg viewBox="0 0 16 16" aria-hidden="true">{GLYPHS[kind]}</svg>
     </span>
   )
