@@ -31,6 +31,8 @@ go.work.sum
 # Local session key (scripts/run_local.sh)
 .session_key
 
+data/
+
 # Editor/IDE
 # .idea/
 # .vscode/

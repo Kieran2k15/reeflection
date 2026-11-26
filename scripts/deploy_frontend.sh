@@ -47,10 +47,21 @@ if [[ "$DIST_ID" == "None" ]]; then
   exit 1
 fi
 
+# Sentry: the release is the commit
+# -dirty when there are uncommitted changes
+RELEASE="reeflection@$(git rev-parse --short=12 HEAD)"
+[[ -z "$(git status --porcelain)" ]] || RELEASE="$RELEASE-dirty"
+export VITE_SENTRY_RELEASE="$RELEASE"
+
+# Token for uploading source maps to Sentry (scripts/sentry_auth_token_update.sh)
+SENTRY_AUTH_TOKEN=$(aws ssm get-parameter --name "/$NAME/sentry/auth_token" --with-decryption \
+  --query Parameter.Value --output text)
+export SENTRY_AUTH_TOKEN
+
 # STEP 1 - Build.
-# Bundles into web/$SITE/dist
-# Uses .env.production (VITE_API_URL)
-step "Building web/$SITE" # web/dive
+# Bundles into web/$SITE/dist, and uploads its source maps to Sentry
+# Uses .env.production (VITE_API_URL, VITE_SENTRY_DSN)
+step "Building web/$SITE, release $RELEASE" # web/dive
 
 (cd "web/$SITE" && npm ci && npm run build)
 

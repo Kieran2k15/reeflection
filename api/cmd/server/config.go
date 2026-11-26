@@ -35,6 +35,10 @@ type config struct {
 
 	// Dive APIs (/dive/*). Turned on by DIVE_BUCKET (coming from rktube.service)
 	DiveBucket string // DIVE_BUCKET, S3 bucket for the original uploaded files
+
+	// Sentry environment variables
+	SentryDSN         string // SENTRY_DSN from Parameter Store
+	SentryEnvironment string // SENTRY_ENVIRONMENT
 }
 
 // Sign-in (and the database it needs) is only set up when a Google client ID is configured
@@ -62,6 +66,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 		AnthropicAPIKey:         getenv("ANTHROPIC_API_KEY"),
 		DatabaseURL:             getenv("DATABASE_URL"),
 		DiveBucket:              getenv("DIVE_BUCKET"),
+		SentryDSN:               getenv("SENTRY_DSN"),
+		SentryEnvironment:       getenv("SENTRY_ENVIRONMENT"),
 	}
 
 	// Defaults
@@ -70,6 +76,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 	}
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = "http://localhost:" + cfg.Port
+	}
+	if cfg.SentryEnvironment == "" {
+		cfg.SentryEnvironment = "local"
 	}
 
 	// Everything wrong with the settings, reported together at the end

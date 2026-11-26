@@ -32,7 +32,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if cfg.Port != "8080" || cfg.BaseURL != "http://localhost:8080" || cfg.signInEnabled() {
+	if cfg.Port != "8080" || cfg.BaseURL != "http://localhost:8080" || cfg.signInEnabled() || cfg.SentryDSN != "" || cfg.SentryEnvironment != "local" {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 }

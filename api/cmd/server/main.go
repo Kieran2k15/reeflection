@@ -18,6 +18,7 @@ import (
 	// awsconfig, because this package already has its own config type
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	sentrygin "github.com/getsentry/sentry-go/gin"
 	"github.com/gin-gonic/gin"
 
 	"github.com/Kieran2k15/reeflection/internal/auth"
@@ -51,9 +52,23 @@ func run() error {
 		gin.SetMode(gin.DebugMode)
 	}
 
+	// Sentry setup
+	if cfg.SentryDSN != "" {
+		flush, err := setupSentry(cfg)
+		if err != nil {
+			return err
+		}
+		defer flush()
+		log.Printf("INFO main Sentry on, environment %s, release %q", cfg.SentryEnvironment, release())
+	}
+
 	// Router setup. Uses logRequest logger instead of the one from gin.Default()
 	r := gin.New()
 	r.Use(gin.LoggerWithFormatter(logRequest), gin.Recovery())
+
+	if cfg.SentryDSN != "" {
+		r.Use(sentrygin.New(sentrygin.Options{Repanic: true}), reportServerErrors)
+	}
 
 	// Pass in the acceptable frontned URLs.
 	// This tells gin to use CORS headers with these values

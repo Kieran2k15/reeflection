@@ -83,6 +83,7 @@ CMD=$(aws ssm send-command --instance-ids "$ID" \
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/google/client_secret --with-decryption --query Parameter.Value --output text | sed 's/^/GOOGLE_CLIENT_SECRET=/' > /etc/rktube/secrets.env\",
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/google/google_maps_javascript_api_key --with-decryption --query Parameter.Value --output text | sed 's/^/GOOGLE_MAPS_JAVASCRIPT_API_KEY=/' >> /etc/rktube/secrets.env\",
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/anthropic/api_key --with-decryption --query Parameter.Value --output text | sed 's/^/ANTHROPIC_API_KEY=/' >> /etc/rktube/secrets.env\",
+    \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/sentry/api_dsn --with-decryption --query Parameter.Value --output text | sed 's/^/SENTRY_DSN=/' >> /etc/rktube/secrets.env\",
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/session/key --with-decryption --query Parameter.Value --output text | sed 's/^/SESSION_KEY=/' >> /etc/rktube/secrets.env\",
     \"aws ssm get-parameter --region $AWS_DEFAULT_REGION --name /$NAME/db/password --with-decryption --query Parameter.Value --output text | sed 's|^|DATABASE_URL=postgres://$NAME:|; s|\$|@$DB_HOST:5432/$NAME?sslmode=require|' >> /etc/rktube/secrets.env\",
     \"systemctl daemon-reload\",

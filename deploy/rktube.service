@@ -13,6 +13,7 @@ Environment=AWS_REGION=us-west-2
 Environment=DIVE_BUCKET=rktube-dive-494170326739
 Environment=FRONTEND_URLS=https://reeflection.ai
 Environment=ADMIN_USER_IDS=2ad4b2e2-d15f-4798-ac34-d44518bd471f
+Environment=SENTRY_ENVIRONMENT=production
 EnvironmentFile=/etc/rktube/secrets.env
 ExecStart=/usr/local/bin/rktube
 Restart=always
