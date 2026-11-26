@@ -58,8 +58,17 @@ func TestFitEvents(t *testing.T) {
 		{"started twice",
 			[]fitAlert{{870, typedef.DiveAlertSafetyStopStarted}, {980, typedef.DiveAlertSafetyStopStarted}},
 			[]DiveEvent{{EventSafetyStopStarted, 870}, {EventSafetyStopStarted, 980}}},
-		// Other alerts (near the surface, dismissed...) aren't events yet
-		{"other alerts", []fitAlert{{1100, typedef.DiveAlertNearSurface}, {1105, typedef.DiveAlertAlertDismissedByTimeout}}, nil},
+		// Going into deco during a broken stop doesn't change what the restart is: a resume
+		{"deco during a paused stop",
+			[]fitAlert{{870, typedef.DiveAlertSafetyStopStarted}, {900, typedef.DiveAlertSafetyStopBroken},
+				{910, typedef.DiveAlertNdlReached}, {920, typedef.DiveAlertSafetyStopStarted}},
+			[]DiveEvent{{EventSafetyStopStarted, 870}, {EventSafetyStopPaused, 900}, {EventNDLReached, 910}, {EventSafetyStopResumed, 920}}},
+		{"deco and oxygen alerts",
+			[]fitAlert{{1236, typedef.DiveAlertNdlReached}, {1300, typedef.DiveAlertPo2Warn}, {1490, typedef.DiveAlertDecoComplete}},
+			[]DiveEvent{{EventNDLReached, 1236}, {EventPO2Warning, 1300}, {EventDecoComplete, 1490}}},
+		// Alerts that aren't kept: near the surface, dismissed, battery, freediving
+		{"other alerts", []fitAlert{{1100, typedef.DiveAlertNearSurface}, {1105, typedef.DiveAlertAlertDismissedByTimeout},
+			{1110, typedef.DiveAlertBatteryLow}, {1115, typedef.DiveAlertApneaSurface}}, nil},
 		{"no alerts", nil, nil},
 	}
 

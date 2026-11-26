@@ -71,9 +71,9 @@ func describeDive(dive Dive) string {
 func describeHighlights(dive Dive) string {
 
 	var text strings.Builder
-	text.WriteString("\nReeflection's dive analysis including checks for safety stop, ascent rate warnings, and descent rate warnings\n")
+	text.WriteString("\nReeflection's dive analysis including checks for safety stop, ascent rate warnings, descent rate warnings, and deco\n")
 
-	stops, ascents, descents := 0, 0, 0
+	stops, ascents, descents, decos := 0, 0, 0, 0
 
 	for _, highlight := range dive.Highlights {
 
@@ -84,6 +84,8 @@ func describeHighlights(dive Dive) string {
 			ascents++
 		case HighlightDescent:
 			descents++
+		case HighlightDeco:
+			decos++
 		}
 
 		// A skipped stop has no time at stop depth, so no times or depths worth showing
@@ -117,8 +119,21 @@ func describeHighlights(dive Dive) string {
 	if descents == 0 {
 		fmt.Fprintf(&text, "- descent: none faster than %.0f m/min\n", descentWarnMMin)
 	}
+	if decos == 0 && hasNDL(dive.Samples) {
+		text.WriteString("- deco: never in deco\n")
+	}
 
 	return text.String()
+}
+
+// Whether the computer logged its no-deco limit, so "never in deco" is something we actually know
+func hasNDL(samples []Sample) bool {
+	for _, sample := range samples {
+		if sample.NDLSeconds != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // Returns a sample of the samples

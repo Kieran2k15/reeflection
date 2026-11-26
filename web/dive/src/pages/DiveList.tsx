@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { deleteDives, listDives, updateDive, type Dive, type DiveChanges, type DiveIssue } from '../api'
+import { deleteDives, listDives, updateDive, type Dive, type DiveChanges, type DiveFlag } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog'
 import LatestDiveCard from '../components/LatestDiveCard'
 import { formatDate, formatDepth, formatDuration, formatTemp, formatTime } from '../format'
 import InlineEdit from '../components/InlineEdit'
-import IssueIcon from '../components/IssueIcon'
+import FlagIcon from '../components/FlagIcon'
 import NotesButton from '../components/NotesButton'
-import { highlightNote, ISSUE_RANK, worstIssue } from '../highlights'
+import { highlightNote, FLAG_RANK, worstFlag } from '../highlights'
 
 // The columns the table can be sorted by
-type SortKey = 'site' | 'date' | 'time' | 'depth' | 'duration' | 'temp' | 'issues'
+type SortKey = 'site' | 'date' | 'time' | 'depth' | 'duration' | 'temp' | 'flags'
 
 // Ascending or descending direction
 type SortDir = 'asc' | 'desc'
@@ -30,8 +30,8 @@ const SORT_COLUMNS: Record<SortKey, {
   depth: { label: 'Max depth', num: true, value: (d) => d.max_depth_m, firstDir: 'desc' },
   duration: { label: 'Duration', num: true, value: (d) => d.duration_seconds, firstDir: 'desc' },
   temp: { label: 'Min temp', num: true, value: (d) => d.min_temp_c, firstDir: 'asc' },
-  // Worst issue first, dives without any last
-  issues: { label: 'Issues', value: (d) => { const worst = worstIssue(d.issues); return worst ? ISSUE_RANK[worst.level] : null }, firstDir: 'desc' },
+  // Worst flag first, dives without any last
+  flags: { label: 'Flags', value: (d) => { const worst = worstFlag(d.flags); return worst ? FLAG_RANK[worst.level] : null }, firstDir: 'desc' },
 }
 
 // Home page: every dive in a table, newest first
@@ -246,7 +246,7 @@ export default function DiveList({ mapsKey, readOnly = false }: { mapsKey: strin
                 <td className="num">{formatDepth(d.max_depth_m)}</td>
                 <td className="num">{formatDuration(d.duration_seconds)}</td>
                 <td className="num">{formatTemp(d.min_temp_c)}</td>
-                <IssuesCell issues={d.issues} />
+                <FlagsCell flags={d.flags} />
                 {!readOnly && (
                   <td className="row-select">
                     <input
@@ -316,21 +316,21 @@ function sortDives(dives: Dive[], key: SortKey, dir: SortDir) {
   })
 }
 
-// One badge per kind of issue, at that kind's worst level, worst first (ex. a red ascent, then a short stop).
+// One badge per kind of flag, at that kind's worst level, worst first (ex. a red ascent, then a short stop).
 // Hovering a badge gives its label
-function IssuesCell({ issues = [] }: { issues?: DiveIssue[] }) {
+function FlagsCell({ flags = [] }: { flags?: DiveFlag[] }) {
 
-  const worstByKind = new Map<DiveIssue['kind'], DiveIssue>()
-  for (const issue of issues) {
-    const seen = worstByKind.get(issue.kind)
-    if (!seen || ISSUE_RANK[issue.level] > ISSUE_RANK[seen.level]) worstByKind.set(issue.kind, issue)
+  const worstByKind = new Map<DiveFlag['kind'], DiveFlag>()
+  for (const flag of flags) {
+    const seen = worstByKind.get(flag.kind)
+    if (!seen || FLAG_RANK[flag.level] > FLAG_RANK[seen.level]) worstByKind.set(flag.kind, flag)
   }
-  const badges = [...worstByKind.values()].sort((a, b) => ISSUE_RANK[b.level] - ISSUE_RANK[a.level])
+  const badges = [...worstByKind.values()].sort((a, b) => FLAG_RANK[b.level] - FLAG_RANK[a.level])
 
   return (
-    <td className="issues-cell">
-      {badges.map((issue) => (
-        <IssueIcon key={issue.kind} kind={issue.kind} level={issue.level} title={highlightNote(issue)} />
+    <td className="flags-cell">
+      {badges.map((flag) => (
+        <FlagIcon key={flag.kind} kind={flag.kind} level={flag.level} title={highlightNote(flag)} />
       ))}
     </td>
   )

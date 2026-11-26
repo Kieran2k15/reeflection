@@ -151,6 +151,35 @@ func fitAlerts(events []*mesgdef.Event, start time.Time) []fitAlert {
 	return alerts
 }
 
+// Garmin dive alerts saved as events
+var fitAlertEvents = map[typedef.DiveAlert]string{
+	typedef.DiveAlertApproachingNdl:            EventApproachingNDL,
+	typedef.DiveAlertNdlReached:                EventNDLReached,
+	typedef.DiveAlertApproachingFirstDecoStop:  EventApproachingFirstDecoStop,
+	typedef.DiveAlertDecoCeilingBroken:         EventDecoCeilingBroken,
+	typedef.DiveAlertDecoStopCleared:           EventDecoStopCleared,
+	typedef.DiveAlertDecoComplete:              EventDecoComplete,
+	typedef.DiveAlertAscentCritical:            EventAscentCritical,
+	typedef.DiveAlertPo2Warn:                   EventPO2Warning,
+	typedef.DiveAlertPo2CritHigh:               EventPO2CriticalHigh,
+	typedef.DiveAlertPo2CritLow:                EventPO2CriticalLow,
+	typedef.DiveAlertCnsWarning:                EventCNSWarning,
+	typedef.DiveAlertCnsCritical:               EventCNSCritical,
+	typedef.DiveAlertOtuWarning:                EventOTUWarning,
+	typedef.DiveAlertOtuCritical:               EventOTUCritical,
+	typedef.DiveAlertGasSwitchPrompted:         EventGasSwitchPrompted,
+	typedef.DiveAlertTimeAlert:                 EventTimeAlarm,
+	typedef.DiveAlertDepthAlert:                EventDepthAlarm,
+	typedef.DiveAlertSetpointSwitchAutoLow:     EventSetpointAutoLow,
+	typedef.DiveAlertSetpointSwitchAutoHigh:    EventSetpointAutoHigh,
+	typedef.DiveAlertSetpointSwitchManualLow:   EventSetpointManualLow,
+	typedef.DiveAlertSetpointSwitchManualHigh:  EventSetpointManualHigh,
+	typedef.DiveAlertAutoSetpointSwitchIgnored: EventSetpointAutoSwitchIgnored,
+	typedef.DiveAlertSwitchedToOpenCircuit:     EventSwitchedToOpenCircuit,
+	typedef.DiveAlertSwitchedToClosedCircuit:   EventSwitchedToClosedCircuit,
+	typedef.DiveAlertPo2CcrDilLow:              EventDiluentPO2Low,
+}
+
 func fitEvents(alerts []fitAlert) []DiveEvent {
 
 	var events []DiveEvent
@@ -181,7 +210,10 @@ func fitEvents(alerts []fitAlert) []DiveEvent {
 			paused = false
 
 		default:
-			continue
+			var ok bool
+			if kind, ok = fitAlertEvents[a.alert]; !ok {
+				continue
+			}
 		}
 
 		events = append(events, DiveEvent{Kind: kind, Seconds: a.seconds})

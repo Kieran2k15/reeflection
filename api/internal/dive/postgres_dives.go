@@ -98,22 +98,22 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID string) ([]Dive, e
 		return nil, err
 	}
 
-	// Get a list of issues from the dives
-	issues, err := s.listDiveIssues(ctx, userID)
+	// Get a list of flags from the dives
+	flags, err := s.listDiveFlags(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 
-	// Attach dive issues to each dive, if they exist
+	// Attach dive flags to each dive, if they exist
 	for i := range dives {
-		dives[i].Issues = issues[dives[i].ID]
+		dives[i].Flags = flags[dives[i].ID]
 	}
 
 	return dives, nil
 }
 
 // Returnining bad highlights (ascent, descent, and skipped safety stops)
-func (s *PostgresStore) listDiveIssues(ctx context.Context, userID string) (map[string][]DiveIssue, error) {
+func (s *PostgresStore) listDiveFlags(ctx context.Context, userID string) (map[string][]DiveFlag, error) {
 
 	rows, err := s.pool.Query(ctx,
 		`SELECT h.dive_id, h.kind, h.level, h.start_s
@@ -123,28 +123,28 @@ func (s *PostgresStore) listDiveIssues(ctx context.Context, userID string) (map[
 		userID)
 
 	if err != nil {
-		return nil, fmt.Errorf("list issues: %w", err)
+		return nil, fmt.Errorf("list flags: %w", err)
 	}
 
-	issues := map[string][]DiveIssue{}
+	flags := map[string][]DiveFlag{}
 
 	defer rows.Close()
 	for rows.Next() {
 
 		var diveID string
-		var issue DiveIssue
-		if err := rows.Scan(&diveID, &issue.Kind, &issue.Level, &issue.StartSeconds); err != nil {
-			return nil, fmt.Errorf("scan issue: %w", err)
+		var flag DiveFlag
+		if err := rows.Scan(&diveID, &flag.Kind, &flag.Level, &flag.StartSeconds); err != nil {
+			return nil, fmt.Errorf("scan flag: %w", err)
 		}
 
-		issues[diveID] = append(issues[diveID], issue)
+		flags[diveID] = append(flags[diveID], flag)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("list issues: %w", err)
+		return nil, fmt.Errorf("list flags: %w", err)
 	}
 
-	return issues, nil
+	return flags, nil
 }
 
 // Returns one of the user's dives, with its samples and highlights.

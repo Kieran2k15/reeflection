@@ -8,6 +8,41 @@ const (
 	EventSafetyStopPaused   = "safety_stop_paused"
 	EventSafetyStopResumed  = "safety_stop_resumed"
 	EventSafetyStopComplete = "safety_stop_complete"
+
+	// No-deco limit and deco
+	EventApproachingNDL           = "approaching_ndl"
+	EventNDLReached               = "ndl_reached"
+	EventApproachingFirstDecoStop = "approaching_first_deco_stop"
+	EventDecoCeilingBroken        = "deco_ceiling_broken"
+	EventDecoStopCleared          = "deco_stop_cleared"
+	EventDecoComplete             = "deco_complete"
+
+	// Ascent
+	EventAscentCritical = "ascent_critical"
+
+	// Oxygen: partial pressure, and exposure (CNS and OTU)
+	EventPO2Warning      = "po2_warning"
+	EventPO2CriticalHigh = "po2_critical_high"
+	EventPO2CriticalLow  = "po2_critical_low"
+	EventCNSWarning      = "cns_warning"
+	EventCNSCritical     = "cns_critical"
+	EventOTUWarning      = "otu_warning"
+	EventOTUCritical     = "otu_critical"
+
+	// Gas switch, and alarms the diver set
+	EventGasSwitchPrompted = "gas_switch_prompted"
+	EventTimeAlarm         = "time_alarm"
+	EventDepthAlarm        = "depth_alarm"
+
+	// Rebreather (CCR): setpoint switches, and changing between closed and open circuit
+	EventSetpointAutoLow           = "setpoint_auto_low"
+	EventSetpointAutoHigh          = "setpoint_auto_high"
+	EventSetpointManualLow         = "setpoint_manual_low"
+	EventSetpointManualHigh        = "setpoint_manual_high"
+	EventSetpointAutoSwitchIgnored = "setpoint_auto_switch_ignored"
+	EventSwitchedToOpenCircuit     = "switched_to_open_circuit"
+	EventSwitchedToClosedCircuit   = "switched_to_closed_circuit"
+	EventDiluentPO2Low             = "diluent_po2_low"
 )
 
 type DiveEvent struct {

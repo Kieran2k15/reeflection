@@ -1,11 +1,8 @@
 import type { ReactElement } from 'react'
-import type { DiveIssue } from '../api'
-
-// Kinds with an icon. deco_stop isn't detected yet (the deco TODO), its icon is ready for when it is
-type IssueKind = DiveIssue['kind'] | 'deco_stop'
+import type { DiveFlag } from '../api'
 
 // The glyph for each kind, in a 16x16 box, drawn in currentColor
-const GLYPHS: Record<IssueKind, ReactElement> = {
+const GLYPHS: Record<DiveFlag['kind'], ReactElement> = {
 
   // Double chevron up
   ascent: <path d="M3 8.5 8 3.5l5 5M3 13 8 8l5 5" />,
@@ -24,7 +21,7 @@ const GLYPHS: Record<IssueKind, ReactElement> = {
   ),
 
   // An arrow pushing up through a hatched ceiling
-  deco_stop: (
+  deco: (
     <>
       <path d="M2 2.5h12M8 14V6M5 9l3-3 3 3" />
       <path d="M4.5 2.5 3 5M8 2.5 6.5 5M11.5 2.5 10 5" strokeWidth={1.2} />
@@ -32,17 +29,17 @@ const GLYPHS: Record<IssueKind, ReactElement> = {
   ),
 }
 
-// A small badge for an issue. The glyph says what (fast ascent, safety stop...),
+// A small badge for a flag. The glyph says what (fast ascent, safety stop...),
 // the badge says how bad: outlined for minor, yellow for warn, red for critical.
 // Used on the dives list, the alerts under the dive chart and its tooltip
-export default function IssueIcon({ kind, level, title }: {
-  kind: IssueKind
-  level: DiveIssue['level']
+export default function FlagIcon({ kind, level, title }: {
+  kind: DiveFlag['kind']
+  level: DiveFlag['level']
   title?: string
 }): ReactElement {
 
   return (
-    <span className={`issue-icon ${level}`} title={title} role="img" aria-label={title}>
+    <span className={`flag-icon ${level}`} title={title} role="img" aria-label={title}>
       <svg viewBox="0 0 16 16" aria-hidden="true">{GLYPHS[kind]}</svg>
     </span>
   )

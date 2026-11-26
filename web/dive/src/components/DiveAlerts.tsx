@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import type { Highlight } from '../highlights'
-import IssueIcon from './IssueIcon'
+import FlagIcon from './FlagIcon'
 
 // Alerts under the dive chart: only the highlights that are a problem (minor, warnings and critical), each with its icon.
 // Fine ones (e.g. a safety stop that was long enough) only show as a band on the chart and in its hover tooltip
@@ -16,7 +16,7 @@ export default function DiveAlerts({ highlights }: { highlights: Highlight[] }):
     <ul className="dive-alerts" aria-label="Alerts">
       {alerts.map((alert, index) => (
         <li key={index} className={alert.level}>
-          <IssueIcon kind={alert.kind} level={alert.level} />
+          <FlagIcon kind={alert.kind} level={alert.level} />
           {alert.note}
         </li>
       ))}

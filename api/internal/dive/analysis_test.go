@@ -23,6 +23,18 @@ func profile(step int, legs ...[2]float64) []Sample {
 	return samples
 }
 
+// Adds the computer's NDL to samples: 0 (in deco) from inDecoFrom seconds up to, not including, inDecoUntil, 10 minutes otherwise
+func withNDL(samples []Sample, inDecoFrom, inDecoUntil int) []Sample {
+	for i := range samples {
+		ndl := 600.0
+		if samples[i].Seconds >= inDecoFrom && samples[i].Seconds < inDecoUntil {
+			ndl = 0
+		}
+		samples[i].NDLSeconds = &ndl
+	}
+	return samples
+}
+
 // Highlights of one kind
 func ofKind(highlights []DiveHighlight, kind string) []DiveHighlight {
 	var out []DiveHighlight
@@ -144,5 +156,44 @@ func TestSeparateAscents(t *testing.T) {
 	got := ofKind(analyzeSamples(samples), HighlightAscent)
 	if len(got) != 2 {
 		t.Fatalf("got %d ascent highlights %+v, want 2", len(got), got)
+	}
+}
+
+func TestDeco(t *testing.T) {
+
+	// 30 m for 25 minutes, then up to 5 m for a stop and to the surface. Samples every 10 s.
+	// Down at 120 s, bottom until 1620 s, at 5 m from 1860 s to 2220 s, surface at 2280 s
+	dive := func() []Sample {
+		return profile(10, [2]float64{30, 120}, [2]float64{30, 1500}, [2]float64{5, 240}, [2]float64{5, 360}, [2]float64{0, 60})
+	}
+
+	tests := []struct {
+		name    string
+		samples []Sample
+		want    []DiveHighlight // kind, level, start and end only
+	}{
+		{"never in deco", withNDL(dive(), -1, -1), nil},
+		{"cleared on the way up", withNDL(dive(), 1300, 1700),
+			[]DiveHighlight{{Kind: HighlightDeco, Level: LevelWarn, StartSeconds: 1300, EndSeconds: 1690}}},
+		{"surfaced still in deco", withNDL(dive(), 1300, 99999),
+			[]DiveHighlight{{Kind: HighlightDeco, Level: LevelCritical, StartSeconds: 1300, EndSeconds: 2260}}},
+		// The first sample, at the surface, has NDL 0 like Shearwater's: not deco
+		{"zero at the surface", withNDL(dive(), 0, 1), nil},
+		{"no NDL logged", dive(), nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ofKind(analyzeSamples(tt.samples), HighlightDeco)
+			if len(got) != len(tt.want) {
+				t.Fatalf("got %+v, want %+v", got, tt.want)
+			}
+			for i, h := range got {
+				w := tt.want[i]
+				if h.Level != w.Level || h.StartSeconds != w.StartSeconds || h.EndSeconds != w.EndSeconds {
+					t.Errorf("highlight %d: got %s %d-%d s, want %s %d-%d s", i, h.Level, h.StartSeconds, h.EndSeconds, w.Level, w.StartSeconds, w.EndSeconds)
+				}
+			}
+		})
 	}
 }

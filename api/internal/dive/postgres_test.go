@@ -515,18 +515,18 @@ func TestPostgresHighlights(t *testing.T) {
 		t.Errorf("dive without highlights: got %+v, %v", without.Highlights, err)
 	}
 
-	// The list flags issues: the fast ascent, and the short (minor) stop, not anything ok
-	issues := list[1].Issues
-	if len(issues) != 2 ||
-		issues[0] != (DiveIssue{Kind: HighlightAscent, Level: LevelWarn, StartSeconds: 60}) ||
-		issues[1] != (DiveIssue{Kind: HighlightSafetyStop, Level: LevelMinor, StartSeconds: 95}) {
-		t.Errorf("list issues: got %+v, want the ascent and the short stop", issues)
+	// The list has the flags: the fast ascent, and the short (minor) stop, not anything ok
+	flags := list[1].Flags
+	if len(flags) != 2 ||
+		flags[0] != (DiveFlag{Kind: HighlightAscent, Level: LevelWarn, StartSeconds: 60}) ||
+		flags[1] != (DiveFlag{Kind: HighlightSafetyStop, Level: LevelMinor, StartSeconds: 95}) {
+		t.Errorf("list flags: got %+v, want the ascent and the short stop", flags)
 	}
-	if len(list[0].Issues) != 0 {
-		t.Errorf("dive without highlights: got issues %+v, want none", list[0].Issues)
+	if len(list[0].Flags) != 0 {
+		t.Errorf("dive without highlights: got flags %+v, want none", list[0].Flags)
 	}
 
-	// An ok stop isn't an issue
+	// An ok stop isn't a flag
 	if _, err := s.UpdateDives(ctx, user, "uploads/test/two.uddf", []Dive{{
 		StartTimeLocal: dives[0].StartTimeLocal, DurationSeconds: dives[0].DurationSeconds, MaxDepthM: dives[0].MaxDepthM,
 		Samples:    dives[0].Samples,
@@ -535,8 +535,8 @@ func TestPostgresHighlights(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, err = s.ListDives(ctx, user)
-	if err != nil || len(list[1].Issues) != 0 {
-		t.Errorf("after an ok stop: got issues %+v, %v; want none", list[1].Issues, err)
+	if err != nil || len(list[1].Flags) != 0 {
+		t.Errorf("after an ok stop: got flags %+v, %v; want none", list[1].Flags, err)
 	}
 }
 
@@ -588,6 +588,32 @@ func TestPostgresEvents(t *testing.T) {
 	after, err := s.GetDive(ctx, user, list[1].ID)
 	if err != nil || len(after.Events) != 1 || after.Events[0] != (DiveEvent{EventSafetyStopPaused, 150}) {
 		t.Errorf("after update: got %+v, %v; want just the pause", after.Events, err)
+	}
+}
+
+// Every kind of event the FIT parser makes is allowed by the database (the CHECK in schema.sql)
+func TestPostgresEventKinds(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	user := testPostgresUser(t, s)
+
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// One of each, a second apart
+	kinds := []string{EventSafetyStopStarted, EventSafetyStopPaused, EventSafetyStopResumed, EventSafetyStopComplete}
+	for _, kind := range fitAlertEvents {
+		kinds = append(kinds, kind)
+	}
+	dives[0].Events = nil
+	for i, kind := range kinds {
+		dives[0].Events = append(dives[0].Events, DiveEvent{kind, i})
+	}
+
+	if err := s.SaveDives(ctx, user, "uploads/test/kinds.uddf", "kinds.uddf", FormatUDDF, dives); err != nil {
+		t.Fatalf("saving every event kind: %v", err)
 	}
 }
 

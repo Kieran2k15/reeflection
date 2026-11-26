@@ -39,7 +39,7 @@ export type Sample = {
 
 // Highlights for the dive
 export type DiveHighlight = {
-  kind: 'safety_stop' | 'ascent' | 'descent'
+  kind: 'safety_stop' | 'ascent' | 'descent' | 'deco'
   level: 'ok' | 'minor' | 'warn' | 'critical'
   start_s: number
   end_s: number
@@ -48,8 +48,8 @@ export type DiveHighlight = {
   max_rate_m_min?: number // ascent / descent only
 }
 
-// A highlight worth flagging on the dives list: anything worse than ok (DiveIssue in analysis.go)
-export type DiveIssue = {
+// A highlight worth flagging on the dives list: anything worse than ok (DiveFlag in analysis.go)
+export type DiveFlag = {
   kind: DiveHighlight['kind']
   level: 'minor' | 'warn' | 'critical'
   start_s: number
@@ -57,7 +57,14 @@ export type DiveIssue = {
 
 // Dive event from computer
 export type DiveEvent = {
-  kind: 'safety_stop_started' | 'safety_stop_paused' | 'safety_stop_resumed' | 'safety_stop_complete'
+  kind:
+    | 'safety_stop_started' | 'safety_stop_paused' | 'safety_stop_resumed' | 'safety_stop_complete'
+    | 'approaching_ndl' | 'ndl_reached' | 'approaching_first_deco_stop' | 'deco_ceiling_broken' | 'deco_stop_cleared' | 'deco_complete'
+    | 'ascent_critical'
+    | 'po2_warning' | 'po2_critical_high' | 'po2_critical_low' | 'cns_warning' | 'cns_critical' | 'otu_warning' | 'otu_critical'
+    | 'gas_switch_prompted' | 'time_alarm' | 'depth_alarm'
+    | 'setpoint_auto_low' | 'setpoint_auto_high' | 'setpoint_manual_low' | 'setpoint_manual_high' | 'setpoint_auto_switch_ignored'
+    | 'switched_to_open_circuit' | 'switched_to_closed_circuit' | 'diluent_po2_low'
   t: number
 }
 
@@ -84,7 +91,7 @@ export type Dive = {
   samples?: Sample[]
   highlights?: DiveHighlight[] // single dive only
   events?: DiveEvent[] // single dive only
-  issues?: DiveIssue[] // dives list only
+  flags?: DiveFlag[] // dives list only
 }
 
 // POST /dive/dives/upload

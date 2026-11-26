@@ -1,7 +1,7 @@
 package dive
 
 // Dive analysis beyond log data.
-// Finds the parts of a dive worth highlighting (safety stop, fast ascents and descents)
+// Finds the parts of a dive worth highlighting (safety stop, fast ascents and descents, deco)
 
 import "math"
 
@@ -10,6 +10,7 @@ const (
 	HighlightSafetyStop = "safety_stop"
 	HighlightAscent     = "ascent"
 	HighlightDescent    = "descent"
+	HighlightDeco       = "deco"
 )
 
 const (
@@ -50,6 +51,9 @@ const (
 	rateMinTravelM = 3.0
 )
 
+// Deco is the computer's no-deco limit at 0 underwater. Deeper than 1 m, so a 0 at the surface (ex. Shearwater's first sample) doesn't count
+const decoMinDepthM = 1.0
+
 // A highlight window, can be various types and alert levels
 type DiveHighlight struct {
 	Kind         string   `json:"kind"`
@@ -61,7 +65,7 @@ type DiveHighlight struct {
 	MaxRateMMin  *float64 `json:"max_rate_m_min,omitempty"` // ascents and descents only
 }
 
-type DiveIssue struct {
+type DiveFlag struct {
 	Kind         string `json:"kind"`
 	Level        string `json:"level"`
 	StartSeconds int    `json:"start_s"`
@@ -78,6 +82,54 @@ func analyzeSamples(samples []Sample) []DiveHighlight {
 
 	highlights = append(highlights, analyzeSamplesForAscents(samples)...)
 	highlights = append(highlights, analyzeSamplesForDescents(samples)...)
+	highlights = append(highlights, analyzeSamplesForDeco(samples)...)
+
+	return highlights
+}
+
+// Stretches the dive computer had the diver in deco. A warning, since recreational dives stay out of deco.
+// Critical when the diver surfaced (or the log ended) still in deco: a missed deco stop
+func analyzeSamplesForDeco(samples []Sample) []DiveHighlight {
+
+	var highlights []DiveHighlight
+	var current *DiveHighlight
+
+	finish := func(surfaced bool) {
+		current.Level = LevelWarn
+		if surfaced {
+			current.Level = LevelCritical
+		}
+		highlights = append(highlights, *current)
+		current = nil
+	}
+
+	for _, sample := range samples {
+
+		underwater := sample.DepthM > decoMinDepthM
+
+		// The computer didn't record its NDL this time
+		if underwater && sample.NDLSeconds == nil {
+			continue
+		}
+
+		if underwater && *sample.NDLSeconds == 0 {
+			if current == nil {
+				current = &DiveHighlight{Kind: HighlightDeco, StartSeconds: sample.Seconds, StartDepthM: sample.DepthM}
+			}
+			current.EndSeconds = sample.Seconds
+			current.EndDepthM = sample.DepthM
+			continue
+		}
+
+		// Out of deco: cleared underwater, or surfaced with it
+		if current != nil {
+			finish(!underwater)
+		}
+	}
+
+	if current != nil {
+		finish(true)
+	}
 
 	return highlights
 }

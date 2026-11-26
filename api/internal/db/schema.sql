@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS sample_tank_pressures (
 -- Windows of interest in the dive profile (ex. safety stop)
 CREATE TABLE IF NOT EXISTS dive_highlights (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
-    kind            text                NOT NULL CHECK (kind IN ('safety_stop', 'ascent', 'descent')),
+    kind            text                NOT NULL CHECK (kind IN ('safety_stop', 'ascent', 'descent', 'deco')),
     level           text                NOT NULL CHECK (level IN ('ok', 'minor', 'warn', 'critical')),
     start_s         int                 NOT NULL,
     end_s           int                 NOT NULL,
@@ -89,13 +89,29 @@ CREATE TABLE IF NOT EXISTS dive_highlights (
     PRIMARY KEY (dive_id, kind, start_s)
 );
 
+-- Adds 'deco' to existing databases. Remove once deployed
+ALTER TABLE dive_highlights DROP CONSTRAINT IF EXISTS dive_highlights_kind_check;
+ALTER TABLE dive_highlights ADD CONSTRAINT dive_highlights_kind_check CHECK (kind IN ('safety_stop', 'ascent', 'descent', 'deco'));
+
 -- Moments the dive computer logged itself (ex. its safety stop countdown starting)
 CREATE TABLE IF NOT EXISTS dive_events (
     dive_id     uuid        NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
     seconds     int         NOT NULL,
-    kind        text        NOT NULL CHECK (kind IN ('safety_stop_started', 'safety_stop_paused', 'safety_stop_resumed', 'safety_stop_complete')),
+    kind        text        NOT NULL,
     PRIMARY KEY (dive_id, seconds, kind)
 );
+
+-- Event kinds, must match events.go. Dropped and added again so a new kind reaches existing databases too
+ALTER TABLE dive_events DROP CONSTRAINT IF EXISTS dive_events_kind_check;
+ALTER TABLE dive_events ADD CONSTRAINT dive_events_kind_check CHECK (kind IN (
+    'safety_stop_started', 'safety_stop_paused', 'safety_stop_resumed', 'safety_stop_complete',
+    'approaching_ndl', 'ndl_reached', 'approaching_first_deco_stop', 'deco_ceiling_broken', 'deco_stop_cleared', 'deco_complete',
+    'ascent_critical',
+    'po2_warning', 'po2_critical_high', 'po2_critical_low', 'cns_warning', 'cns_critical', 'otu_warning', 'otu_critical',
+    'gas_switch_prompted', 'time_alarm', 'depth_alarm',
+    'setpoint_auto_low', 'setpoint_auto_high', 'setpoint_manual_low', 'setpoint_manual_high', 'setpoint_auto_switch_ignored',
+    'switched_to_open_circuit', 'switched_to_closed_circuit', 'diluent_po2_low'
+));
 
 CREATE TABLE IF NOT EXISTS dive_reflections (
     dive_id     uuid        PRIMARY KEY REFERENCES dives (id) ON DELETE CASCADE,

@@ -75,11 +75,11 @@ func (f *fakeStore) ListDives(ctx context.Context, userID string) ([]Dive, error
 			d := fd.Dive
 			d.Samples = nil // the list doesn't include samples
 
-			// ...or highlights, just the ones worse than ok as issues, like PostgresStore.ListDives
-			d.Issues = nil
+			// ...or highlights, just the ones worse than ok as flags, like PostgresStore.ListDives
+			d.Flags = nil
 			for _, h := range d.Highlights {
 				if h.Level != LevelOK {
-					d.Issues = append(d.Issues, DiveIssue{Kind: h.Kind, Level: h.Level, StartSeconds: h.StartSeconds})
+					d.Flags = append(d.Flags, DiveFlag{Kind: h.Kind, Level: h.Level, StartSeconds: h.StartSeconds})
 				}
 			}
 			d.Highlights = nil
