@@ -76,10 +76,13 @@ export type Dive = {
   start_time_utc: string | null
   utc_offset_s: number | null
   duration_seconds: number
+  surface_interval_s: number | null // since the previous dive, from the dive computer
   max_depth_m: number
   min_temp_c: number | null
   format: string
   filename: string
+  water_type: string | null // the dive computer's setting: fresh, salt, en13319 or custom
+  water_density: number | null // kg/m³, the number behind the setting
   start_latitude: number | null
   start_longitude: number | null
   end_latitude: number | null

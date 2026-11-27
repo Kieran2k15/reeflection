@@ -42,6 +42,9 @@ func TestParseFITNDLAndPPO2(t *testing.T) {
 	if dives[0].WaterType == nil || *dives[0].WaterType != "salt" {
 		t.Errorf("water type %v, want salt", derefString(dives[0].WaterType))
 	}
+	if dives[0].WaterDensity == nil || *dives[0].WaterDensity != 1025 {
+		t.Errorf("water density %v, want 1025", dives[0].WaterDensity)
+	}
 	if dives[0].SurfaceIntervalSeconds == nil || *dives[0].SurfaceIntervalSeconds != 3183 {
 		t.Errorf("surface interval %v s, want 3183", dives[0].SurfaceIntervalSeconds)
 	}

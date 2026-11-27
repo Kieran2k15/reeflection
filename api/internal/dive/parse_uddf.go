@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -26,12 +27,19 @@ type uddfLink struct {
 	Ref string `xml:"ref,attr"`
 }
 
+type uddfProfile struct {
+	ID      string   `xml:"id,attr"`
+	Density *float64 `xml:"density"` // Water density in kg/m³. Shearwater: 1000 fresh, 1020 EN13319, 1030 salt
+}
+
 type uddfFile struct {
-	Sites []uddfFileSite `xml:"divesite>site"`
-	Dives []struct {
-		DateTime  string     `xml:"informationbeforedive>datetime"`
-		Links     []uddfLink `xml:"informationbeforedive>link"`
-		Waypoints []struct {
+	Sites    []uddfFileSite `xml:"divesite>site"`
+	Profiles []uddfProfile  `xml:"tablegeneration>calculateprofile>profile"`
+	Dives    []struct {
+		DateTime        string     `xml:"informationbeforedive>datetime"`
+		Links           []uddfLink `xml:"informationbeforedive>link"`
+		SurfaceInterval *float64   `xml:"informationbeforedive>surfaceintervalbeforedive>passedtime"` // seconds since the previous dive
+		Waypoints       []struct {
 			Depth          float64            `xml:"depth"`         // meters
 			DiveTime       float64            `xml:"divetime"`      // seconds
 			Temperature    *float64           `xml:"temperature"`   // Kelvin
@@ -56,6 +64,11 @@ func parseUDDF(data []byte) ([]Dive, error) {
 		sitesByID[site.ID] = site
 	}
 
+	profilesByID := map[string]uddfProfile{}
+	for _, profile := range f.Profiles {
+		profilesByID[profile.ID] = profile
+	}
+
 	var dives []Dive
 	for i, ud := range f.Dives {
 
@@ -71,12 +84,20 @@ func parseUDDF(data []byte) ([]Dive, error) {
 		// UDDF just has a single coordinate, not a start and end like FIT does.
 		// Assuming that this is the start of the dive, not the end
 		for _, link := range ud.Links {
-			site, found := sitesByID[link.Ref]
-			if found {
+			site, siteFound := sitesByID[link.Ref]
+			if siteFound {
 				d.StartLatitude = site.Latitude
 				d.StartLongitude = site.Longitude
 				d.SiteName = nameFromFile(site.Name)
 				d.Location = nameFromFile(site.Location)
+			}
+
+			// The water setting, from the density the dive was calculated with
+			profile, profileFound := profilesByID[link.Ref]
+			if profileFound && profile.Density != nil {
+				waterType := uddfWaterType(*profile.Density)
+				d.WaterType = &waterType
+				d.WaterDensity = profile.Density
 			}
 		}
 
@@ -109,12 +130,22 @@ func parseUDDF(data []byte) ([]Dive, error) {
 			d.Samples = append(d.Samples, s)
 		}
 
+		// Get deco start and end times from samples
+		// UDFF doesn't log events like Garmin FIT
+		d.Events = ndlEvents(d.Samples)
+
 		if len(d.Samples) == 0 {
 			return nil, fmt.Errorf("dive %d: no samples", i+1)
 		}
 
 		if d.DurationSeconds == 0 {
 			d.DurationSeconds = d.Samples[len(d.Samples)-1].Seconds
+		}
+
+		// Seconds since the previous dive
+		if ud.SurfaceInterval != nil && *ud.SurfaceInterval > 0 {
+			seconds := int(math.Round(*ud.SurfaceInterval))
+			d.SurfaceIntervalSeconds = &seconds
 		}
 
 		summarize(&d)
@@ -145,4 +176,18 @@ func parseUDDFTime(s string) (LocalTime, error) {
 	}
 
 	return LocalTime{}, fmt.Errorf("bad dive date %q", s)
+}
+
+// Water density (kg/m³) to the same names Garmin uses: Shearwater's fresh, EN13319 and salt settings, or custom for anything else
+func uddfWaterType(density float64) string {
+	switch density {
+	case 1000:
+		return "fresh"
+	case 1020:
+		return "en13319"
+	case 1030:
+		return "salt"
+	default:
+		return "custom"
+	}
 }

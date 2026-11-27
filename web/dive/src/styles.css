@@ -495,7 +495,7 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.stats > div { padding: 14px 16px; border-left: 1px solid var(--border); }
+.stats > div { padding: 14px 12px; border-left: 1px solid var(--border); }
 .stats > div:first-child { border-left: 0; }
 .stats dt { font-size: 13px; color: var(--muted); }
 .stats dd { margin: 2px 0 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -503,6 +503,11 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .stats .warn-text { color: var(--warn); }
 .stats .danger-text { color: var(--error); }
 .stats .ok-text { color: var(--ok); }
+
+/* Latest dive panel: the number on top and its label under it, like the Stats page tiles.
+   order moves the dd up on screen only, the dt stays first for screen readers */
+.latest-dive-panel .stats > div { display: flex; flex-direction: column; }
+.latest-dive-panel .stats dd { order: -1; margin: 0 0 2px; }
 
 /* Stats page: sections of tiles. Each grid fits as many tiles as the width allows, so new stats need no CSS */
 .stat-sections { display: flex; flex-direction: column; gap: 28px; }

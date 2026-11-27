@@ -31,14 +31,37 @@ export function formatTemp(celsius: number | null | undefined) {
   return celsius == null ? 'Unknown' : `${Math.round(celsius)} °C`
 }
 
+// "1025 kg/m³"
+export function formatDensity(kgPerCubicMetre: number) {
+  return `${Math.round(kgPerCubicMetre)} kg/m³`
+}
+
+// The dive computer's water setting: "Salt", "Fresh", "EN13319" (the EU standard's in-between density),
+// or the density itself for a custom setting ("Custom" if it's missing). "Unknown" when the log doesn't say
+export function formatWaterType(waterType: string | null, density: number | null = null) {
+  switch (waterType) {
+    case 'salt':
+      return 'Salt'
+    case 'fresh':
+      return 'Fresh'
+    case 'en13319':
+      return 'EN13319'
+    case 'custom':
+      return density === null ? 'Custom' : formatDensity(density)
+    default:
+      return 'Unknown'
+  }
+}
+
 // "12 h 40 min"
 export function formatHours(seconds: number) {
   const minutes = Math.round(seconds / 60)
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
-// The parts of a length of time, biggest first, ex. [[3, 'd'], [4, 'h'], [12, 'm']].
-// Starts at the first part that isn't 0: [[2, 'h'], [10, 'm']], or [[45, 'm']]
+// The parts of a length of time, biggest first, ex. [[3, 'd'], [4, 'h'], [12, 'min']].
+// Starts at the first part that isn't 0: [[2, 'h'], [10, 'min']], or [[45, 'min']].
+// Minutes are 'min', since 'm' is metres everywhere else
 export function durationParts(seconds: number): [number, string][] {
 
   // Round to the nearest minute
@@ -49,17 +72,17 @@ export function durationParts(seconds: number): [number, string][] {
   const remainderMinutes = minutes % 60
 
   if (days > 0) {
-    return [[days, 'd'], [remainderHours, 'h'], [remainderMinutes, 'm']]
+    return [[days, 'd'], [remainderHours, 'h'], [remainderMinutes, 'min']]
   } else if (remainderHours > 0) {
-    return [[remainderHours, 'h'], [remainderMinutes, 'm']]
+    return [[remainderHours, 'h'], [remainderMinutes, 'min']]
   } else {
-    return [[remainderMinutes, 'm']]
+    return [[remainderMinutes, 'min']]
   }
 }
 
-// "45 m", "2 h 10 m", "3 d 4 h 12 m"
-export function formatDays(seconds: number) {
-  return durationParts(seconds).map(([count, unit]) => `${count} ${unit}`).join(' ')
+// "45 min", "2 h 10 min", "3 d 4 h 12 min". parts keeps only the biggest ones, ex. 2 gives "3 d 4 h"
+export function formatDays(seconds: number, parts = 3) {
+  return durationParts(seconds).slice(0, parts).map(([count, unit]) => `${count} ${unit}`).join(' ')
 }
 
 // Split the username and return the first word

@@ -47,7 +47,7 @@ export default function LatestDivePanel() {
 
   return (
 
-    <section className="panel">
+    <section className="panel latest-dive-panel">
       <div className="panel-head">
         <div>
 

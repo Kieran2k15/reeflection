@@ -1,6 +1,8 @@
 package dive
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -63,5 +65,80 @@ func TestParseUDDF(t *testing.T) {
 	second := dives[1]
 	if second.MinTempC != nil || second.DurationSeconds != 90 || second.MaxDepthM != 5 {
 		t.Errorf("got min temp %v, duration %d, max depth %v", second.MinTempC, second.DurationSeconds, second.MaxDepthM)
+	}
+}
+
+// Each dive gets the water setting of the profile it links to, and its own surface interval.
+// The second dive has no profile link or interval, so neither is set
+func TestParseUDDFWaterAndInterval(t *testing.T) {
+
+	data := []byte(`<?xml version="1.0" encoding="utf-8"?>
+<uddf version="3.2.0" xmlns="http://www.streit.cc/uddf/3.2/">
+  <profiledata>
+    <repetitiongroup>
+      <dive id="salty">
+        <informationbeforedive>
+          <link ref="profile_salt" />
+          <datetime>2026-06-22T10:00:00Z</datetime>
+          <surfaceintervalbeforedive><passedtime>3600</passedtime></surfaceintervalbeforedive>
+        </informationbeforedive>
+        <samples><waypoint><depth>0</depth><divetime>0</divetime></waypoint><waypoint><depth>10</depth><divetime>60</divetime></waypoint></samples>
+      </dive>
+      <dive id="unknown">
+        <informationbeforedive><datetime>2026-06-22T14:00:00Z</datetime></informationbeforedive>
+        <samples><waypoint><depth>0</depth><divetime>0</divetime></waypoint><waypoint><depth>10</depth><divetime>60</divetime></waypoint></samples>
+      </dive>
+    </repetitiongroup>
+  </profiledata>
+  <tablegeneration>
+    <calculateprofile>
+      <profile id="profile_fresh"><density>1000</density></profile>
+      <profile id="profile_salt"><density>1030</density></profile>
+    </calculateprofile>
+  </tablegeneration>
+</uddf>`)
+
+	dives, err := ParseFile(FormatUDDF, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := derefString(dives[0].WaterType); got != "salt" || dives[0].WaterDensity == nil || *dives[0].WaterDensity != 1030 {
+		t.Errorf("first dive water: got %v, %v kg/m³, want salt, 1030 (its own profile, not the first in the file)", got, deref(dives[0].WaterDensity))
+	}
+	if dives[0].SurfaceIntervalSeconds == nil || *dives[0].SurfaceIntervalSeconds != 3600 {
+		t.Errorf("first dive interval: got %v, want 3600", dives[0].SurfaceIntervalSeconds)
+	}
+	if dives[1].WaterType != nil || dives[1].WaterDensity != nil || dives[1].SurfaceIntervalSeconds != nil {
+		t.Errorf("second dive: got %v and %v, want neither", derefString(dives[1].WaterType), dives[1].SurfaceIntervalSeconds)
+	}
+}
+
+// A real Shearwater export: set to salt water, 45 hours after the previous dive
+func TestParseUDDFWaterAndIntervalRealFile(t *testing.T) {
+
+	data, err := os.ReadFile(filepath.Join("testdata", "Peregrine TX[9FF9BEC7]#132 2026-6-22 10-28-23.uddf"))
+	if err != nil {
+		t.Skip("Shearwater test file not present")
+	}
+
+	dives, err := ParseFile(FormatUDDF, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := derefString(dives[0].WaterType); got != "salt" {
+		t.Errorf("water: got %v, want salt", got)
+	}
+	if dives[0].SurfaceIntervalSeconds == nil || *dives[0].SurfaceIntervalSeconds != 163740 {
+		t.Errorf("interval: got %v, want 163740", dives[0].SurfaceIntervalSeconds)
+	}
+}
+
+func TestUDDFWaterType(t *testing.T) {
+	for density, want := range map[float64]string{1000: "fresh", 1020: "en13319", 1030: "salt", 1025: "custom"} {
+		if got := uddfWaterType(density); got != want {
+			t.Errorf("uddfWaterType(%v) = %q, want %q", density, got, want)
+		}
 	}
 }

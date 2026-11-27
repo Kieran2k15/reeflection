@@ -55,6 +55,7 @@ ALTER TABLE dives ADD COLUMN IF NOT EXISTS location text;
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS dive_notes text;
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS water_type text;
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS surface_interval_seconds int;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS water_density double precision;
 
 CREATE TABLE IF NOT EXISTS samples (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,

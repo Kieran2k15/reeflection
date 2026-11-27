@@ -216,3 +216,48 @@ func TestDecoTwice(t *testing.T) {
 		t.Errorf("got %+v, want a warn at 1300-1490 s and a critical at 1800-2260 s", got)
 	}
 }
+
+// The deco events match the highlight: one start and one end per stretch, nothing at the surface
+func TestNDLEvents(t *testing.T) {
+
+	// Same dive as TestDeco: 30 m, a stop at 5 m, surface at 2280 s
+	dive := func() []Sample {
+		return profile(10, [2]float64{30, 120}, [2]float64{30, 1500}, [2]float64{5, 240}, [2]float64{5, 360}, [2]float64{0, 60})
+	}
+
+	// In deco twice: cleared at 1500 s, then again from 1800 s to the surface
+	twice := withNDL(dive(), 1300, 1500)
+	for i := range twice {
+		if twice[i].Seconds >= 1800 {
+			zero := 0.0
+			twice[i].NDLSeconds = &zero
+		}
+	}
+
+	tests := []struct {
+		name    string
+		samples []Sample
+		want    []DiveEvent
+	}{
+		{"never in deco", withNDL(dive(), -1, -1), nil},
+		{"cleared on the way up", withNDL(dive(), 1300, 1700), []DiveEvent{{EventNDLReached, 1300}, {EventDecoComplete, 1700}}},
+		{"surfaced still in deco", withNDL(dive(), 1300, 99999), []DiveEvent{{EventNDLReached, 1300}}},
+		{"zero at the surface", withNDL(dive(), 0, 1), nil},
+		{"no NDL logged", dive(), nil},
+		{"twice", twice, []DiveEvent{{EventNDLReached, 1300}, {EventDecoComplete, 1500}, {EventNDLReached, 1800}}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ndlEvents(tt.samples)
+			if len(got) != len(tt.want) {
+				t.Fatalf("got %+v, want %+v", got, tt.want)
+			}
+			for i := range got {
+				if got[i] != tt.want[i] {
+					t.Errorf("event %d: got %+v, want %+v", i, got[i], tt.want[i])
+				}
+			}
+		})
+	}
+}

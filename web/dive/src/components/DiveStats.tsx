@@ -1,5 +1,5 @@
 import type { Dive } from '../api'
-import { formatDepth, formatDuration, formatTemp } from '../format'
+import { formatDays, formatDensity, formatDepth, formatDuration, formatTemp, formatWaterType } from '../format'
 import SafetyStopStat from './SafetyStopStat'
 
 // Small block that displays basic dive information for a particular dive.
@@ -27,10 +27,21 @@ export default function DiveStats({ dive, showSafetyStop = false }: { dive: Dive
         <dd>{formatDuration(dive.duration_seconds)}</dd>
       </div>
       <div>
+        <dt>Surface interval</dt>
+        <dd>{dive.surface_interval_s === null ? 'Unknown' : formatDays(dive.surface_interval_s, 2)}</dd>
+      </div>
+      <div>
         <dt>Min temp</dt>
         <dd>{formatTemp(dive.min_temp_c)}</dd>
       </div>
       {showSafetyStop && samples.length > 1 && <SafetyStopStat dive={dive} />}
+      <div>
+        <dt>Water type</dt>
+        {/* Hovering shows the density behind the setting, ex. Garmin's salt is 1025, Shearwater's 1030 */}
+        <dd title={dive.water_density === null ? undefined : formatDensity(dive.water_density)}>
+          {formatWaterType(dive.water_type, dive.water_density)}
+        </dd>
+      </div>
     </dl>
   )
 }

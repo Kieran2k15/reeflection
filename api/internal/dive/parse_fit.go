@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/muktihari/fit/decoder"
@@ -75,7 +76,7 @@ func parseFIT(data []byte) ([]Dive, error) {
 	d.StartLatitude, d.StartLongitude = fitStartPosition(activity)
 	d.EndLatitude, d.EndLongitude = fitEndPosition(activity)
 
-	d.WaterType = fitWaterType(activity)
+	d.WaterType, d.WaterDensity = fitWaterSettings(activity)
 	d.SurfaceIntervalSeconds = fitSurfaceInterval(activity)
 
 	// Parse events from FIT file
@@ -131,10 +132,10 @@ func fitUTCOffset(activity *filedef.Activity) *int {
 	return &offset
 }
 
-// The computer water setting
+// The computer water setting, and its density in kg/m³
 // Could be fresh, salt, en13319 or custom
 // Comes from UnrelatedMessages
-func fitWaterType(activity *filedef.Activity) *string {
+func fitWaterSettings(activity *filedef.Activity) (*string, *float64) {
 
 	for i := range activity.UnrelatedMessages {
 
@@ -144,15 +145,22 @@ func fitWaterType(activity *filedef.Activity) *string {
 		}
 
 		settings := mesgdef.NewDiveSettings(msg)
-		if settings.WaterType == typedef.WaterTypeInvalid {
-			return nil
+
+		var water *string
+		if settings.WaterType != typedef.WaterTypeInvalid {
+			name := settings.WaterType.String()
+			water = &name
 		}
 
-		water := settings.WaterType.String()
-		return &water
+		var density *float64
+		if math.Float32bits(settings.WaterDensity) != basetype.Float32Invalid {
+			density = ptr(float64(settings.WaterDensity))
+		}
+
+		return water, density
 	}
 
-	return nil
+	return nil, nil
 }
 
 // Seconds since the end of the previous dive on the watch

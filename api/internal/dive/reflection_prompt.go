@@ -38,6 +38,20 @@ func describeDive(dive Dive) string {
 		fmt.Fprintf(&text, "End Location: %.4f, %.4f\n", *dive.EndLatitude, *dive.EndLongitude)
 	}
 
+	// The area, ex. "Quintana Roo, Mexico"
+	if dive.Location != nil {
+		fmt.Fprintf(&text, "Area: %s\n", *dive.Location)
+	}
+
+	// The computer's water setting, which its depths are worked out with
+	if dive.WaterType != nil {
+		fmt.Fprintf(&text, "Dive computer water setting: %s", *dive.WaterType)
+		if dive.WaterDensity != nil {
+			fmt.Fprintf(&text, " (%.0f kg/m³)", *dive.WaterDensity)
+		}
+		text.WriteString("\n")
+	}
+
 	// The diver's own notes, if any
 	if dive.DiveNotes != nil {
 		fmt.Fprintf(&text, "\nDiver's notes:\n%s\n", *dive.DiveNotes)
