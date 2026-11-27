@@ -33,14 +33,16 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 		err := tx.QueryRow(ctx,
 			`INSERT INTO dives (user_id, file_key, file_dive_index, filename, format,
 			                    start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, 
-								max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+								max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location,
+								water_type, surface_interval_seconds)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 			 ON CONFLICT (user_id, file_key, file_dive_index) DO NOTHING
 			 RETURNING id`,
 			userID, fileKey, i, filename, string(format),
 			d.StartTimeUTC, d.UTCOffsetS, d.StartTimeLocal.Time,
 			d.DurationSeconds, d.MaxDepthM, d.MinTempC, d.StartLatitude,
-			d.StartLongitude, d.EndLatitude, d.EndLongitude, d.SiteName, d.Location).Scan(&diveID)
+			d.StartLongitude, d.EndLatitude, d.EndLongitude, d.SiteName, d.Location,
+			d.WaterType, d.SurfaceIntervalSeconds).Scan(&diveID)
 
 		// Already saved, its samples are too
 		if errors.Is(err, pgx.ErrNoRows) {

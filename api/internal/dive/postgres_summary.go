@@ -40,6 +40,43 @@ const (
 
 	totalDivesYearQuery = `SELECT count(*) FILTER (WHERE start_time_local >= $2)
 		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
+
+	// The water setting on the dive computer
+	// Custom isn't counted currently
+	waterTypeQuery = `SELECT count(*) FILTER (WHERE water_type = 'salt'),
+		count(*) FILTER (WHERE water_type = 'fresh'),
+		count(*) FILTER (WHERE water_type = 'en13319')
+		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
+
+	shortestSurfaceIntervalQuery = `SELECT id, surface_interval_seconds FROM dives
+		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND surface_interval_seconds > 0
+		ORDER BY surface_interval_seconds ASC, start_time_local DESC LIMIT 1`
+
+	longestSurfaceIntervalQuery = `SELECT id, surface_interval_seconds FROM dives
+		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND surface_interval_seconds > 0
+		ORDER BY surface_interval_seconds DESC, start_time_local DESC LIMIT 1`
+
+	// Counts of dives by their highlights.
+	// A dive only has a safety stop highlight if it needed a stop
+	safetyQuery = `SELECT
+		count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM dive_highlights h WHERE h.dive_id = d.id AND h.level IN ('warn', 'critical'))),
+		count(*) FILTER (WHERE EXISTS (SELECT 1 FROM dive_highlights h WHERE h.dive_id = d.id AND h.kind = 'safety_stop')),
+		count(*) FILTER (WHERE EXISTS (SELECT 1 FROM dive_highlights h WHERE h.dive_id = d.id AND h.kind = 'safety_stop' AND h.level IN ('warn', 'critical'))),
+		count(*) FILTER (WHERE EXISTS (SELECT 1 FROM dive_highlights h WHERE h.dive_id = d.id AND h.kind = 'safety_stop' AND h.level = 'minor')),
+		count(*) FILTER (WHERE EXISTS (SELECT 1 FROM dive_highlights h WHERE h.dive_id = d.id AND h.kind = 'ascent' AND h.level IN ('warn', 'critical')))
+		FROM dives d WHERE d.user_id = $1 AND d.deleted_at IS NULL AND NOT d.exclude_from_stats`
+
+	// The country is the part after the last comma ("Quintana Roo, Mexico"), or the whole text if there's none ("Egypt").
+	// A region is a whole "Region, Country"
+	placesQuery = `SELECT
+		count(DISTINCT lower(trim(substring(location from '[^,]*$')))),
+		count(DISTINCT lower(trim(location))) FILTER (WHERE location LIKE '%,%')
+		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND location IS NOT NULL`
+
+	totalDecoDivesQuery = `SELECT count(*)
+		FROM dives d
+		WHERE d.user_id = $1 AND d.deleted_at IS NULL AND NOT d.exclude_from_stats
+		AND EXISTS (SELECT 1 FROM dive_highlights h WHERE h.dive_id = d.id AND h.kind = 'deco')`
 )
 
 func (s *PostgresStore) GetSummary(ctx context.Context, userID string) (DiveSummary, error) {
@@ -54,6 +91,42 @@ func (s *PostgresStore) GetSummary(ctx context.Context, userID string) (DiveSumm
 
 	if err != nil {
 		return DiveSummary{}, fmt.Errorf("summary totals: %w", err)
+	}
+
+	// Total number of deco dives
+	err = s.pool.QueryRow(ctx,
+		totalDecoDivesQuery,
+		userID).Scan(&summary.TotalDecoDives)
+
+	if err != nil {
+		return DiveSummary{}, fmt.Errorf("deco dives totals: %w", err)
+	}
+
+	// Clean dives, safety stops and fast ascents
+	err = s.pool.QueryRow(ctx,
+		safetyQuery,
+		userID).Scan(&summary.CleanDives, &summary.StopNeededDives, &summary.MissedStopDives, &summary.ShortStopDives, &summary.FastAscentDives)
+
+	if err != nil {
+		return DiveSummary{}, fmt.Errorf("safety totals: %w", err)
+	}
+
+	// Countries and regions
+	err = s.pool.QueryRow(ctx,
+		placesQuery,
+		userID).Scan(&summary.Countries, &summary.Regions)
+
+	if err != nil {
+		return DiveSummary{}, fmt.Errorf("places totals: %w", err)
+	}
+
+	// Dives by the computer's water setting
+	err = s.pool.QueryRow(ctx,
+		waterTypeQuery,
+		userID).Scan(&summary.SaltWaterDives, &summary.FreshWaterDives, &summary.EN13319WaterDives)
+
+	if err != nil {
+		return DiveSummary{}, fmt.Errorf("water type totals: %w", err)
 	}
 
 	// Total number of dives at or below 30m
@@ -97,6 +170,16 @@ func (s *PostgresStore) GetSummary(ctx context.Context, userID string) (DiveSumm
 	// Warmest dive (of the coldest points)
 	if summary.Warmest, err = s.getRecord(ctx, warmestDiveQuery, userID); err != nil {
 		return DiveSummary{}, fmt.Errorf("warmest dive: %w", err)
+	}
+
+	// Shortest surface interval before a dive
+	if summary.ShortestSurfaceInterval, err = s.getRecord(ctx, shortestSurfaceIntervalQuery, userID); err != nil {
+		return DiveSummary{}, fmt.Errorf("shortest surface interval: %w", err)
+	}
+
+	// Longest surface interval before a dive
+	if summary.LongestSurfaceInterval, err = s.getRecord(ctx, longestSurfaceIntervalQuery, userID); err != nil {
+		return DiveSummary{}, fmt.Errorf("longest surface interval: %w", err)
 	}
 
 	return summary, nil

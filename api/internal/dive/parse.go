@@ -13,27 +13,29 @@ import (
 )
 
 type Dive struct {
-	ID               string          `json:"id"`
-	StartTimeUTC     *time.Time      `json:"start_time_utc"`
-	UTCOffsetS       *int            `json:"utc_offset_s"`
-	StartTimeLocal   LocalTime       `json:"start_time_local"`
-	DurationSeconds  int             `json:"duration_seconds"`
-	MaxDepthM        float64         `json:"max_depth_m"`
-	MinTempC         *float64        `json:"min_temp_c"`
-	Format           Format          `json:"format"`
-	Filename         string          `json:"filename"`
-	StartLatitude    *float64        `json:"start_latitude"`
-	StartLongitude   *float64        `json:"start_longitude"`
-	EndLatitude      *float64        `json:"end_latitude"`
-	EndLongitude     *float64        `json:"end_longitude"`
-	SiteName         *string         `json:"site_name"`
-	Location         *string         `json:"location"`
-	ExcludeFromStats bool            `json:"exclude_from_stats"`
-	DiveNotes        *string         `json:"dive_notes"`
-	Samples          []Sample        `json:"samples,omitempty"`
-	Highlights       []DiveHighlight `json:"highlights,omitempty"`
-	Events           []DiveEvent     `json:"events,omitempty"`
-	Flags            []DiveFlag      `json:"flags,omitempty"`
+	ID                     string          `json:"id"`
+	StartTimeUTC           *time.Time      `json:"start_time_utc"`
+	UTCOffsetS             *int            `json:"utc_offset_s"`
+	StartTimeLocal         LocalTime       `json:"start_time_local"`
+	DurationSeconds        int             `json:"duration_seconds"`
+	MaxDepthM              float64         `json:"max_depth_m"`
+	MinTempC               *float64        `json:"min_temp_c"`
+	Format                 Format          `json:"format"`
+	Filename               string          `json:"filename"`
+	StartLatitude          *float64        `json:"start_latitude"`
+	StartLongitude         *float64        `json:"start_longitude"`
+	EndLatitude            *float64        `json:"end_latitude"`
+	EndLongitude           *float64        `json:"end_longitude"`
+	SiteName               *string         `json:"site_name"`
+	Location               *string         `json:"location"`
+	ExcludeFromStats       bool            `json:"exclude_from_stats"`
+	DiveNotes              *string         `json:"dive_notes"`
+	WaterType              *string         `json:"water_type"`         // fresh, salt, en13319 or custom
+	SurfaceIntervalSeconds *int            `json:"surface_interval_s"` // since the end of the previous dive
+	Samples                []Sample        `json:"samples,omitempty"`
+	Highlights             []DiveHighlight `json:"highlights,omitempty"`
+	Events                 []DiveEvent     `json:"events,omitempty"`
+	Flags                  []DiveFlag      `json:"flags,omitempty"`
 }
 
 type LocalTime struct{ time.Time }

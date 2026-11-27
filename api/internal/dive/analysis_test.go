@@ -197,3 +197,22 @@ func TestDeco(t *testing.T) {
 		})
 	}
 }
+
+// Two separate stretches in deco: each its own highlight. The first cleared, the second was still owed at the surface
+func TestDecoTwice(t *testing.T) {
+
+	samples := withNDL(profile(10, [2]float64{30, 120}, [2]float64{30, 1500}, [2]float64{5, 240}, [2]float64{5, 360}, [2]float64{0, 60}), 1300, 1500)
+	for i := range samples {
+		if samples[i].Seconds >= 1800 {
+			zero := 0.0
+			samples[i].NDLSeconds = &zero
+		}
+	}
+
+	got := ofKind(analyzeSamples(samples), HighlightDeco)
+	if len(got) != 2 ||
+		got[0].Level != LevelWarn || got[0].StartSeconds != 1300 || got[0].EndSeconds != 1490 ||
+		got[1].Level != LevelCritical || got[1].StartSeconds != 1800 || got[1].EndSeconds != 2260 {
+		t.Errorf("got %+v, want a warn at 1300-1490 s and a critical at 1800-2260 s", got)
+	}
+}

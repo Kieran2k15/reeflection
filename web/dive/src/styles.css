@@ -28,7 +28,7 @@
   --chart-pressure: #5b4bc4;  /* blueish */
   --chart-ppo2: #b0306a;      /* pinkish */
   --chart-ndl: #4d7a12;       /* greenish */
-  --temp-cold: #1d6fb8;       /* coldest dive on the Summary page: blue */
+  --temp-cold: #1d6fb8;       /* coldest dive on the Stats page: blue */
   --temp-warm: #c4320a;       /* warmest: red */
   --chart-highlight-ok: rgba(21, 127, 60, 0.12);      /* highlight bands (highlights.ts): green, like --ok */
   --chart-highlight-minor: rgba(148, 98, 0, 0.08);    /* faint amber */
@@ -504,23 +504,33 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .stats .danger-text { color: var(--error); }
 .stats .ok-text { color: var(--ok); }
 
-/* Summary page totals: eight stats in two rows of four, totals then depth and records (the base .stats is one row) */
-.stats-totals { grid-template-columns: repeat(4, 1fr); grid-auto-flow: row; }
+/* Stats page: sections of tiles. Each grid fits as many tiles as the width allows, so new stats need no CSS */
+.stat-sections { display: flex; flex-direction: column; gap: 28px; }
+.stat-section { display: flex; flex-direction: column; gap: 10px; }
+.stat-section h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.stat-grid { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 
-/* Number first, label underneath as a subtitle. column-reverse flips the dt/dd order on screen only */
-.stats-totals > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
-.stats-totals dd { margin: 0 0 2px; }
-.stats-totals > div:nth-child(5) { border-left: 0; }
-.stats-totals > div:nth-child(n + 5) { border-top: 1px solid var(--border); }
+/* The number on top, then what it is. order moves the dd up on screen only, the dt stays first for screen readers */
+.stat-tile { display: flex; flex-direction: column; gap: 2px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.stat-tile dd { order: -1; margin: 0; font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stat-tile dt { font-size: 14px; color: var(--muted); }
+.stat-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 
-/* Records (deepest, longest, coldest, warmest): smaller and in the normal text colour, so the totals lead */
-.stats .record dd { font-size: 16px; font-weight: 500; }
-.stats .record a { color: inherit; text-decoration: none; }
-.stats .record a:hover { text-decoration: underline; }
+/* A value in parts, ex. "12 salt  3 fresh": they wrap between parts, never inside one */
+.stat-parts { display: flex; flex-wrap: wrap; column-gap: 14px; }
+.stat-parts > span { white-space: nowrap; }
 
-/* Coldest and warmest dives share one box, the coldest in blue and the warmest in red */
-.stats .record a.temp-cold { color: var(--temp-cold); }
-.stats .record a.temp-warm { color: var(--temp-warm); }
+/* A value on separate lines, ex. shortest and longest surface interval */
+.stat-rows { display: flex; flex-direction: column; }
+
+/* A word inside a value, ex. "salt": smaller, so the numbers lead */
+.stat-unit { font-size: 15px; font-weight: 500; color: var(--muted); }
+
+/* Records link to their dive, in the normal text colour. Coldest in blue, warmest in red */
+.stat-tile dd a { color: inherit; text-decoration: none; white-space: nowrap; }
+.stat-tile dd a:hover { text-decoration: underline; }
+.stat-tile dd a.temp-cold { color: var(--temp-cold); }
+.stat-tile dd a.temp-warm { color: var(--temp-warm); }
 
 /* Summary page: last dive (wider) next to the recent dives list. One column on narrow screens */
 .summary-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -694,8 +704,8 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
   .stats { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
   .stats > div:nth-child(odd) { border-left: 0; }
   .stats > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
-  .stats-totals { grid-template-columns: repeat(2, 1fr); }
-  .stats-totals > div:nth-child(4) { border-left: 1px solid var(--border); }
-  .stats-totals > div:nth-child(5) { border-left: 0; }
   .signin { grid-template-columns: 1fr; gap: 28px; margin-top: 8vh; }
+  .stat-tile { padding: 12px 14px; }
+  .stat-tile dd { font-size: 21px; }
+  .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } /* two to a row, a lone last tile spans both */
 }

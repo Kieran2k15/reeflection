@@ -16,6 +16,7 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 
 	var summary DiveSummary
 	yearStart := time.Now().AddDate(-1, 0, 0) // 12 months ago, like PostgresStore.GetSummary
+	countries, regions := map[string]bool{}, map[string]bool{}
 
 	for _, fd := range f.dives {
 
@@ -34,6 +35,21 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 		if fd.MaxDepthM >= deepDiveM {
 			summary.DeepDivesCount++
 		}
+		if fd.WaterType != nil && *fd.WaterType == "salt" {
+			summary.SaltWaterDives++
+		}
+		if fd.WaterType != nil && *fd.WaterType == "fresh" {
+			summary.FreshWaterDives++
+		}
+		if fd.WaterType != nil && *fd.WaterType == "en13319" {
+			summary.EN13319WaterDives++
+		}
+		if fd.SurfaceIntervalSeconds != nil && *fd.SurfaceIntervalSeconds > 0 && (summary.ShortestSurfaceInterval == nil || float64(*fd.SurfaceIntervalSeconds) < summary.ShortestSurfaceInterval.Value) {
+			summary.ShortestSurfaceInterval = &DiveRecord{DiveID: fd.ID, Value: float64(*fd.SurfaceIntervalSeconds)}
+		}
+		if fd.SurfaceIntervalSeconds != nil && *fd.SurfaceIntervalSeconds > 0 && (summary.LongestSurfaceInterval == nil || float64(*fd.SurfaceIntervalSeconds) > summary.LongestSurfaceInterval.Value) {
+			summary.LongestSurfaceInterval = &DiveRecord{DiveID: fd.ID, Value: float64(*fd.SurfaceIntervalSeconds)}
+		}
 
 		if summary.Deepest == nil || fd.MaxDepthM > summary.Deepest.Value {
 			summary.Deepest = &DiveRecord{DiveID: fd.ID, Value: fd.MaxDepthM}
@@ -47,8 +63,48 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 		if fd.MinTempC != nil && (summary.Warmest == nil || *fd.MinTempC > summary.Warmest.Value) {
 			summary.Warmest = &DiveRecord{DiveID: fd.ID, Value: *fd.MinTempC}
 		}
+
+		// Safety, from the highlights
+		clean, stopNeeded, missedStop, shortStop, fastAscent, deco := true, false, false, false, false, false
+		for _, h := range fd.Highlights {
+			bad := h.Level == LevelWarn || h.Level == LevelCritical
+			clean = clean && !bad
+			stopNeeded = stopNeeded || h.Kind == HighlightSafetyStop
+			missedStop = missedStop || (h.Kind == HighlightSafetyStop && bad)
+			shortStop = shortStop || (h.Kind == HighlightSafetyStop && h.Level == LevelMinor)
+			fastAscent = fastAscent || (h.Kind == HighlightAscent && bad)
+			deco = deco || h.Kind == HighlightDeco
+		}
+		if clean {
+			summary.CleanDives++
+		}
+		if stopNeeded {
+			summary.StopNeededDives++
+		}
+		if missedStop {
+			summary.MissedStopDives++
+		}
+		if shortStop {
+			summary.ShortStopDives++
+		}
+		if fastAscent {
+			summary.FastAscentDives++
+		}
+		if deco {
+			summary.TotalDecoDives++
+		}
+
+		// Places: the country after the last comma, or the whole text
+		if fd.Location != nil {
+			location := strings.ToLower(strings.TrimSpace(*fd.Location))
+			countries[strings.TrimSpace(location[strings.LastIndex(location, ",")+1:])] = true
+			if strings.Contains(location, ",") {
+				regions[location] = true
+			}
+		}
 	}
 
+	summary.Countries, summary.Regions = len(countries), len(regions)
 	return summary, nil
 }
 

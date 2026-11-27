@@ -75,6 +75,9 @@ func parseFIT(data []byte) ([]Dive, error) {
 	d.StartLatitude, d.StartLongitude = fitStartPosition(activity)
 	d.EndLatitude, d.EndLongitude = fitEndPosition(activity)
 
+	d.WaterType = fitWaterType(activity)
+	d.SurfaceIntervalSeconds = fitSurfaceInterval(activity)
+
 	// Parse events from FIT file
 	d.Events = fitEvents(fitAlerts(activity.Events, start))
 
@@ -126,6 +129,53 @@ func fitUTCOffset(activity *filedef.Activity) *int {
 
 	offset := int(a.LocalTimestamp.Sub(a.Timestamp).Seconds())
 	return &offset
+}
+
+// The computer water setting
+// Could be fresh, salt, en13319 or custom
+// Comes from UnrelatedMessages
+func fitWaterType(activity *filedef.Activity) *string {
+
+	for i := range activity.UnrelatedMessages {
+
+		msg := &activity.UnrelatedMessages[i]
+		if msg.Num != typedef.MesgNumDiveSettings {
+			continue
+		}
+
+		settings := mesgdef.NewDiveSettings(msg)
+		if settings.WaterType == typedef.WaterTypeInvalid {
+			return nil
+		}
+
+		water := settings.WaterType.String()
+		return &water
+	}
+
+	return nil
+}
+
+// Seconds since the end of the previous dive on the watch
+// Comes from dive_summary in UnrelatedMessages
+func fitSurfaceInterval(activity *filedef.Activity) *int {
+
+	for i := range activity.UnrelatedMessages {
+
+		msg := &activity.UnrelatedMessages[i]
+		if msg.Num != typedef.MesgNumDiveSummary {
+			continue
+		}
+
+		summary := mesgdef.NewDiveSummary(msg)
+		if summary.ReferenceMesg != typedef.MesgNumSession || summary.SurfaceInterval == basetype.Uint32Invalid {
+			continue
+		}
+
+		seconds := int(summary.SurfaceInterval)
+		return &seconds
+	}
+
+	return nil
 }
 
 type fitAlert struct {

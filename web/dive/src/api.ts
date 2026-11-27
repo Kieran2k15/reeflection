@@ -116,6 +116,19 @@ export type DiveRecord = {
 // Records are null when no dive qualifies, ex. no dive has a temperature
 export type DiveSummary = {
   total_dives: number
+  total_deco_dives: number
+  salt_water_dives: number  // from the dive computer's water setting
+  fresh_water_dives: number
+  en13319_water_dives: number
+  shortest_surface_interval: DiveRecord | null // seconds
+  longest_surface_interval: DiveRecord | null  // seconds
+  clean_dives: number       // no warn or critical flags
+  stop_needed_dives: number // went deep enough to need a safety stop
+  missed_stop_dives: number
+  short_stop_dives: number
+  fast_ascent_dives: number // fast or critical, not slightly fast
+  countries: number
+  regions: number
   total_year_dives: number    // in the last 12 months
   total_counted_dives: number // longer than 20 minutes
   total_seconds: number

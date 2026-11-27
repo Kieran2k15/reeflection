@@ -52,8 +52,9 @@ CREATE TABLE IF NOT EXISTS dives (
 
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS site_name text;
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS location text;
-
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS dive_notes text;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS water_type text;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS surface_interval_seconds int;
 
 CREATE TABLE IF NOT EXISTS samples (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,

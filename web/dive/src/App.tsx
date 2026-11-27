@@ -4,6 +4,7 @@ import { getDiveConfig, getMe, signOut, type DiveConfig, type User } from './api
 import { Logo } from './components/Logo'
 import UserMenu from './components/UserMenu'
 import Summary from './pages/Summary'
+import Stats from './pages/Stats'
 import DiveList from './pages/DiveList'
 import DivePage from './pages/DivePage'
 import SignIn from './pages/SignIn'
@@ -93,6 +94,7 @@ export default function App() {
           {/* NavLink adds class="active" to the link for the current page */}
           <nav className="nav">
             <NavLink to="/summary">Summary</NavLink>
+            <NavLink to="/stats">Stats</NavLink>
             <NavLink to="/dives">Dives</NavLink>
           </nav>
 
@@ -111,6 +113,7 @@ export default function App() {
           {/* Home goes to the Summary page */}
           <Route path="/" element={<Navigate to="/summary" replace />} />
           <Route path="/summary" element={<Summary user={user} mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} />} />
+          <Route path="/stats" element={<Stats user={user} />} />
           <Route path="/dives" element={<DiveList mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/dives/:id" element={<DivePage mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/upload" element={readOnly ? <Navigate to="/summary" replace /> : <Upload />} />

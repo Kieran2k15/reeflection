@@ -21,12 +21,30 @@ type DiveSummary struct {
 	TotalDives        int         `json:"total_dives"`
 	TotalYearDives    int         `json:"total_year_dives"`
 	TotalCountedDives int         `json:"total_counted_dives"` // longer than 20 minutes
+	TotalDecoDives    int         `json:"total_deco_dives"`
 	TotalSeconds      int         `json:"total_seconds"`
 	Deepest           *DiveRecord `json:"deepest"`
 	Longest           *DiveRecord `json:"longest"`
 	Coldest           *DiveRecord `json:"coldest"`
 	Warmest           *DiveRecord `json:"warmest"`
 	DeepDivesCount    int         `json:"deep_dives_count"`
+
+	// From the dive computer's settings and summary
+	SaltWaterDives          int         `json:"salt_water_dives"`
+	FreshWaterDives         int         `json:"fresh_water_dives"`
+	EN13319WaterDives       int         `json:"en13319_water_dives"`
+	ShortestSurfaceInterval *DiveRecord `json:"shortest_surface_interval"`
+	LongestSurfaceInterval  *DiveRecord `json:"longest_surface_interval"`
+
+	// Safety metrics
+	CleanDives      int `json:"clean_dives"` // no warn or critical flags
+	StopNeededDives int `json:"stop_needed_dives"`
+	MissedStopDives int `json:"missed_stop_dives"`
+	ShortStopDives  int `json:"short_stop_dives"`
+	FastAscentDives int `json:"fast_ascent_dives"` // fast or critical, not slightly fast
+
+	Countries int `json:"countries"`
+	Regions   int `json:"regions"`
 }
 
 type DiveRecord struct {

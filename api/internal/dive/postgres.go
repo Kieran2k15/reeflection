@@ -13,7 +13,7 @@ import (
 var ErrDiveNotFound = errors.New("dive not found")
 
 // Columns returned for a dive, shared by the list and single dive queries
-const diveColumns = `id, start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, max_depth_m, min_temp_c, format, filename, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location, dive_notes, exclude_from_stats`
+const diveColumns = `id, start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, max_depth_m, min_temp_c, format, filename, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location, dive_notes, exclude_from_stats, water_type, surface_interval_seconds`
 
 type PostgresStore struct {
 	pool *pgxpool.Pool
@@ -45,7 +45,9 @@ func scanDive(row pgx.Row, d *Dive) error {
 		&d.SiteName,
 		&d.Location,
 		&d.DiveNotes,
-		&d.ExcludeFromStats); err != nil {
+		&d.ExcludeFromStats,
+		&d.WaterType,
+		&d.SurfaceIntervalSeconds); err != nil {
 
 		return err
 	}

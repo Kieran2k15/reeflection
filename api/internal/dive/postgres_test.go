@@ -617,6 +617,47 @@ func TestPostgresEventKinds(t *testing.T) {
 	}
 }
 
+// Safety counts come from the highlights, places from the location text
+func TestPostgresSummarySafetyAndPlaces(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	user := testPostgresUser(t, s)
+
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// First: a good safety stop, in Mexico. Second: a missed stop, a critical ascent and deco, in Egypt
+	mexico, egypt := "Quintana Roo, Mexico", "South Sinai, Egypt"
+	dives[0].Location, dives[1].Location = &mexico, &egypt
+	dives[0].Highlights = []DiveHighlight{{Kind: HighlightSafetyStop, Level: LevelOK, StartSeconds: 100, EndSeconds: 280}}
+	dives[1].Highlights = []DiveHighlight{
+		{Kind: HighlightSafetyStop, Level: LevelWarn, StartSeconds: 200, EndSeconds: 200},
+		{Kind: HighlightAscent, Level: LevelCritical, StartSeconds: 150, EndSeconds: 170},
+		{Kind: HighlightDeco, Level: LevelWarn, StartSeconds: 100, EndSeconds: 140},
+	}
+
+	if err := s.SaveDives(ctx, user, "uploads/test/safety.uddf", "safety.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+
+	summary, err := s.GetSummary(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.CleanDives != 1 || summary.StopNeededDives != 2 || summary.MissedStopDives != 1 || summary.ShortStopDives != 0 || summary.FastAscentDives != 1 {
+		t.Errorf("safety: got %d clean, %d needed a stop, %d missed, %d short, %d fast ascents; want 1, 2, 1, 0, 1",
+			summary.CleanDives, summary.StopNeededDives, summary.MissedStopDives, summary.ShortStopDives, summary.FastAscentDives)
+	}
+	if summary.TotalDecoDives != 1 {
+		t.Errorf("deco dives: got %d, want 1", summary.TotalDecoDives)
+	}
+	if summary.Countries != 2 || summary.Regions != 2 {
+		t.Errorf("places: got %d countries, %d regions; want 2, 2", summary.Countries, summary.Regions)
+	}
+}
+
 // Totals and records cover only the user's own dives that are still showing
 func TestPostgresSummary(t *testing.T) {
 	ctx := context.Background()
@@ -645,6 +686,11 @@ func TestPostgresSummary(t *testing.T) {
 	dives[0].StartTimeLocal = LocalTime{time.Now().UTC().AddDate(-2, 0, 0)}
 	dives[1].StartTimeLocal = LocalTime{time.Now().UTC().AddDate(0, 0, -7)}
 
+	// The first in salt water an hour after the previous dive, the second with no water setting, two days after its previous dive
+	salt, hour, twoDays := "salt", 3600, 2*24*3600
+	dives[0].WaterType, dives[0].SurfaceIntervalSeconds = &salt, &hour
+	dives[1].SurfaceIntervalSeconds = &twoDays
+
 	if err := s.SaveDives(ctx, user, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
 		t.Fatal(err)
 	}
@@ -665,6 +711,15 @@ func TestPostgresSummary(t *testing.T) {
 	}
 	if summary.TotalYearDives != 1 || summary.DeepDivesCount != 1 {
 		t.Errorf("got %d dives this year, %d deep; want 1, 1", summary.TotalYearDives, summary.DeepDivesCount)
+	}
+	if summary.SaltWaterDives != 1 || summary.FreshWaterDives != 0 || summary.EN13319WaterDives != 0 {
+		t.Errorf("got %d salt, %d fresh and %d EN13319 water dives; want 1, 0, 0", summary.SaltWaterDives, summary.FreshWaterDives, summary.EN13319WaterDives)
+	}
+	if summary.ShortestSurfaceInterval == nil || summary.ShortestSurfaceInterval.DiveID != first || summary.ShortestSurfaceInterval.Value != 3600 {
+		t.Errorf("shortest surface interval: got %+v, want the first dive's hour", summary.ShortestSurfaceInterval)
+	}
+	if summary.LongestSurfaceInterval == nil || summary.LongestSurfaceInterval.DiveID != second || summary.LongestSurfaceInterval.Value != 2*24*3600 {
+		t.Errorf("longest surface interval: got %+v, want the second dive's two days", summary.LongestSurfaceInterval)
 	}
 	if summary.Deepest == nil || summary.Deepest.DiveID != first || summary.Deepest.Value != 32 {
 		t.Errorf("deepest: got %+v", summary.Deepest)
