@@ -520,6 +520,12 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .stat-parts { display: flex; flex-wrap: wrap; column-gap: 14px; }
 .stat-parts > span { white-space: nowrap; }
 
+/* A time in shrinking parts, ex. "7 days" big, "22 h" smaller, "27 min" smallest (steppedDuration in Stats.tsx) */
+.stat-steps { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+.stat-steps > span { white-space: nowrap; }
+.stat-step-1 { font-size: 0.8em; }
+.stat-step-2 { font-size: 0.65em; }
+
 /* A value on separate lines, ex. shortest and longest surface interval */
 .stat-rows { display: flex; flex-direction: column; }
 

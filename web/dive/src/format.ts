@@ -37,6 +37,31 @@ export function formatHours(seconds: number) {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
+// The parts of a length of time, biggest first, ex. [[3, 'd'], [4, 'h'], [12, 'm']].
+// Starts at the first part that isn't 0: [[2, 'h'], [10, 'm']], or [[45, 'm']]
+export function durationParts(seconds: number): [number, string][] {
+
+  // Round to the nearest minute
+  const minutes = Math.round(seconds / 60)
+
+  const days = Math.floor(minutes / (60 * 24))
+  const remainderHours = Math.floor((minutes % (60 * 24)) / 60)
+  const remainderMinutes = minutes % 60
+
+  if (days > 0) {
+    return [[days, 'd'], [remainderHours, 'h'], [remainderMinutes, 'm']]
+  } else if (remainderHours > 0) {
+    return [[remainderHours, 'h'], [remainderMinutes, 'm']]
+  } else {
+    return [[remainderMinutes, 'm']]
+  }
+}
+
+// "45 m", "2 h 10 m", "3 d 4 h 12 m"
+export function formatDays(seconds: number) {
+  return durationParts(seconds).map(([count, unit]) => `${count} ${unit}`).join(' ')
+}
+
 // Split the username and return the first word
 export function firstName(name: string) {
   return name.trim().split(/\s+/)[0] || name

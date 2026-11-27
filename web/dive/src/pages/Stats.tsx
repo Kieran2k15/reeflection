@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { getSummary, type DiveRecord, type DiveSummary, type User } from '../api'
-import { formatDepth, formatDuration, formatHours, formatTemp } from '../format'
+import { durationParts, formatDepth, formatDuration, formatHours, formatTemp } from '../format'
 
 // One tile: the number, what it is, and an optional line under it (ex. "38% of dives")
 type Stat = {
@@ -62,7 +62,7 @@ export default function Stats({ user }: { user: User }) {
       stats: [
         { label: 'dives', value: summary.total_dives },
         { label: 'in the last 12 months', value: summary.total_year_dives },
-        { label: 'time underwater', value: formatHours(summary.total_seconds) },
+        { label: 'time underwater', value: steppedDuration(summary.total_seconds) },
         { label: 'places', value: places(summary) },
       ],
     },
@@ -90,8 +90,8 @@ export default function Stats({ user }: { user: User }) {
       title: 'Kinds of dive',
       stats: [
         { label: 'longer than 20 minutes', value: summary.total_counted_dives, note: share(summary.total_counted_dives) },
-        { label: 'to 30 m or deeper', value: summary.deep_dives_count, note: share(summary.deep_dives_count) },
-        { label: 'dive computer water setting', value: waterSettings(summary) },
+        { label: 'deep dives (30 m or deeper)', value: summary.deep_dives_count, note: share(summary.deep_dives_count) },
+        { label: 'water type', value: waterSettings(summary) },
       ],
     },
     {
@@ -99,7 +99,7 @@ export default function Stats({ user }: { user: User }) {
       stats: [
         { label: 'deepest dive', value: recordLink(summary.deepest, formatDepth) },
         { label: 'longest dive', value: recordLink(summary.longest, formatDuration) },
-        { label: 'coldest to warmest', value: temperatureRange(summary) },
+        { label: 'coldest and warmest dives', value: temperatureRange(summary) },
         { label: 'surface interval', value: surfaceIntervals(summary) },
       ],
     },
@@ -135,6 +135,17 @@ export default function Stats({ user }: { user: User }) {
 // A record's value, linking to the dive that holds it. "Unknown" when no dive qualifies
 function recordLink(record: DiveRecord | null, text: (value: number) => string): ReactNode {
   return record ? <Link to={`/dives/${record.dive_id}`}>{text(record.value)}</Link> : 'Unknown'
+}
+
+// A length of time with each part smaller than the one before, so "7 days" leads and "27 min" doesn't crowd the tile
+function steppedDuration(seconds: number): ReactNode {
+  return (
+    <span className="stat-steps">
+      {durationParts(seconds).map(([count, unit], i) => (
+        <span key={unit} className={`stat-step-${i}`}>{count} <span className="stat-unit">{unit}</span></span>
+      ))}
+    </span>
+  )
 }
 
 // "6 countries  11 regions". "Unknown" when no dive has a location
