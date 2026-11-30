@@ -32,10 +32,24 @@ export default function DiveNav({ diveId, ids }: { diveId: string; ids: string[]
   if (!ids || index < 0) return null
 
   return (
-    <nav className="dive-nav" aria-label="Older and newer dives">
-      {older ? <Link to={`/dives/${older}`} title="Older dive (←)">‹ Older</Link> : <span className="muted">‹ Older</span>}
-      <span className="muted">{index + 1} of {ids.length}</span>
-      {newer ? <Link to={`/dives/${newer}`} title="Newer dive (→)">Newer ›</Link> : <span className="muted">Newer ›</span>}
-    </nav>
+    <>
+      <nav className="dive-nav" aria-label="Older and newer dives">
+        {older ? <Link to={`/dives/${older}`} title="Older dive (←)">‹ Older</Link> : <span className="muted">‹ Older</span>}
+        <span className="muted">{index + 1} of {ids.length}</span>
+        {newer ? <Link to={`/dives/${newer}`} title="Newer dive (→)">Newer ›</Link> : <span className="muted">Newer ›</span>}
+      </nav>
+
+      {/* Big arrows to navigate through dive log*/}
+      {older && <SideArrow to={`/dives/${older}`} side="left" title="Older dive (←)" />}
+      {newer && <SideArrow to={`/dives/${newer}`} side="right" title="Newer dive (→)" />}
+    </>
+  )
+}
+
+function SideArrow({ to, side, title }: { to: string; side: 'left' | 'right'; title: string }) {
+  return (
+    <Link to={to} className={`dive-side-arrow ${side}`} title={title} aria-label={title}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={side === 'left' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} /></svg>
+    </Link>
   )
 }

@@ -374,6 +374,14 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 /* Dive page: back to the list on the left, older and newer dives on the right */
 .dive-page-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dive-nav { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+
+/* Older and newer arrows, fixed in the margins beside the 1000px page. Hidden when there's no margin for them */
+.dive-side-arrow { position: fixed; top: 50%; z-index: 5; display: none; width: 56px; height: 56px; margin-top: -28px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 50%; background: var(--bg); color: var(--muted); }
+.dive-side-arrow.left { left: max(16px, calc(50% - 500px - 88px)); }
+.dive-side-arrow.right { right: max(16px, calc(50% - 500px - 88px)); }
+.dive-side-arrow:hover { color: inherit; background: var(--bg-subtle); }
+.dive-side-arrow svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (min-width: 1160px) { .dive-side-arrow { display: flex; } }
 .footnote { font-size: 14px; margin: 0; }
 
 .empty {
