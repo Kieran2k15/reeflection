@@ -510,16 +510,20 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .latest-dive-panel .stats dd { order: -1; margin: 0 0 2px; }
 
 /* Stats page: sections of tiles. Each grid fits as many tiles as the width allows, so new stats need no CSS */
-.stat-sections { display: flex; flex-direction: column; gap: 28px; }
-.stat-section { display: flex; flex-direction: column; gap: 10px; }
-.stat-section h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+/* Each section is a box, its tiles tinted inside it */
+.stat-sections { display: flex; flex-direction: column; gap: 20px; }
+.stat-section { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 20px; border: 1px solid var(--border); border-radius: 12px; }
+.stat-section h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .stat-grid { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 
 /* The number on top, then what it is. order moves the dd up on screen only, the dt stays first for screen readers */
-.stat-tile { display: flex; flex-direction: column; gap: 2px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
-.stat-tile dd { order: -1; margin: 0; font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.stat-tile dt { font-size: 14px; color: var(--muted); }
-.stat-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+/* Value at the top, then the note and a label badge along the bottom. The badge drops below the note when they don't fit */
+.stat-tile { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 8px; min-height: 96px; padding: 16px; border-radius: 8px; background: var(--bg-subtle); }
+.stat-tile dd { order: -1; flex: 1 0 100%; align-self: flex-start; margin: 0 0 auto; padding-right: 28px; font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stat-tile dt { order: 1; margin-left: auto; max-width: 100%; padding: 3px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font-size: 12px; line-height: 1.3; color: var(--muted); }
+/* Muted, in the top right. Hidden on phones, where the value needs the room */
+.stat-icon { position: absolute; top: 16px; right: 16px; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); opacity: 0.7; }
+.stat-note { flex: 1 1 auto; margin: 0; font-size: 12px; color: var(--muted); }
 
 /* A value in parts, ex. "12 salt  3 fresh": they wrap between parts, never inside one */
 .stat-parts { display: flex; flex-wrap: wrap; column-gap: 14px; }
@@ -716,7 +720,9 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
   .stats > div:nth-child(odd) { border-left: 0; }
   .stats > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
   .signin { grid-template-columns: 1fr; gap: 28px; margin-top: 8vh; }
+  .stat-section { padding: 14px; }
   .stat-tile { padding: 12px 14px; }
-  .stat-tile dd { font-size: 21px; }
+  .stat-tile dd { padding-right: 0; font-size: 21px; }
+  .stat-icon { display: none; }
   .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } /* two to a row, a lone last tile spans both */
 }

@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { DiveFlag } from '../api'
 
 // The glyph for each kind, in a 16x16 box, drawn in currentColor
-const GLYPHS: Record<DiveFlag['kind'], ReactElement> = {
+export const GLYPHS: Record<DiveFlag['kind'], ReactElement> = {
 
   // Double chevron up
   ascent: <path d="M3 8.5 8 3.5l5 5M3 13 8 8l5 5" />,

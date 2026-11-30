@@ -2,10 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { getSummary, type DiveRecord, type DiveSummary, type User } from '../api'
 import { durationParts, formatDepth, formatDuration, formatHours, formatTemp } from '../format'
+import StatIcon, { type StatIconName } from '../components/StatIcon'
 
-// One tile: the number, what it is, and an optional line under it (ex. "38% of dives")
+// One tile: the number, what it is, its icon, and an optional line under it (ex. "38% of dives")
 type Stat = {
   label: string
+  icon: StatIconName
   value: ReactNode
   note?: string
 }
@@ -60,18 +62,18 @@ export default function Stats({ user }: { user: User }) {
     {
       title: 'Totals',
       stats: [
-        { label: 'dives', value: summary.total_dives },
-        { label: 'in the last 12 months', value: summary.total_year_dives },
-        { label: 'time underwater', value: steppedDuration(summary.total_seconds) },
-        { label: 'places', value: places(summary) },
+        { label: 'dives', icon: 'logbook', value: summary.total_dives },
+        { label: 'in the last 12 months', icon: 'calendar', value: summary.total_year_dives },
+        { label: 'time underwater', icon: 'clock', value: steppedDuration(summary.total_seconds) },
+        { label: 'places', icon: 'globe', value: places(summary) },
       ],
     },
     {
       title: 'Safety',
       stats: [
-        { label: 'clean dives, no warnings', value: summary.clean_dives, note: share(summary.clean_dives) },
+        { label: 'clean dives, no warnings', icon: 'shield', value: summary.clean_dives, note: share(summary.clean_dives) },
         {
-          label: 'safety stops',
+          label: 'safety stops', icon: 'safety_stop',
           value: summary.stop_needed_dives > 0
             ? (
                 <span className="stat-rows">
@@ -82,25 +84,25 @@ export default function Stats({ user }: { user: User }) {
             : 'None needed',
           note: summary.stop_needed_dives > 0 ? `of ${summary.stop_needed_dives} dives that needed one` : undefined,
         },
-        { label: 'dives with fast ascents', value: percent(summary.fast_ascent_dives, summary.total_dives), note: `${summary.fast_ascent_dives} ${summary.fast_ascent_dives === 1 ? 'dive' : 'dives'}` },
-        { label: 'deco dives', value: summary.total_deco_dives, note: share(summary.total_deco_dives) },
+        { label: 'dives with fast ascents', icon: 'ascent', value: percent(summary.fast_ascent_dives, summary.total_dives), note: `${summary.fast_ascent_dives} ${summary.fast_ascent_dives === 1 ? 'dive' : 'dives'}` },
+        { label: 'deco dives', icon: 'deco', value: summary.total_deco_dives, note: share(summary.total_deco_dives) },
       ],
     },
     {
       title: 'Kinds of dive',
       stats: [
-        { label: 'longer than 20 minutes', value: summary.total_counted_dives, note: share(summary.total_counted_dives) },
-        { label: 'deep dives (30 m or deeper)', value: summary.deep_dives_count, note: share(summary.deep_dives_count) },
-        { label: 'water type', value: waterSettings(summary) },
+        { label: 'longer than 20 minutes', icon: 'timer', value: summary.total_counted_dives, note: share(summary.total_counted_dives) },
+        { label: 'deep dives (30 m or deeper)', icon: 'descent', value: summary.deep_dives_count, note: share(summary.deep_dives_count) },
+        { label: 'water type', icon: 'water', value: waterSettings(summary) },
       ],
     },
     {
       title: 'Records',
       stats: [
-        { label: 'deepest dive', value: recordLink(summary.deepest, formatDepth) },
-        { label: 'longest dive', value: recordLink(summary.longest, formatDuration) },
-        { label: 'coldest and warmest dives', value: temperatureRange(summary) },
-        { label: 'surface interval', value: surfaceIntervals(summary) },
+        { label: 'deepest dive', icon: 'deepest', value: recordLink(summary.deepest, formatDepth) },
+        { label: 'longest dive', icon: 'longest', value: recordLink(summary.longest, formatDuration) },
+        { label: 'coldest and warmest dives', icon: 'thermometer', value: temperatureRange(summary) },
+        { label: 'surface interval', icon: 'sun', value: surfaceIntervals(summary) },
       ],
     },
   ]
@@ -119,6 +121,7 @@ export default function Stats({ user }: { user: User }) {
             <dl className="stat-grid">
               {section.stats.map((stat) => (
                 <div key={stat.label} className="stat-tile">
+                  <StatIcon name={stat.icon} />
                   <dt>{stat.label}</dt>
                   <dd>{stat.value}</dd>
                   {stat.note && <p className="stat-note">{stat.note}</p>}
