@@ -1,0 +1,97 @@
+# Checks every push to main and every pull request
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancel older run if there is a new push to the same branch
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+
+    # A throwaway Postgres for the database tests
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: reeflection
+          POSTGRES_PASSWORD: reeflection
+          POSTGRES_DB: reeflection_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U reeflection"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgres://reeflection:reeflection@localhost:5432/reeflection_test?sslmode=disable
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test -race ./...
+
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/dive
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/dive/package-lock.json
+
+      - run: npm ci
+
+      # Type checks, then builds
+      - run: npm run build
+
+  scripts:
+    name: Shell scripts
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Warnings and errors only. The notes are mostly intentional (ex. backticks in an aws --query)
+      - name: shellcheck
+        run: shellcheck -S warning scripts/*.sh

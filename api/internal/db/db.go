@@ -34,11 +34,31 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("ping: %w", err)
 	}
 
-	// Run schema.sql
-	if _, err := pool.Exec(ctx, schema); err != nil {
+	if err := applySchema(ctx, pool); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("apply schema: %w", err)
 	}
 
 	return pool, nil
+}
+
+func applySchema(ctx context.Context, pool *pgxpool.Pool) error {
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+
+	defer tx.Rollback(ctx)
+
+	// Waits for any other connection holding the lock
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(0x52454546)"); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, schema); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }
