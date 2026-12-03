@@ -1,4 +1,6 @@
-# RKTube.io
+# REEFlection.ai
+
+[![CI](https://github.com/Kieran2k15/reeflection/actions/workflows/ci.yml/badge.svg)](https://github.com/Kieran2k15/reeflection/actions/workflows/ci.yml)
 
 A Go API hosted on AWS, served at **https://api.rktube.io**
 
