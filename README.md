@@ -2,13 +2,18 @@
 
 [![CI](https://github.com/Kieran2k15/reeflection/actions/workflows/ci.yml/badge.svg)](https://github.com/Kieran2k15/reeflection/actions/workflows/ci.yml)
 
-A Go API hosted on AWS, served at **https://api.rktube.io**
+An online dive log for recreational scuba divers. Currently supports Garmin (FIT) and Shearwater (UDDF) logs. Upload files to see each dive's profile, safety stop, ascent rates and deco, stats across all your dives, and an AI reflection on each dive.
+
+Live at **https://reeflection.ai** (API at https://api.reeflection.ai). The sign-in page has a read-only demo account.
+
+Go API on AWS (EC2, RDS Postgres, S3), React + TypeScript frontend on CloudFront.
 
 ## Layout
 
 ```
 api/
   cmd/server/          main.go: reads config, connects to the database, starts the HTTPS server
+                       sentry.go: error reporting
   internal/
     auth/              sign-in and sessions
       auth.go            Auth management, top level package
@@ -18,13 +23,18 @@ api/
       access.go          whose data a request reads
     cors/              lets the frontends call the API
     db/                Postgres connection, schema.sql
-    users/             rktube users and their login methods (users, identities tables)
+    users/             users and their login methods (users, identities tables)
+    places/            nearest town for GPS coordinates (GeoNames list built into the binary)
     dive/              dive features, including log upload endpoint
       handler.go         endpoints: upload, list dives, get dive, delete
       config.go          GET /dive/config (Google Maps key for the frontend)
       detect.go          works out a file's format (FIT or UDDF)
-      parse.go           parses raw dive files
-      postgres.go        saves and loads dives
+      parse.go           parses raw dive files (parse_fit.go: Garmin, parse_uddf.go: Shearwater)
+      analysis.go        safety stop, ascent and descent rates, deco highlights
+      events.go          moments the dive computer logged (alerts, deco start and end)
+      summary.go         totals and records across all dives, for the stats page
+      names.go           site and location name checks
+      postgres*.go       saves and loads dives, samples, highlights, events, summary
       s3store.go         original files in S3
       reprocess.go       re-parses stored files with the latest parser
       reflection.go      AI reflection endpoints
@@ -40,6 +50,7 @@ web/                   web frontend(s)
     src/App.tsx          sign-in check, top bar, and routes
     src/api.ts           API wrapper
     src/format.ts        formats for dates, depths, durations for display
+    src/highlights.ts    chart highlights from the ones the API worked out
     src/pages/           Frontend pages
     src/components/      Frontend UI components
     src/assets/          Assets
@@ -59,6 +70,12 @@ scripts/
   setup.sh                         one-time AWS setup: buckets, IAM role, firewall, server, IP, database, server user
   setup_frontend.sh                one-time AWS setup for frontend
   deploy_frontend.sh               build and deploy frontend
+  reprocess.sh                     re-read uploaded files with the current parser
+  build_places.sh                  builds the GeoNames town list for api/internal/places
+  sentry_dsn_update.sh             store the API's Sentry DSN in Parameter Store
+  sentry_auth_token_update.sh      store the Sentry token used to upload source maps
+
+.github/workflows/ci.yml           CI process config
 ```
 
 ## Endpoints
@@ -76,7 +93,9 @@ GET    /dive/dives                    lists stored dives
 GET    /dive/dives/latest             most recent dive
 GET    /dive/dives/:id                one dive, with its samples
 GET    /dive/dives/:id/reflection     saved AI reflection for a particular dive
+GET    /dive/summary                  totals and records across all dives
 POST   /dive/dives/upload             upload dive log files
+PATCH  /dive/dives/:id                edit a dive (site name, notes, exclude from stats)
 DELETE /dive/dives/:id                delete a dive
 POST   /dive/dives/delete             delete several dives
 POST   /dive/dives/reprocess          re-parse all stored files with the latest parser
@@ -137,11 +156,11 @@ Admins (`ADMIN_USER_IDS`) can add `?user=<id>` to work on another user's dives.
 ## Production overview
 
 ```
-Domain + DNS   Cloudflare (rktube.io)
-API            api.rktube.io -> Cloudflare proxy -> EC2 t4g.micro, us-west-2 (Go, systemd)
+Domain + DNS   Cloudflare (reeflection.ai)
+API            api.reeflection.ai -> Cloudflare proxy -> EC2 t4g.micro, us-west-2 (Go, systemd)
 API TLS        Cloudflare edge certificate, Cloudflare origin certificate on the server
 Database       RDS Postgres, private, only reachable from the server
-Frontend       dive.rktube.io -> CloudFront -> private S3 bucket (rktube-web-dive-*)
+Frontend       reeflection.ai -> CloudFront -> private S3 bucket (rktube-web-dive-*)
 Frontend TLS   ACM certificate (us-east-1)
 Storage        S3: rktube-artifacts-* (server binary)
                    rktube-dive-* (uploaded dive logs)
@@ -149,18 +168,22 @@ Storage        S3: rktube-artifacts-* (server binary)
 Secrets        SSM Parameter Store, /rktube/*
 Sign-in        Google OAuth, signed session cookie
 Maps           Google Maps JavaScript API, key restricted to the site addresses
-AI             Claude API (Haiku) for dive reflections
+AI             Claude API for dive reflections
+Errors         Sentry (API and frontend, with source maps)
+CI             GitHub Actions
 Server access  SSM (no SSH, only port 443 open)
 ```
 
 ## Production setup from scratch
 
+The deploy scripts read every secret below from Parameter Store and stop if one is missing, so store them all before deploying.
+
 1. `./scripts/setup.sh`
 2. Cloudflare: `api` A record to the printed IP (proxied)
 3. `./scripts/cert_update.sh cert.pem key.pem` (Cloudflare origin certificate)
 4. `./scripts/google_auth_secrets_update.sh`
-5. Optional: `./scripts/anthropic_key_update.sh`
-6. Optional: the Google Maps key
+5. `./scripts/anthropic_key_update.sh`
+6. The Google Maps key
 
     ```bash
     read -r -s -p "Google Maps key: " KEY; echo
@@ -168,9 +191,11 @@ Server access  SSM (no SSH, only port 443 open)
     unset KEY
     ```
 
-7. `./scripts/deploy_api.sh`
-8. `./scripts/setup_frontend.sh dive`, add the 2 CNAMEs it prints in Cloudflare (DNS only)
-9. `./scripts/deploy_frontend.sh dive`
+7. `./scripts/sentry_dsn_update.sh` (the API's Sentry DSN)
+8. `./scripts/sentry_auth_token_update.sh` (uploads the frontend's source maps)
+9. `./scripts/deploy_api.sh`
+10. `./scripts/setup_frontend.sh`, add the 2 CNAMEs it prints in Cloudflare (DNS only)
+11. `./scripts/deploy_frontend.sh`
 
 ## Usage
 
@@ -181,8 +206,8 @@ Server access  SSM (no SSH, only port 443 open)
 ./scripts/deploy.sh                         # deploy the API, then the dive frontend (each asks y/N)
 ./scripts/deploy_api.sh                     # API only: build, upload, restart, smoke test
 ./scripts/smoke_test.sh                     # Runs checks against production
-./scripts/setup_frontend.sh dive            # one time: configures hosting for https://dive.rktube.io
-./scripts/deploy_frontend.sh dive           # build web/dive and deploy it
+./scripts/setup_frontend.sh                 # one time: configures hosting for https://reeflection.ai
+./scripts/deploy_frontend.sh                # build web/dive and deploy it
 ```
 
 Run locally with Google sign-in, dive APIs and the frontend (http://localhost:5173).
@@ -201,7 +226,7 @@ Run locally without sign-in (only /healthz):
 cd api && go run ./cmd/server
 ```
 
-Run tests (database tests are skipped if TEST_DATABASE_URL isn't set):
+Run tests (database tests are skipped if TEST_DATABASE_URL isn't set). CI runs the same checks on every push and PR:
 
 ```bash
 cd api && TEST_DATABASE_URL=postgres:///rktube_test go test ./...
