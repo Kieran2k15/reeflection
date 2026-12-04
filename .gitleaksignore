@@ -1,0 +1,4 @@
+# Findings gitleaks may skip, one fingerprint per line (from gitleaks output)
+
+# A made-up test session key (0123456789abcdef...), not a real secret
+3ac5526f298ef4cc7081df03a9d6bae436c02d26:api/cmd/server/config_test.go:generic-api-key:9

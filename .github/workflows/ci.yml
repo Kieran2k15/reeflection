@@ -95,3 +95,19 @@ jobs:
       # Warnings and errors only. The notes are mostly intentional (ex. backticks in an aws --query)
       - name: shellcheck
         run: shellcheck -S warning scripts/*.sh
+
+  secrets:
+    name: Secrets
+    runs-on: ubuntu-latest
+
+    steps:
+      # Full history check
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Scans every commit in the repo
+      # Known false alarms are in .gitleaksignore
+      # --redact keeps any secret it finds out of the log, which is public
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact -v /repo
