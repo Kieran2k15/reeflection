@@ -176,12 +176,14 @@ Server access  SSM (no SSH, only port 443 open)
 
 ## Production setup from scratch
 
+The deploy scripts read every secret below from Parameter Store and stop if one is missing, so store them all before deploying.
+
 1. `./scripts/setup.sh`
 2. Cloudflare: `api` A record to the printed IP (proxied)
 3. `./scripts/cert_update.sh cert.pem key.pem` (Cloudflare origin certificate)
 4. `./scripts/google_auth_secrets_update.sh`
-5. Optional: `./scripts/anthropic_key_update.sh`
-6. Optional: the Google Maps key
+5. `./scripts/anthropic_key_update.sh`
+6. The Google Maps key
 
     ```bash
     read -r -s -p "Google Maps key: " KEY; echo
@@ -189,10 +191,11 @@ Server access  SSM (no SSH, only port 443 open)
     unset KEY
     ```
 
-7. `./scripts/deploy_api.sh`
-8. Optional: `./scripts/sentry_dsn_update.sh` and `./scripts/sentry_auth_token_update.sh`
-9. `./scripts/setup_frontend.sh`, add the 2 CNAMEs it prints in Cloudflare (DNS only)
-10. `./scripts/deploy_frontend.sh`
+7. `./scripts/sentry_dsn_update.sh` (the API's Sentry DSN)
+8. `./scripts/sentry_auth_token_update.sh` (uploads the frontend's source maps)
+9. `./scripts/deploy_api.sh`
+10. `./scripts/setup_frontend.sh`, add the 2 CNAMEs it prints in Cloudflare (DNS only)
+11. `./scripts/deploy_frontend.sh`
 
 ## Usage
 
