@@ -61,6 +61,7 @@ web/                   web frontend(s)
 scripts/
   deploy.sh                        deploys the API, then the dive frontend
   deploy_api.sh                    build, upload, restart on the server, smoke test
+  check_main.sh                    deploys only run on an up-to-date, clean main (DEPLOY_ANYWAY=1 skips it)
   smoke_test.sh                    checks production: API health, sign-in, CORS, frontend
   run_local.sh                     run the API and the dive frontend locally
   server_shell.sh                  open a shell on the server through SSM

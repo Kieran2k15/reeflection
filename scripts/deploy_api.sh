@@ -14,6 +14,11 @@ cd "$(dirname "$0")/.."
 
 step() { printf '\n==> %s\n' "$*"; }
 
+# Only deploy what's merged into main
+# shellcheck source=scripts/check_main.sh
+source scripts/check_main.sh
+check_main
+
 # STEP 0 - Check login status
 step "Checking AWS login status"
 

@@ -25,6 +25,12 @@ const (
 		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND min_temp_c IS NOT NULL
 		ORDER BY min_temp_c ASC, start_time_local DESC LIMIT 1`
 
+	averageMaxDepthQuery = `SELECT COALESCE(avg(max_depth_m), 0) FROM dives
+		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
+
+	averageDurationQuery = `SELECT COALESCE(avg(duration_seconds), 0) FROM dives
+		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
+
 	// Uses each dive's coldest sample
 	warmestDiveQuery = `SELECT id, min_temp_c FROM dives
 		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND min_temp_c IS NOT NULL
@@ -150,6 +156,24 @@ func (s *PostgresStore) GetSummary(ctx context.Context, userID string) (DiveSumm
 
 	if err != nil {
 		return DiveSummary{}, fmt.Errorf("total dives year: %w", err)
+	}
+
+	// Average Max Depth
+	err = s.pool.QueryRow(ctx,
+		averageMaxDepthQuery,
+		userID).Scan(&summary.AverageMaxDepth)
+
+	if err != nil {
+		return DiveSummary{}, fmt.Errorf("average max depth: %w", err)
+	}
+
+	// Average Dive Duration
+	err = s.pool.QueryRow(ctx,
+		averageDurationQuery,
+		userID).Scan(&summary.AverageDuration)
+
+	if err != nil {
+		return DiveSummary{}, fmt.Errorf("average dive duration: %w", err)
 	}
 
 	// Deepest dive

@@ -17,6 +17,7 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 	var summary DiveSummary
 	yearStart := time.Now().AddDate(-1, 0, 0) // 12 months ago, like PostgresStore.GetSummary
 	countries, regions := map[string]bool{}, map[string]bool{}
+	depthSum := 0.0
 
 	for _, fd := range f.dives {
 
@@ -26,6 +27,7 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 
 		summary.TotalDives++
 		summary.TotalSeconds += fd.DurationSeconds
+		depthSum += fd.MaxDepthM
 		if fd.DurationSeconds > countedDiveSeconds {
 			summary.TotalCountedDives++
 		}
@@ -105,6 +107,13 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 	}
 
 	summary.Countries, summary.Regions = len(countries), len(regions)
+
+	// Averages, like avg() in SQL (0 with no dives)
+	if summary.TotalDives > 0 {
+		summary.AverageMaxDepth = depthSum / float64(summary.TotalDives)
+		summary.AverageDuration = float64(summary.TotalSeconds) / float64(summary.TotalDives)
+	}
+
 	return summary, nil
 }
 
@@ -116,7 +125,8 @@ func TestGetSummary(t *testing.T) {
 	if code := testGet(t, r, "/dive/summary", &empty); code != http.StatusOK {
 		t.Fatalf("no dives: got %d, want 200", code)
 	}
-	if empty.TotalDives != 0 || empty.Deepest != nil || empty.Longest != nil || empty.Coldest != nil || empty.Warmest != nil {
+	if empty.TotalDives != 0 || empty.AverageMaxDepth != 0 || empty.AverageDuration != 0 ||
+		empty.Deepest != nil || empty.Longest != nil || empty.Coldest != nil || empty.Warmest != nil {
 		t.Errorf("no dives: got %+v", empty)
 	}
 
@@ -128,6 +138,11 @@ func TestGetSummary(t *testing.T) {
 	}
 	if summary.TotalDives != 2 || summary.Deepest == nil || summary.Deepest.Value != 12.5 {
 		t.Errorf("got %+v, want 2 dives with the deepest at 12.5 m", summary)
+	}
+
+	// (12.5 + 5) / 2 m and (125 + 90) / 2 s
+	if summary.AverageMaxDepth != 8.75 || summary.AverageDuration != 107.5 {
+		t.Errorf("averages: got %v m, %v s; want 8.75, 107.5", summary.AverageMaxDepth, summary.AverageDuration)
 	}
 }
 

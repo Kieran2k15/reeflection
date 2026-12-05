@@ -670,7 +670,8 @@ func TestPostgresSummary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if empty.TotalDives != 0 || empty.TotalSeconds != 0 || empty.Deepest != nil || empty.Longest != nil || empty.Coldest != nil || empty.Warmest != nil {
+	if empty.TotalDives != 0 || empty.TotalSeconds != 0 || empty.AverageMaxDepth != 0 || empty.AverageDuration != 0 ||
+		empty.Deepest != nil || empty.Longest != nil || empty.Coldest != nil || empty.Warmest != nil {
 		t.Errorf("no dives: got %+v", empty)
 	}
 
@@ -708,6 +709,11 @@ func TestPostgresSummary(t *testing.T) {
 	}
 	if summary.TotalDives != 2 || summary.TotalCountedDives != 1 || summary.TotalSeconds != 40*60 {
 		t.Errorf("totals: got %d dives, %d counted, %d s; want 2, 1, 2400", summary.TotalDives, summary.TotalCountedDives, summary.TotalSeconds)
+	}
+
+	// (32 + 5) / 2 m and (25 + 15) / 2 minutes
+	if summary.AverageMaxDepth != 18.5 || summary.AverageDuration != 20*60 {
+		t.Errorf("averages: got %v m, %v s; want 18.5, 1200", summary.AverageMaxDepth, summary.AverageDuration)
 	}
 	if summary.TotalYearDives != 1 || summary.DeepDivesCount != 1 {
 		t.Errorf("got %d dives this year, %d deep; want 1, 1", summary.TotalYearDives, summary.DeepDivesCount)
@@ -752,6 +758,11 @@ func TestPostgresSummary(t *testing.T) {
 	if excluded.TotalDives != 1 || excluded.TotalCountedDives != 0 || excluded.TotalSeconds != 15*60 || excluded.DeepDivesCount != 0 ||
 		excluded.Deepest == nil || excluded.Deepest.DiveID != second || excluded.Coldest != nil || excluded.Warmest != nil {
 		t.Errorf("after exclude: got %+v", excluded)
+	}
+
+	// Averages only cover the dive left: 5 m, 15 minutes
+	if excluded.AverageMaxDepth != 5 || excluded.AverageDuration != 15*60 {
+		t.Errorf("averages after exclude: got %v m, %v s; want 5, 900", excluded.AverageMaxDepth, excluded.AverageDuration)
 	}
 
 	// The dive itself still shows, with the flag set
