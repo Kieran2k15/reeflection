@@ -85,6 +85,9 @@ jobs:
       # Type checks, then builds
       - run: npm run build
 
+      # Unit tests (Vitest), ex. src/format.test.ts
+      - run: npm test
+
   scripts:
     name: Shell scripts
     runs-on: ubuntu-latest
