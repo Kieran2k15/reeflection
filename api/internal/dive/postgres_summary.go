@@ -47,6 +47,11 @@ const (
 	totalDivesYearQuery = `SELECT count(*) FILTER (WHERE start_time_local >= $2)
 		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
 
+	divesByMonthQuery = `SELECT to_char(start_time_local, 'YYYY-MM'), count(*)
+		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats
+		AND to_char(start_time_local, 'YYYY-MM') >= $2
+		GROUP BY 1`
+
 	// The water setting on the dive computer
 	// Custom isn't counted currently
 	waterTypeQuery = `SELECT count(*) FILTER (WHERE water_type = 'salt'),
@@ -158,6 +163,11 @@ func (s *PostgresStore) GetSummary(ctx context.Context, userID string) (DiveSumm
 		return DiveSummary{}, fmt.Errorf("total dives year: %w", err)
 	}
 
+	// Dives per month
+	if summary.DivesByMonth, err = s.divesByMonth(ctx, userID, time.Now()); err != nil {
+		return DiveSummary{}, fmt.Errorf("dives by month: %w", err)
+	}
+
 	// Average Max Depth
 	err = s.pool.QueryRow(ctx,
 		averageMaxDepthQuery,
@@ -224,4 +234,33 @@ func (s *PostgresStore) getRecord(ctx context.Context, query, userID string) (*D
 	}
 
 	return &record, nil
+}
+
+// Dives per month for this month and the 11 before it, oldest first, with 0 for months without dives.
+func (s *PostgresStore) divesByMonth(ctx context.Context, userID string, now time.Time) ([]MonthCount, error) {
+
+	months := lastTwelveMonths(now)
+
+	rows, err := s.pool.Query(ctx, divesByMonthQuery, userID, months[0])
+	if err != nil {
+		return nil, err
+	}
+
+	// One MonthCount per row, in column order (month, dives)
+	counts, err := pgx.CollectRows(rows, pgx.RowToStructByPos[MonthCount])
+	if err != nil {
+		return nil, err
+	}
+
+	found := map[string]int{}
+	for _, c := range counts {
+		found[c.Month] = c.DiveCount
+	}
+
+	result := make([]MonthCount, len(months))
+	for i, month := range months {
+		result[i] = MonthCount{Month: month, DiveCount: found[month]}
+	}
+
+	return result, nil
 }

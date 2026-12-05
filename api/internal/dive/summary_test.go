@@ -18,6 +18,8 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 	yearStart := time.Now().AddDate(-1, 0, 0) // 12 months ago, like PostgresStore.GetSummary
 	countries, regions := map[string]bool{}, map[string]bool{}
 	depthSum := 0.0
+	months := lastTwelveMonths(time.Now())
+	byMonth := map[string]int{}
 
 	for _, fd := range f.dives {
 
@@ -28,6 +30,7 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 		summary.TotalDives++
 		summary.TotalSeconds += fd.DurationSeconds
 		depthSum += fd.MaxDepthM
+		byMonth[fd.StartTimeLocal.Format("2006-01")]++
 		if fd.DurationSeconds > countedDiveSeconds {
 			summary.TotalCountedDives++
 		}
@@ -107,6 +110,10 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 	}
 
 	summary.Countries, summary.Regions = len(countries), len(regions)
+
+	for _, month := range months {
+		summary.DivesByMonth = append(summary.DivesByMonth, MonthCount{Month: month, DiveCount: byMonth[month]})
+	}
 
 	// Averages, like avg() in SQL (0 with no dives)
 	if summary.TotalDives > 0 {
@@ -279,5 +286,28 @@ func TestUpdateDiveNotes(t *testing.T) {
 	testGet(t, r, path, &d)
 	if d.DiveNotes != nil {
 		t.Errorf("cleared: got %q, want none", *d.DiveNotes)
+	}
+}
+
+// Twelve months ending with this one, oldest first, across a year boundary and from the end of a month
+func TestLastTwelveMonths(t *testing.T) {
+	for _, c := range []struct {
+		now         time.Time
+		first, last string
+	}{
+		{time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC), "2026-01", "2026-12"},
+		{time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC), "2025-04", "2026-03"},
+		{time.Date(2026, 1, 31, 23, 0, 0, 0, time.UTC), "2025-02", "2026-01"},
+	} {
+		months := lastTwelveMonths(c.now)
+		if len(months) != 12 || months[0] != c.first || months[11] != c.last {
+			t.Errorf("%s: got %v, want %s to %s", c.now.Format("2006-01-02"), months, c.first, c.last)
+		}
+		for i := 1; i < len(months); i++ {
+			if months[i] <= months[i-1] {
+				t.Errorf("%s: months out of order: %v", c.now.Format("2006-01-02"), months)
+				break
+			}
+		}
 	}
 }

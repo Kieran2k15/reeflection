@@ -106,3 +106,13 @@ export function formatSource(format: string) {
       return format.toUpperCase()
   }
 }
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+// "2026-03" to "Mar", or "Mar 2026" with the year. Anything else comes back as it was
+export function formatMonth(month: string, withYear = false) {
+  const [year, number] = month.split('-')
+  const name = MONTH_NAMES[Number(number) - 1]
+  if (!name) return month
+  return withYear ? `${name} ${year}` : name
+}
