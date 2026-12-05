@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 
 #
-# Deploys only ship what's been merged: on main, nothing uncommitted, and the same commit as GitHub.
-# Sourced by deploy_api.sh and deploy_frontend.sh (deploy.sh runs both).
+# Guards against deploys on branch other than main, ensures nothing uncommitted, and the same commit as GitHub
+# Sourced by deploy_api.sh and deploy_frontend.sh
 #
-#   DEPLOY_ANYWAY=1 scripts/deploy.sh    skips the check, ex. an urgent fix that isn't merged yet
+#   DEPLOY_ANYWAY=1 scripts/deploy.sh    skips the check
 #
 
 check_main() {
