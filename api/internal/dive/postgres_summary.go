@@ -49,7 +49,7 @@ const (
 
 	divesByMonthQuery = `SELECT to_char(start_time_local, 'YYYY-MM'), count(*)
 		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats
-		AND to_char(start_time_local, 'YYYY-MM') >= $2
+		AND start_time_local >= to_date($2, 'YYYY-MM')
 		GROUP BY 1`
 
 	// The water setting on the dive computer
