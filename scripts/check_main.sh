@@ -22,7 +22,12 @@ check_main() {
   fi
 
   # Untracked files count too: the build would pick up a stray .go or .tsx file
-  if [[ -n "$(git status --porcelain --untracked-files=all)" ]]; then
+  local status
+  status=$(git status --porcelain --untracked-files=all) || {
+    echo "Could not verify uncommitted changes; refusing to deploy." >&2
+    exit 1
+  }
+  if [[ -n "$status" ]]; then
     echo "Uncommitted changes. Merge them through a PR, or stash them, before deploying:" >&2
     git status --short --untracked-files=all >&2
     exit 1
