@@ -12,14 +12,20 @@ export default function DiveAlerts({ highlights }: { highlights: Highlight[] }):
     .filter((highlight, index, all) => all.findIndex((other) => other.note === highlight.note) === index)
   if (alerts.length === 0) return null
 
+  // Split the alerts into columns if necessary
+  const columns = alerts.length <= 2 ? 1 : alerts.length <= 4 ? 2 : 3
+
   return (
-    <ul className="dive-alerts" aria-label="Alerts">
-      {alerts.map((alert, index) => (
-        <li key={index} className={`${alert.kind} ${alert.level}`}>
-          <FlagIcon kind={alert.kind} level={alert.level} />
-          {alert.note}
-        </li>
-      ))}
-    </ul>
+    <section className="dive-alerts-section" aria-labelledby="dive-alerts-label">
+      <p id="dive-alerts-label" className="dive-alerts-label">Flags</p>
+      <ul className={`dive-alerts cols-${columns}`}>
+        {alerts.map((alert, index) => (
+          <li key={index} className={`${alert.kind} ${alert.level}`}>
+            <FlagIcon kind={alert.kind} level={alert.level} />
+            {alert.note}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

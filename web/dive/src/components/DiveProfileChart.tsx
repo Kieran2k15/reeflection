@@ -259,7 +259,7 @@ export default function DiveProfileChart({ samples, highlights, events = [], met
           ))}
 
           {/* Hover tooltip on the chart which displays dive profile information for a specific point */}
-          <Tooltip content={(props) => <DiveTooltip {...props} metrics={metrics} highlights={highlights} events={events} diveSeconds={points[points.length - 1].seconds} />} />
+          <Tooltip content={(props) => <DiveTooltip {...props} metrics={metrics} highlights={highlights} events={events} diveSeconds={points[points.length - 1].seconds} deepestSeconds={deepest.seconds} />} />
 
           {/* Highlights on the graph */}
           {highlights.map((highlight, index) => (
@@ -391,11 +391,12 @@ function niceTicks(min: number, max: number) {
 }
 
 // Hover tooltip for dive profile data at a specific point
-function DiveTooltip({ active, payload, metrics, highlights, events, diveSeconds }: TooltipContentProps & {
+function DiveTooltip({ active, payload, metrics, highlights, events, diveSeconds, deepestSeconds }: TooltipContentProps & {
   metrics: Metric[]
   highlights: Highlight[]
   events: ChartEvent[]
   diveSeconds: number
+  deepestSeconds: number
 }) {
 
   if (!active || !payload?.length) return null
@@ -415,6 +416,9 @@ function DiveTooltip({ active, payload, metrics, highlights, events, diveSeconds
   const nearS = Math.max(EVENT_TOOLTIP_MIN_S, diveSeconds * EVENT_TOOLTIP_SHARE)
   const eventsHere = events.filter((event) => Math.abs(event.seconds - point.seconds) <= nearS)
 
+  // Near the deepest point hover
+  const nearDeepest = Math.abs(deepestSeconds - point.seconds) <= nearS
+
   return (
     <div className="chart-tooltip">
       <div className="muted">{clockString}</div>
@@ -425,9 +429,15 @@ function DiveTooltip({ active, payload, metrics, highlights, events, diveSeconds
         return value != null && <div key={metric} className={`${metric}-text`}>{METRICS[metric].tooltip(value)}</div>
       })}
 
-      {/* Highlights for this point */}
-      {highlightsHere.length > 0 && (
+      {/* Highlights for this point, and the max depth */}
+      {(highlightsHere.length > 0 || nearDeepest) && (
         <div className="tooltip-highlights">
+          {nearDeepest && (
+            <div className="tooltip-highlight info">
+              <MaxDepthIcon />
+              Max depth reached
+            </div>
+          )}
           {highlightsHere.map((highlight, index) => (
             <div key={index} className={`tooltip-highlight ${highlight.kind} ${highlight.level}`}>
               {highlight.level !== 'ok' && <FlagIcon kind={highlight.kind} level={highlight.level} />}
@@ -446,5 +456,14 @@ function DiveTooltip({ active, payload, metrics, highlights, events, diveSeconds
         </div>
       )}
     </div>
+  )
+}
+
+// The max depth icon
+function MaxDepthIcon() {
+  return (
+    <span className="flag-icon info" aria-hidden="true">
+      <svg viewBox="0 0 24 24" style={{ strokeWidth: 2.6 }}><path d="M12 17V3" /><path d="m6 11 6 6 6-6" /><path d="M19 21H5" /></svg>
+    </span>
   )
 }
