@@ -117,6 +117,12 @@ export type DiveRecord = {
 
 // GET /dive/summary (api/internal/dive/summary.go)
 // Records are null when no dive qualifies, ex. no dive has a temperature
+// Number of dives in one month ("2026-03")
+export type MonthCount = {
+  month: string
+  dive_count: number
+}
+
 export type DiveSummary = {
   total_dives: number
   total_deco_dives: number
@@ -134,6 +140,7 @@ export type DiveSummary = {
   regions: number
   total_year_dives: number    // in the last 12 months
   total_counted_dives: number // longer than 20 minutes
+  dives_by_month: MonthCount[]  // last 12 months, oldest first
   total_seconds: number
   average_max_depth_m: number
   average_duration_s: number

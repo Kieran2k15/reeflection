@@ -557,6 +557,7 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 
 /* Summary page: last dive (wider) next to the recent dives list. One column on narrow screens */
 .summary-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.summary-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (max-width: 900px) { .summary-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* Tighter table rows, for small lists like Recent dives. No line under the last row (the panel has a border) */
@@ -734,3 +735,12 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
   .stat-icon { display: none; }
   .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } /* two to a row, a lone last tile spans both */
 }
+
+/* Dives per month on the front page (DivesByMonthChart). Recharts' own class names, given the app's colours */
+.dives-by-month-chart { font-size: 12px; font-variant-numeric: tabular-nums; }
+.dives-by-month-chart .recharts-cartesian-grid line { stroke: var(--chart-grid); }
+.dives-by-month-chart .recharts-cartesian-axis-line { stroke: var(--border); }
+.dives-by-month-chart .recharts-cartesian-axis-tick-value { fill: var(--muted); }
+.dives-by-month-chart .recharts-bar-rectangle path { fill: var(--chart-line); }
+.dives-by-month-chart .recharts-tooltip-cursor { fill: var(--chart-fill); }
+.dives-by-month-chart .recharts-label-list text { fill: var(--muted); font-size: 11px; }

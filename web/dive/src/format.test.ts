@@ -8,6 +8,7 @@ import {
   formatDuration,
   formatHours,
   formatMinSec,
+  formatMonth,
   formatSource,
   formatTemp,
   formatWaterType,
@@ -155,5 +156,18 @@ describe('formatSource', () => {
     ['xml', 'XML'],
   ])('%s → %s', (format, want) => {
     expect(formatSource(format)).toBe(want)
+  })
+})
+
+describe('formatMonth', () => {
+  test.each<[string, boolean, string]>([
+    ['2026-03', false, 'Mar'],
+    ['2026-03', true, 'Mar 2026'],
+    ['2025-12', false, 'Dec'],
+    ['2026-01', true, 'Jan 2026'],
+    ['2026-13', false, '2026-13'], // not a month
+    ['', true, ''],
+  ])('%j, year %s → %j', (month, withYear, want) => {
+    expect(formatMonth(month, withYear)).toBe(want)
   })
 })

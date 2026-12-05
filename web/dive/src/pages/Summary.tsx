@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { listDives, type Dive, type User } from '../api'
+import { getSummary, listDives, type Dive, type MonthCount, type User } from '../api'
 import LatestDivePanel from '../components/LatestDivePanel'
 import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
+import DivesByMonthChart from '../components/DivesByMonthChart'
 import { formatDate, formatDepth, formatDuration, firstName } from '../format'
 
 // Recent dive list cap
@@ -12,6 +13,9 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
 
   // List of dives, for the map and recent dives. null = loading
   const [dives, setDives] = useState<Dive[] | null>(null)
+
+  // Dives per month for the chart, from the summary. null = loading
+  const [months, setMonths] = useState<MonthCount[] | null>(null)
 
   const [error, setError] = useState('')
 
@@ -25,6 +29,11 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
     listDives()
       .then((list) => { if (!ignore) setDives(list) })
       .catch((err) => { if (!ignore) setError(err.message) })
+
+    // The chart is extra, so if the summary fails the chart is left out rather than the whole page
+    getSummary()
+      .then((summary) => { if (!ignore) setMonths(summary.dives_by_month) })
+      .catch(() => { if (!ignore) setMonths([]) })
 
     return () => { ignore = true }
   }, [])
@@ -71,26 +80,41 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
         {/* The latest dive */}
         <LatestDivePanel />
 
-        {/* List of recent dives*/}
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Recent dives</h2>
-            <Link to="/dives">All {dives.length}</Link>
-          </div>
+        {/* Right-hand column: dives per month, then recent dives */}
+        <div className="summary-side">
 
-          <table className="table table-compact">
-            <tbody>
-              {dives.slice(0, RECENT_COUNT).map((d) => (
-                <tr key={d.id}>
-                  {/* Link for dive details */}
-                  <td><Link to={`/dives/${d.id}`}>{formatDate(d.start_time_local)}</Link></td>
-                  <td className="num">{formatDepth(d.max_depth_m)}</td>
-                  <td className="num">{formatDuration(d.duration_seconds)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+          {/* Dives per month, last 12 months */}
+          {months && months.length > 0 && (
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Dives per month</h2>
+              </div>
+              <DivesByMonthChart months={months} />
+            </section>
+          )}
+
+          {/* List of recent dives*/}
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Recent dives</h2>
+              <Link to="/dives">All {dives.length}</Link>
+            </div>
+
+            <table className="table table-compact">
+              <tbody>
+                {dives.slice(0, RECENT_COUNT).map((d) => (
+                  <tr key={d.id}>
+                    {/* Link for dive details */}
+                    <td><Link to={`/dives/${d.id}`}>{formatDate(d.start_time_local)}</Link></td>
+                    <td className="num">{formatDepth(d.max_depth_m)}</td>
+                    <td className="num">{formatDuration(d.duration_seconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+
+        </div>
 
       </div>
     </>

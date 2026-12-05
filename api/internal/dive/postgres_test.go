@@ -715,6 +715,19 @@ func TestPostgresSummary(t *testing.T) {
 	if summary.AverageMaxDepth != 18.5 || summary.AverageDuration != 20*60 {
 		t.Errorf("averages: got %v m, %v s; want 18.5, 1200", summary.AverageMaxDepth, summary.AverageDuration)
 	}
+
+	// Dives by month: 12 months, only last week's dive in them (the other is two years ago)
+	lastWeek := dives[1].StartTimeLocal.Format("2006-01")
+	total := 0
+	for _, m := range summary.DivesByMonth {
+		total += m.DiveCount
+		if m.Month == lastWeek && m.DiveCount != 1 {
+			t.Errorf("dives by month: %s has %d dives, want 1", m.Month, m.DiveCount)
+		}
+	}
+	if len(summary.DivesByMonth) != 12 || total != 1 {
+		t.Errorf("dives by month: got %+v, want 12 months with 1 dive in all", summary.DivesByMonth)
+	}
 	if summary.TotalYearDives != 1 || summary.DeepDivesCount != 1 {
 		t.Errorf("got %d dives this year, %d deep; want 1, 1", summary.TotalYearDives, summary.DeepDivesCount)
 	}
