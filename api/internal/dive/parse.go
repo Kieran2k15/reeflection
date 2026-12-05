@@ -33,6 +33,7 @@ type Dive struct {
 	WaterType              *string         `json:"water_type"`         // fresh, salt, en13319 or custom
 	WaterDensity           *float64        `json:"water_density"`      // kg/m³, the number behind the water type
 	SurfaceIntervalSeconds *int            `json:"surface_interval_s"` // since the end of the previous dive
+	TripID                 *string         `json:"trip_id"`            // nil if the dive isn't in a trip
 	Samples                []Sample        `json:"samples,omitempty"`
 	Highlights             []DiveHighlight `json:"highlights,omitempty"`
 	Events                 []DiveEvent     `json:"events,omitempty"`

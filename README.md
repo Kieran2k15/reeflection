@@ -33,8 +33,9 @@ api/
       analysis.go        safety stop, ascent and descent rates, deco highlights
       events.go          moments the dive computer logged (alerts, deco start and end)
       summary.go         totals and records across all dives, for the stats page
+      trips.go           trips (groups of dives) endpoints
       names.go           site and location name checks
-      postgres*.go       saves and loads dives, samples, highlights, events, summary
+      postgres*.go       saves and loads dives, samples, highlights, events, summary, trips
       s3store.go         original files in S3
       reprocess.go       re-parses stored files with the latest parser
       reflection.go      AI reflection endpoints
@@ -90,11 +91,13 @@ GET    /auth/me                       current user (401 if not signed in)
 POST   /auth/logout                   sign out
 POST   /auth/demo                     read-only session for the demo account
 GET    /dive/config                   settings for the frontend
-GET    /dive/dives                    lists stored dives
+GET    /dive/dives                    lists stored dives (?trip=<id> for one trip's dives)
 GET    /dive/dives/latest             most recent dive
 GET    /dive/dives/:id                one dive, with its samples
 GET    /dive/dives/:id/reflection     saved AI reflection for a particular dive
 GET    /dive/summary                  totals and records across all dives
+GET    /dive/trips                    lists trips
+GET    /dive/trips/:id                one trip
 POST   /dive/dives/upload             upload dive log files
 PATCH  /dive/dives/:id                edit a dive (site name, notes, exclude from stats)
 DELETE /dive/dives/:id                delete a dive

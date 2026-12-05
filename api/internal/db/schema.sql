@@ -114,5 +114,20 @@ CREATE TABLE IF NOT EXISTS dive_reflections (
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- A group of dives
+CREATE TABLE IF NOT EXISTS trips (
+    id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    name        text        NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS trips_user ON trips (user_id);
+
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS trip_id uuid REFERENCES trips (id) ON DELETE SET NULL;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS trip_assigned boolean NOT NULL DEFAULT false;
+
+CREATE INDEX IF NOT EXISTS dives_trip ON dives (trip_id);
+
 -- Fast list of dives
 CREATE INDEX IF NOT EXISTS dives_user_start ON dives (user_id, start_time_local DESC);

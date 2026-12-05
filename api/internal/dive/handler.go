@@ -39,7 +39,7 @@ var ErrFileExists = errors.New("file already exists")
 // DB interface for parsed dive data
 type DiveStore interface {
 	SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error
-	ListDives(ctx context.Context, userID string) ([]Dive, error)
+	ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) // tripID "" for all dives
 	GetDive(ctx context.Context, userID, diveID string) (Dive, error)
 	GetLatestDive(ctx context.Context, userID string) (Dive, error)
 	DeleteDives(ctx context.Context, userID string, diveIDs []string) (deletedCount int, emptiedFiles []string, err error)
@@ -50,6 +50,8 @@ type DiveStore interface {
 	SaveReflection(ctx context.Context, userID, diveID string, reflection Reflection) error
 	GetSummary(ctx context.Context, userID string) (DiveSummary, error)
 	UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error
+	GetTrips(ctx context.Context, userID string) ([]Trip, error)
+	GetTrip(ctx context.Context, userID, tripID string) (Trip, error)
 }
 
 type Handler struct {
@@ -77,10 +79,15 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.Use(requireUser, resolveOwner)
 
 	rg.GET("/config", h.config)
+
 	rg.GET("/dives", h.listDives)
 	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)
 	rg.GET("/dives/:id/reflection", h.getReflection)
+
+	rg.GET("/trips", h.getTrips)
+	rg.GET("/trips/:id", h.getTrip)
+
 	rg.GET("/summary", h.getSummary)
 
 	// Some routes that change data also need permission to change the owner's data
@@ -207,11 +214,11 @@ func (h *Handler) parseAndSaveDives(ctx context.Context, userID string, res Uplo
 	return len(dives), ""
 }
 
-// ENDPOINT: GET /dive/dives
+// ENDPOINT: GET /dive/dives, or GET /dive/dives?trip=<id> for one trip's dives
 // The signed-in user's dives, newest first, without samples
 func (h *Handler) listDives(c *gin.Context) {
 
-	dives, err := h.diveStore.ListDives(c.Request.Context(), auth.Owner(c))
+	dives, err := h.diveStore.ListDives(c.Request.Context(), auth.Owner(c), c.Query("trip"))
 	if err != nil {
 		log.Printf("ERROR dive list dives failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load dives"})
