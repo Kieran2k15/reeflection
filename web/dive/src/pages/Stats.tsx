@@ -66,6 +66,8 @@ export default function Stats({ user }: { user: User }) {
         { label: 'in the last 12 months', icon: 'calendar', value: summary.total_year_dives },
         { label: 'time underwater', icon: 'clock', value: steppedDuration(summary.total_seconds) },
         { label: 'places', icon: 'globe', value: places(summary) },
+        { label: 'average max depth', icon: 'averageDepth', value: formatDepth(summary.average_max_depth_m) },
+        { label: 'average dive duration', icon: 'clock', value: steppedDuration(summary.average_duration_s) },
       ],
     },
     {

@@ -28,6 +28,8 @@ type DiveSummary struct {
 	Coldest           *DiveRecord `json:"coldest"`
 	Warmest           *DiveRecord `json:"warmest"`
 	DeepDivesCount    int         `json:"deep_dives_count"`
+	AverageMaxDepth   float64     `json:"average_max_depth_m"`
+	AverageDuration   float64     `json:"average_duration_s"`
 
 	// From the dive computer's settings and summary
 	SaltWaterDives          int         `json:"salt_water_dives"`

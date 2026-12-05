@@ -135,6 +135,8 @@ export type DiveSummary = {
   total_year_dives: number    // in the last 12 months
   total_counted_dives: number // longer than 20 minutes
   total_seconds: number
+  average_max_depth_m: number
+  average_duration_s: number
   deepest: DiveRecord | null
   longest: DiveRecord | null
   coldest: DiveRecord | null
