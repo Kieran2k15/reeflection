@@ -739,6 +739,11 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .landing-dive { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .landing-dive figcaption p { margin: 0; }
 
+/* Stack the sign-in page below 900px: the narrow left column can't fit the logo and Beta badge */
+@media (max-width: 900px) {
+  .signin { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 6vh; }
+}
+
 /* ---------- Phones ---------- */
 
 @media (max-width: 640px) {
@@ -747,13 +752,11 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
   .stats { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
   .stats > div:nth-child(odd) { border-left: 0; }
   .stats > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
-  .signin { grid-template-columns: 1fr; gap: 28px; margin-top: 6vh; }
   .signin-headline { font-size: 28px; }
   .stat-section { padding: 14px; }
   .stat-tile { padding: 12px 14px; }
   .stat-tile dd { padding-right: 0; font-size: 21px; }
   .stat-icon { display: none; }
-  /* Phones: two even columns, and long alerts may wrap */
   .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } /* two to a row, a lone last tile spans both */
 }
 
