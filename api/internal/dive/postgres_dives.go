@@ -69,13 +69,18 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 	return tx.Commit(ctx)
 }
 
-// Returns the user's dives, newest first, without samples
-func (s *PostgresStore) ListDives(ctx context.Context, userID string) ([]Dive, error) {
+// Returns the user's dives, newest first, without samples.
+// tripID "" returns all of them, otherwise just that trip's dives
+func (s *PostgresStore) ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) {
 
-	// Fetch dives, ignore entries that have deleted_at set
+	// Fetch dives, ignore entries that have deleted_at set.
+	// trip_id is compared as text, so a trip ID that isn't a valid UUID finds no dives rather than an error
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+diveColumns+` FROM dives WHERE user_id = $1 AND deleted_at IS NULL ORDER BY start_time_local DESC`,
-		userID)
+		`SELECT `+diveColumns+` FROM dives
+		 WHERE user_id = $1 AND deleted_at IS NULL AND ($2 = '' OR trip_id::text = $2)
+		 ORDER BY start_time_local DESC`,
+		userID,
+		tripID)
 
 	if err != nil {
 		return nil, fmt.Errorf("list dives: %w", err)
