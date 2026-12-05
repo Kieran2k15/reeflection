@@ -606,12 +606,13 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 /* "Flags" above the list, like the small labels on cards */
 .dive-alerts-section { margin-top: 10px; }
 .dive-alerts-label { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.dive-alerts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 16px; font-size: 14px; }
-/* Columns as wide as their longest alert, so each stays on one line */
-.dive-alerts.cols-2 { grid-template-columns: repeat(2, max-content); column-gap: 32px; }
-.dive-alerts.cols-3 { grid-template-columns: repeat(3, max-content); column-gap: 32px; }
-.dive-alerts.cols-2 li, .dive-alerts.cols-3 li { white-space: nowrap; }
-.dive-alerts li { display: flex; align-items: center; gap: 8px; }
+.dive-alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 24px; font-size: 14px; --cols: 1;
+  /* Up to --cols columns, each at least as wide as the longest alert ("Critical descent rate", 161px):
+     fewer columns when the space is narrow, so labels never wrap or spill over */
+  grid-template-columns: repeat(auto-fill, minmax(max(165px, calc((100% - (var(--cols) - 1) * 24px) / var(--cols))), 1fr)); }
+.dive-alerts.cols-2 { --cols: 2; }
+.dive-alerts.cols-3 { --cols: 3; }
+.dive-alerts li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .dive-alerts li.minor { color: var(--muted); }
 .dive-alerts li.warn { color: var(--warn); }
 .dive-alerts li.critical { color: var(--error); }
@@ -753,8 +754,6 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
   .stat-tile dd { padding-right: 0; font-size: 21px; }
   .stat-icon { display: none; }
   /* Phones: two even columns, and long alerts may wrap */
-  .dive-alerts.cols-2, .dive-alerts.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-  .dive-alerts.cols-2 li, .dive-alerts.cols-3 li { white-space: normal; }
   .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } /* two to a row, a lone last tile spans both */
 }
 

@@ -12,7 +12,7 @@ export default function DiveAlerts({ highlights }: { highlights: Highlight[] }):
     .filter((highlight, index, all) => all.findIndex((other) => other.note === highlight.note) === index)
   if (alerts.length === 0) return null
 
-  // Split the alerts into columns if necessary
+  // Split the alerts into columns if necessary (at most this many, fewer when narrow: see .dive-alerts)
   const columns = alerts.length <= 2 ? 1 : alerts.length <= 4 ? 2 : 3
 
   return (
