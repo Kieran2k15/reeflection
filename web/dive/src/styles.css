@@ -603,12 +603,21 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .dive-profile-chart .highlight.deco.warn .recharts-reference-area-rect { fill: var(--chart-highlight-deco); }
 
 /* Alerts under the chart (DiveAlerts): minor, warnings and critical only, each with its icon */
-.dive-alerts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.dive-alerts li { display: flex; align-items: center; gap: 8px; }
+/* "Flags" above the list, like the small labels on cards */
+.dive-alerts-section { margin-top: 10px; }
+.dive-alerts-label { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.dive-alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px 24px; font-size: 14px; --cols: 1;
+  /* Up to --cols columns, each at least as wide as the longest alert ("Critical descent rate", 161px):
+     fewer columns when the space is narrow, so labels never wrap or spill over */
+  grid-template-columns: repeat(auto-fill, minmax(max(165px, calc((100% - (var(--cols) - 1) * 24px) / var(--cols))), 1fr)); }
+.dive-alerts.cols-2 { --cols: 2; }
+.dive-alerts.cols-3 { --cols: 3; }
+.dive-alerts li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .dive-alerts li.minor { color: var(--muted); }
 .dive-alerts li.warn { color: var(--warn); }
 .dive-alerts li.critical { color: var(--error); }
 .dive-alerts li.deco.warn { color: var(--deco); }
+.flag-icon.info { border: 1.5px solid var(--muted); color: var(--muted); } /* plain information, ex. max depth in the chart tooltip */
 
 /* Highlight labels in the hover tooltip, e.g. "Safety stop". A divider separates them from the readings above */
 .tooltip-highlights { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
@@ -617,6 +626,7 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .tooltip-highlight.warn { color: var(--warn); }
 .tooltip-highlight.critical { color: var(--error); }
 .tooltip-highlight.deco.warn { color: var(--deco); }
+.tooltip-highlight.info { color: var(--text); }
 /* Dives list flag badges (FlagIcon): outlined for minor, yellow for warn, red for critical */
 .flag-icon { display: inline-flex; width: 18px; height: 18px; border-radius: 5px; align-items: center; justify-content: center; box-sizing: border-box; vertical-align: middle; }
 .flag-icon + .flag-icon { margin-left: 4px; }
@@ -700,25 +710,39 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 
 /* ---------- Sign in ---------- */
 
-/* Two columns on a wide screen (text | sample profile), stacked on a phone */
+/* Two columns on a wide screen (text | example dive), stacked on a phone */
 .signin {
-  max-width: 960px;
-  margin: 12vh auto 48px;
+  max-width: 1160px;
+  margin: 10vh auto 48px;
   padding: 0 20px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 48px;
   align-items: center;
 }
-.signin-text { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; }
-.signin .gsi-material-button { margin-top: 16px; }
-.signin .link-button { font-size: 14px; }
-.signin .link-button:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.signin-text { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; }
+.signin-brand { display: flex; align-items: center; gap: 12px; }
+.signin-headline { margin: 12px 0 0; font-size: 34px; line-height: 1.15; letter-spacing: -0.01em; }
+.signin-lede { margin: 0; font-size: 17px; line-height: 1.5; color: var(--muted); max-width: 30em; }
+.signin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
+.signin-demo { height: 40px; padding: 0 18px; font-size: 14px; font-weight: 500; }
 .signin .error { margin: 0; font-size: 14px; }
+.signin-beta { grid-column: 1 / -1; margin: 0; font-size: 13px; text-align: center; }
 
-/* The image is its own card (border and all), so no frame here. <picture> is inline by default */
-.signin-art { display: block; width: 100%; max-width: 420px; justify-self: center; }
-.signin-art img { display: block; width: 100%; height: auto; }
+/* Small "Beta" label next to the logo */
+.beta-badge {
+  padding: 2px 8px; border-radius: 999px; border: 1px solid var(--accent);
+  color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
+}
+
+/* The example dive (LandingDive): a card with the dive page's chart */
+.landing-dive { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.landing-dive figcaption p { margin: 0; }
+
+/* Stack the sign-in page below 900px: the narrow left column can't fit the logo and Beta badge */
+@media (max-width: 900px) {
+  .signin { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 6vh; }
+}
 
 /* ---------- Phones ---------- */
 
@@ -728,7 +752,7 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
   .stats { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
   .stats > div:nth-child(odd) { border-left: 0; }
   .stats > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
-  .signin { grid-template-columns: 1fr; gap: 28px; margin-top: 8vh; }
+  .signin-headline { font-size: 28px; }
   .stat-section { padding: 14px; }
   .stat-tile { padding: 12px 14px; }
   .stat-tile dd { padding-right: 0; font-size: 21px; }

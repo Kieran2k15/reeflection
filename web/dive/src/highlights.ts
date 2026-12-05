@@ -10,7 +10,7 @@ export type Highlight = {
 }
 
 // Set of highlights for a chart, from the ones the API worked out
-export function diveHighlights(dive: Dive): Highlight[] {
+export function diveHighlights(dive: Pick<Dive, 'highlights'>): Highlight[] {
   const highlights = dive.highlights ?? []
   return highlights.map((highlight) => ({
     kind: highlight.kind,
@@ -44,7 +44,7 @@ export type ChartEvent = {
 }
 
 // Markers for the chart for events
-export function diveEvents(dive: Dive): ChartEvent[] {
+export function diveEvents(dive: Pick<Dive, 'events'>): ChartEvent[] {
   const events = dive.events ?? []
   return events.map((event) => ({ note: eventNote(event), seconds: event.t }))
 }

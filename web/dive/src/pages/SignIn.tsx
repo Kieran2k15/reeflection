@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { signInURL, startDemo, type User } from '../api'
 import GoogleSignInButton from '../components/GoogleSignInButton'
+import LandingDive from '../components/LandingDive'
 import { Logo } from '../components/Logo'
-import preview from '../assets/signin-preview.svg'
-import previewDark from '../assets/signin-preview-dark.svg'
 
 // onDemo: called with the demo user once the demo session has started
 export default function SignIn({ onDemo }: { onDemo: (user: User) => void }) {
@@ -30,26 +29,36 @@ export default function SignIn({ onDemo }: { onDemo: (user: User) => void }) {
     <main className="signin">
       <div className="signin-text">
 
-        <Logo height={72} />
+        <div className="signin-brand">
+          <Logo height={56} />
+          <span className="beta-badge">Beta</span>
+        </div>
 
-        {/* Kicks off Google auth flow. Comes back to the page you were on */}
-        <GoogleSignInButton href={signInURL(window.location.href)} />
+        <h1 className="signin-headline">Learn from every dive.</h1>
+        <p className="signin-lede">
+          Upload the logs from your dive computer. REEFlection flags fast ascents, missed safety stops and deco,
+          and AI reflections help you improve, dive by dive over time.
+        </p>
 
-        {/* Demo sign-in */}
-        <button className="link-button" onClick={handleDemo} disabled={busy}>
-          {busy ? 'Starting demo...' : 'Or explore a demo'}
-        </button>
+        <div className="signin-actions">
+
+          {/* Kicks off Google auth flow. Comes back to the page you were on */}
+          <GoogleSignInButton href={signInURL(window.location.href)} />
+
+          {/* Demo sign-in: a read-only look at the demo diver's log */}
+          <button className="button button-secondary signin-demo" onClick={handleDemo} disabled={busy}>
+            {busy ? 'Starting demo...' : 'Explore a demo'}
+          </button>
+        </div>
 
         {/* Error string */}
         {error && <p className="error">Couldn't start the demo: {error}</p>}
 
       </div>
 
-      {/* Launch page image */}
-      <picture className="signin-art">
-        <source srcSet={previewDark} media="(prefers-color-scheme: dark)" />
-        <img src={preview} alt="" />
-      </picture>
+      <LandingDive />
+
+      <p className="muted signin-beta">REEFlection is in beta, so expect rough edges and changes.</p>
     </main>
   )
 }
