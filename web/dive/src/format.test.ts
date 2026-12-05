@@ -1,0 +1,159 @@
+import { describe, expect, test } from 'vitest'
+import {
+  durationParts,
+  firstName,
+  formatDays,
+  formatDensity,
+  formatDepth,
+  formatDuration,
+  formatHours,
+  formatMinSec,
+  formatSource,
+  formatTemp,
+  formatWaterType,
+  initials,
+} from './format'
+
+// formatDate and formatTime aren't here: they use the browser's locale and time zone
+
+describe('formatDuration', () => {
+  test.each([
+    [0, '0 min'],
+    [3420, '57 min'],
+    [89, '1 min'],
+    [90, '2 min'], // rounds half up
+  ])('%s s → %s', (seconds, want) => {
+    expect(formatDuration(seconds)).toBe(want)
+  })
+})
+
+describe('formatMinSec', () => {
+  test.each([
+    [0, '0 min 0 s'],
+    [190, '3 min 10 s'],
+    [59.6, '1 min 0 s'], // rounds to whole seconds first
+  ])('%s s → %s', (seconds, want) => {
+    expect(formatMinSec(seconds)).toBe(want)
+  })
+})
+
+describe('formatDepth', () => {
+  test.each([
+    [41.5, '41.5 m'],
+    [18, '18.0 m'],
+    [0.04, '0.0 m'],
+  ])('%s → %s', (meters, want) => {
+    expect(formatDepth(meters)).toBe(want)
+  })
+})
+
+describe('formatTemp', () => {
+  test.each([
+    [27.6, '28 °C'],
+    [0, '0 °C'], // 0 is a temperature, not missing
+    [-1.4, '-1 °C'],
+    [null, 'Unknown'],
+    [undefined, 'Unknown'],
+  ])('%s → %s', (celsius, want) => {
+    expect(formatTemp(celsius)).toBe(want)
+  })
+})
+
+describe('formatDensity', () => {
+  test.each([
+    [1025, '1025 kg/m³'],
+    [1019.6, '1020 kg/m³'],
+  ])('%s → %s', (density, want) => {
+    expect(formatDensity(density)).toBe(want)
+  })
+})
+
+describe('formatWaterType', () => {
+  test.each([
+    ['salt', null, 'Salt'],
+    ['fresh', null, 'Fresh'],
+    ['en13319', null, 'EN13319'],
+    ['custom', 1010, '1010 kg/m³'],
+    ['custom', null, 'Custom'],
+    [null, null, 'Unknown'],
+    ['something new', null, 'Unknown'],
+  ])('%s, %s → %s', (waterType, density, want) => {
+    expect(formatWaterType(waterType, density)).toBe(want)
+  })
+
+  test('density is optional', () => {
+    expect(formatWaterType('custom')).toBe('Custom')
+  })
+})
+
+describe('formatHours', () => {
+  test.each([
+    [0, '0 h 0 min'],
+    [45600, '12 h 40 min'],
+    [3570, '1 h 0 min'], // 59.5 min rounds up to the hour
+  ])('%s s → %s', (seconds, want) => {
+    expect(formatHours(seconds)).toBe(want)
+  })
+})
+
+describe('durationParts', () => {
+  test.each<[number, [number, string][]]>([
+    [0, [[0, 'min']]],
+    [29, [[0, 'min']]],
+    [30, [[1, 'min']]],
+    [2700, [[45, 'min']]],
+    [3599, [[1, 'h'], [0, 'min']]], // rounds to 60 min, which is an hour
+    [3600, [[1, 'h'], [0, 'min']]],
+    [7800, [[2, 'h'], [10, 'min']]],
+    [86400, [[1, 'd'], [0, 'h'], [0, 'min']]],
+    [274320, [[3, 'd'], [4, 'h'], [12, 'min']]],
+  ])('%s s', (seconds, want) => {
+    expect(durationParts(seconds)).toEqual(want)
+  })
+})
+
+describe('formatDays', () => {
+  test.each<[number, number | undefined, string]>([
+    [2700, undefined, '45 min'],
+    [7800, undefined, '2 h 10 min'],
+    [7800, 1, '2 h'],
+    [274320, undefined, '3 d 4 h 12 min'],
+    [274320, 2, '3 d 4 h'],
+  ])('%s s, parts %s → %s', (seconds, parts, want) => {
+    expect(formatDays(seconds, parts)).toBe(want)
+  })
+})
+
+describe('firstName', () => {
+  test.each([
+    ['Kieran Crawford', 'Kieran'],
+    ['  Barry   Cuda ', 'Barry'],
+    ['Cher', 'Cher'],
+    ['', ''],
+  ])('%j → %j', (name, want) => {
+    expect(firstName(name)).toBe(want)
+  })
+})
+
+describe('initials', () => {
+  test.each([
+    ['Kieran Crawford', 'KC'],
+    ['barry cuda', 'BC'],
+    ['Cher', 'C'],
+    ['Anne Marie Smith', 'AM'], // two at most
+    ['', '?'],
+    ['   ', '?'],
+  ])('%j → %s', (name, want) => {
+    expect(initials(name)).toBe(want)
+  })
+})
+
+describe('formatSource', () => {
+  test.each([
+    ['fit', 'Garmin FIT'],
+    ['uddf', 'Shearwater UDDF'],
+    ['xml', 'XML'],
+  ])('%s → %s', (format, want) => {
+    expect(formatSource(format)).toBe(want)
+  })
+})
