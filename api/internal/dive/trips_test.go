@@ -228,6 +228,9 @@ func TestReadOnlySessionCantChangeTrips(t *testing.T) {
 	if code := testDelete(ro, "/dive/trips/"+trip.ID); code != http.StatusForbidden {
 		t.Errorf("delete: got %d, want 403", code)
 	}
+	if code := testPatch(ro, "/dive/dives", `{"ids":["dive-1"],"changes":{"trip_id":"`+trip.ID+`"}}`); code != http.StatusForbidden {
+		t.Errorf("move dives: got %d, want 403", code)
+	}
 
 	if len(store.trips) != 1 || store.trips[0].Name != "Raja Ampat" {
 		t.Errorf("got %+v, want the one trip unchanged", store.trips)

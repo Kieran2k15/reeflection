@@ -162,8 +162,8 @@ func TestPostgresUpdateDiveTrip(t *testing.T) {
 	for _, tt := range notFound {
 		t.Run(tt.name, func(t *testing.T) {
 			tripID := tt.tripID
-			if err := s.UpdateDive(ctx, owner, diveID, DiveChanges{TripID: &tripID}); !errors.Is(err, ErrDiveNotFound) {
-				t.Errorf("got %v, want ErrDiveNotFound", err)
+			if err := s.UpdateDive(ctx, owner, diveID, DiveChanges{TripID: &tripID}); !errors.Is(err, ErrTripNotFound) {
+				t.Errorf("got %v, want ErrTripNotFound", err)
 			}
 		})
 	}

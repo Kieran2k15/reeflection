@@ -160,44 +160,58 @@ func (f *fakeStore) GetDive(ctx context.Context, userID, diveID string) (Dive, e
 
 // Like PostgresStore.UpdateDive
 func (f *fakeStore) UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error {
+	updated, err := f.BatchUpdateDives(ctx, userID, []string{diveID}, changes)
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return ErrDiveNotFound
+	}
+	return nil
+}
+
+func (f *fakeStore) BatchUpdateDives(ctx context.Context, userID string, diveIDs []string, changes DiveChanges) (int, error) {
 
 	// An empty name clears it, like NULLIF in Postgres
-	name := func(s *string) *string {
-		if *s == "" {
+	name := func(value *string) *string {
+		if *value == "" {
 			return nil
 		}
-		v := *s
-		return &v
+		copied := *value
+		return &copied
 	}
 
-	// A trip that isn't the user's makes the whole change "not found", like the Postgres WHERE
+	// The trip has to be the user's, like PostgresStore.BatchUpdateDives
 	if changes.TripID != nil && *changes.TripID != "" {
 		if _, err := f.GetTrip(ctx, userID, *changes.TripID); err != nil {
-			return ErrDiveNotFound
+			return 0, err
 		}
 	}
 
-	for i, fd := range f.dives {
-		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
-			if changes.TripID != nil {
-				f.dives[i].TripID = name(changes.TripID) // "" takes the dive out of its trip
+	updated := 0
+	for _, diveID := range diveIDs {
+		for i, fd := range f.dives {
+			if fd.userID == userID && fd.ID == diveID && !fd.deleted {
+				if changes.TripID != nil {
+					f.dives[i].TripID = name(changes.TripID) // "" takes the dive out of its trip
+				}
+				if changes.ExcludeFromStats != nil {
+					f.dives[i].ExcludeFromStats = *changes.ExcludeFromStats
+				}
+				if changes.SiteName != nil {
+					f.dives[i].SiteName = name(changes.SiteName)
+				}
+				if changes.Location != nil {
+					f.dives[i].Location = name(changes.Location)
+				}
+				if changes.DiveNotes != nil {
+					f.dives[i].DiveNotes = name(changes.DiveNotes)
+				}
+				updated++
 			}
-			if changes.ExcludeFromStats != nil {
-				f.dives[i].ExcludeFromStats = *changes.ExcludeFromStats
-			}
-			if changes.SiteName != nil {
-				f.dives[i].SiteName = name(changes.SiteName)
-			}
-			if changes.Location != nil {
-				f.dives[i].Location = name(changes.Location)
-			}
-			if changes.DiveNotes != nil {
-				f.dives[i].DiveNotes = name(changes.DiveNotes)
-			}
-			return nil
 		}
 	}
-	return ErrDiveNotFound
+	return updated, nil
 }
 
 // Newest showing dive for the user, like PostgresStore.GetLatestDive

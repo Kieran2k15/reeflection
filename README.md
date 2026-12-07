@@ -105,6 +105,7 @@ POST   /dive/dives/upload             upload dive log files
 PATCH  /dive/dives/:id                edit a dive (site name, notes, exclude from stats, trip)
 DELETE /dive/dives/:id                delete a dive
 POST   /dive/dives/delete             delete several dives
+PATCH  /dive/dives                    edit several dives at once
 POST   /dive/dives/reprocess          re-parse all stored files with the latest parser
 POST   /dive/dives/:id/reflection     creates a Reflection for a particular dive
 ```

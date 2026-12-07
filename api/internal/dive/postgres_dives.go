@@ -234,6 +234,44 @@ func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive,
 // Returns ErrDiveNotFound if the user has no such dive
 func (s *PostgresStore) UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error {
 
+	// The same as changing several dives, with just this one
+	updated, err := s.BatchUpdateDives(ctx, userID, []string{diveID}, changes)
+	if err != nil {
+		return err
+	}
+
+	// Nothing updated, error
+	if updated == 0 {
+		return ErrDiveNotFound
+	}
+
+	return nil
+}
+
+// Changes several of the user's dives with the same DiveChanges
+// Returns how many dives were changed
+func (s *PostgresStore) BatchUpdateDives(ctx context.Context, userID string, diveIDs []string, changes DiveChanges) (int, error) {
+
+	if changes.TripID != nil && *changes.TripID != "" {
+		if _, err := s.GetTrip(ctx, userID, *changes.TripID); err != nil {
+			return 0, err
+		}
+	}
+
+	// Filter by valid dive ID
+	validIDs := make([]pgtype.UUID, 0, len(diveIDs))
+
+	for _, raw := range diveIDs {
+		var id pgtype.UUID
+		if id.Scan(raw) == nil {
+			validIDs = append(validIDs, id)
+		}
+	}
+
+	if len(validIDs) == 0 {
+		return 0, nil
+	}
+
 	query := `UPDATE dives SET
 	              exclude_from_stats = COALESCE($3, exclude_from_stats),
 	              site_name = CASE WHEN $4 THEN NULLIF($5, '') ELSE site_name END,
@@ -241,12 +279,10 @@ func (s *PostgresStore) UpdateDive(ctx context.Context, userID, diveID string, c
 	              dive_notes = CASE WHEN $8 THEN NULLIF($9, '') ELSE dive_notes END,
 	              trip_id = CASE WHEN $10 THEN NULLIF($11, '')::uuid ELSE trip_id END,
 	              trip_assigned = trip_assigned OR $10
-	          WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
-	            AND (NOT $10 OR NULLIF($11, '') IS NULL
-	                 OR EXISTS (SELECT 1 FROM trips WHERE id = NULLIF($11, '')::uuid AND user_id = $2))`
+	          WHERE id = ANY($1) AND user_id = $2 AND deleted_at IS NULL`
 
 	tag, err := s.pool.Exec(ctx, query,
-		diveID,
+		validIDs,
 		userID,
 		changes.ExcludeFromStats,
 		changes.SiteName != nil, changes.SiteName, // $4
@@ -255,22 +291,11 @@ func (s *PostgresStore) UpdateDive(ctx context.Context, userID, diveID string, c
 		changes.TripID != nil, changes.TripID, // $10
 	)
 
-	// The ID isn't even a valid UUID
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
-		return ErrDiveNotFound
-	}
-
 	if err != nil {
-		return fmt.Errorf("update dive: %w", err)
+		return 0, fmt.Errorf("update dives: %w", err)
 	}
 
-	// Nothing updated, error
-	if tag.RowsAffected() == 0 {
-		return ErrDiveNotFound
-	}
-
-	return nil
+	return int(tag.RowsAffected()), nil
 }
 
 // 'Deletes' one or more of the user's dives, all in one transaction

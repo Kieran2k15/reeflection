@@ -22,7 +22,7 @@ import (
 const (
 	maxRequestBytes = 100 << 20 // 100 MB per upload request
 	maxFileBytes    = 20 << 20  // 20 MB per file
-	maxUpdateBytes  = 64 << 10  // 64 KB per edit (PATCH /dive/dives/:id, POST and PATCH /dive/trips)
+	maxUpdateBytes  = 64 << 10  // 64 KB per edit (PATCH /dive/dives and /dive/dives/:id, POST and PATCH /dive/trips)
 )
 
 const maxDeleteIDs = 1000
@@ -44,6 +44,7 @@ type DiveStore interface {
 	ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) // tripID "" for all dives
 	GetDive(ctx context.Context, userID, diveID string) (Dive, error)
 	UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error
+	BatchUpdateDives(ctx context.Context, userID string, diveIDs []string, changes DiveChanges) (updated int, err error)
 	GetLatestDive(ctx context.Context, userID string) (Dive, error)
 	DeleteDives(ctx context.Context, userID string, diveIDs []string) (deletedCount int, emptiedFiles []string, err error)
 	RestoreDives(ctx context.Context, userID, fileKey string) error
@@ -96,6 +97,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.GET("/dives", h.listDives)
 	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)
+	rg.PATCH("/dives", auth.RequireWritable(), h.batchUpdateDives)
 	rg.PATCH("/dives/:id", auth.RequireWritable(), h.updateDive)
 	rg.DELETE("/dives/:id", auth.RequireWritable(), h.deleteDive)
 	rg.POST("/dives/delete", auth.RequireWritable(), h.deleteDives)
@@ -317,6 +319,26 @@ type DiveChanges struct {
 	TripID           *string `json:"trip_id"`
 }
 
+// Checks and cleans the changes a user sent
+func checkDiveChanges(changes *DiveChanges) string {
+
+	// Reject requests with nothing sent
+	if *changes == (DiveChanges{}) {
+		return "send at least one of exclude_from_stats, site_name, location, dive_notes, trip_id"
+	}
+
+	// Input sanitation on the location strings
+	if !cleanSentName(changes.SiteName) || !cleanSentName(changes.Location) {
+		return fmt.Sprintf("names can be at most %d characters", maxDiveNameLength)
+	}
+
+	if !cleanDiveNotes(changes.DiveNotes) {
+		return fmt.Sprintf("dive notes can be at most %d characters", maxDiveNotesLength)
+	}
+
+	return ""
+}
+
 // ENDPOINT: PATCH /dive/dives/:id
 // Changes a dive's settings. All fields are optional
 func (h *Handler) updateDive(c *gin.Context) {
@@ -327,20 +349,14 @@ func (h *Handler) updateDive(c *gin.Context) {
 	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, maxUpdateBytes))
 	decoder.DisallowUnknownFields()
 
-	// Reject requests with nothing sent
-	if err := decoder.Decode(&changes); err != nil || changes == (DiveChanges{}) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "send at least one of exclude_from_stats, site_name, location, dive_notes, trip_id"})
+	if err := decoder.Decode(&changes); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
 		return
 	}
 
-	// Input sanitation on the location strings
-	if !cleanSentName(changes.SiteName) || !cleanSentName(changes.Location) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("names can be at most %d characters", maxDiveNameLength)})
-		return
-	}
-
-	if !cleanDiveNotes(changes.DiveNotes) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("dive notes can be at most %d characters", maxDiveNotesLength)})
+	// Nothing sent, names or notes too long
+	if problem := checkDiveChanges(&changes); problem != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": problem})
 		return
 	}
 
@@ -348,6 +364,11 @@ func (h *Handler) updateDive(c *gin.Context) {
 
 	if errors.Is(err, ErrDiveNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})
+		return
+	}
+
+	if errors.Is(err, ErrTripNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "trip not found"})
 		return
 	}
 
