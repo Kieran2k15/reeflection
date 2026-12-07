@@ -1,0 +1,184 @@
+package dive
+
+import (
+	"context"
+	"errors"
+	"testing"
+)
+
+// Creating, renaming and deleting a trip.
+// Another user's trip, an unknown ID or a bad ID is not found, and stays as it was
+func TestPostgresCreateUpdateDeleteTrip(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+	other := testPostgresUser(t, s)
+
+	trip, err := s.CreateTrip(ctx, owner, "Raja Ampat")
+	if err != nil || trip.ID == "" || trip.Name != "Raja Ampat" {
+		t.Fatalf("create: got %+v, %v", trip, err)
+	}
+
+	// A new trip has no dives yet
+	got, err := s.GetTrip(ctx, owner, trip.ID)
+	if err != nil || got.DiveCount != 0 || got.FirstDive != nil || got.LastDive != nil {
+		t.Fatalf("new trip: got %+v, %v", got, err)
+	}
+
+	if err := s.UpdateTrip(ctx, owner, Trip{ID: trip.ID, Name: "Komodo"}); err != nil {
+		t.Fatalf("rename: %v", err)
+	}
+
+	notFound := []struct {
+		name, user, id string
+	}{
+		{"other user's trip", other, trip.ID},
+		{"unknown ID", owner, "00000000-0000-0000-0000-000000000000"},
+		{"not a UUID", owner, "nope"},
+	}
+
+	for _, tt := range notFound {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := s.UpdateTrip(ctx, tt.user, Trip{ID: tt.id, Name: "Stolen"}); !errors.Is(err, ErrTripNotFound) {
+				t.Errorf("rename: got %v, want ErrTripNotFound", err)
+			}
+			if err := s.DeleteTrip(ctx, tt.user, tt.id); !errors.Is(err, ErrTripNotFound) {
+				t.Errorf("delete: got %v, want ErrTripNotFound", err)
+			}
+		})
+	}
+
+	// Still there, with the owner's name
+	if got, err := s.GetTrip(ctx, owner, trip.ID); err != nil || got.Name != "Komodo" {
+		t.Fatalf("after the not found cases: got %+v, %v", got, err)
+	}
+
+	if err := s.DeleteTrip(ctx, owner, trip.ID); err != nil {
+		t.Fatalf("delete: %v", err)
+	}
+	if _, err := s.GetTrip(ctx, owner, trip.ID); !errors.Is(err, ErrTripNotFound) {
+		t.Fatalf("deleted trip: got %v, want ErrTripNotFound", err)
+	}
+}
+
+// A trip's first and last dive and its dive count come from its dives, deleted dives don't count.
+// Trips with no dives yet come first in the list
+func TestPostgresTripDates(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+
+	dives, _ := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err := s.SaveDives(ctx, owner, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+
+	// The 14:00 dive, then the 10:00 one
+	list, _ := s.ListDives(ctx, owner, "")
+
+	both, _ := s.CreateTrip(ctx, owner, "Both dives")
+	for _, dive := range list {
+		if err := s.UpdateDive(ctx, owner, dive.ID, DiveChanges{TripID: &both.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	empty, _ := s.CreateTrip(ctx, owner, "No dives yet")
+
+	trips, err := s.GetTrips(ctx, owner)
+	if err != nil || len(trips) != 2 || trips[0].ID != empty.ID || trips[1].ID != both.ID {
+		t.Fatalf("got %+v, %v, want the empty trip then the one with dives", trips, err)
+	}
+
+	got := trips[1]
+	if got.DiveCount != 2 || got.FirstDive == nil || got.FirstDive.Hour() != 10 || got.LastDive == nil || got.LastDive.Hour() != 14 {
+		t.Fatalf("trip with dives: got %+v", got)
+	}
+
+	// Delete the 14:00 dive: the trip now ends at 10:00 with one dive
+	if _, _, err := s.DeleteDives(ctx, owner, []string{list[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err = s.GetTrip(ctx, owner, both.ID)
+	if err != nil || got.DiveCount != 1 || got.LastDive == nil || got.LastDive.Hour() != 10 {
+		t.Fatalf("after deleting a dive: got %+v, %v", got, err)
+	}
+}
+
+// Moving a dive into a trip sets trip_assigned, so automatic grouping will leave it alone.
+// Another user's trip, an unknown trip or a bad ID changes nothing. "" takes the dive out of its trip
+func TestPostgresUpdateDiveTrip(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+	other := testPostgresUser(t, s)
+
+	dives, _ := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err := s.SaveDives(ctx, owner, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.ListDives(ctx, owner, "")
+	diveID := list[0].ID
+
+	mine, _ := s.CreateTrip(ctx, owner, "Mine")
+	theirs, _ := s.CreateTrip(ctx, other, "Theirs")
+
+	// trip_assigned isn't in the API, so read it from the table
+	tripAssigned := func() bool {
+		t.Helper()
+
+		var assigned bool
+		query := `SELECT trip_assigned FROM dives WHERE id = $1`
+
+		if err := s.pool.QueryRow(ctx, query, diveID).Scan(&assigned); err != nil {
+			t.Fatal(err)
+		}
+		return assigned
+	}
+
+	// Changing something else leaves trip_assigned alone
+	siteName := "Blue Corner"
+	if err := s.UpdateDive(ctx, owner, diveID, DiveChanges{SiteName: &siteName}); err != nil || tripAssigned() {
+		t.Fatalf("site name: got %v, assigned %v, want nil and false", err, tripAssigned())
+	}
+
+	// Into my trip
+	if err := s.UpdateDive(ctx, owner, diveID, DiveChanges{TripID: &mine.ID}); err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	dive, _ := s.GetDive(ctx, owner, diveID)
+	if dive.TripID == nil || *dive.TripID != mine.ID || !tripAssigned() {
+		t.Fatalf("moved: got trip %v, assigned %v", dive.TripID, tripAssigned())
+	}
+
+	notFound := []struct {
+		name, tripID string
+	}{
+		{"other user's trip", theirs.ID},
+		{"unknown trip", "00000000-0000-0000-0000-000000000000"},
+		{"not a UUID", "nope"},
+	}
+
+	for _, tt := range notFound {
+		t.Run(tt.name, func(t *testing.T) {
+			tripID := tt.tripID
+			if err := s.UpdateDive(ctx, owner, diveID, DiveChanges{TripID: &tripID}); !errors.Is(err, ErrDiveNotFound) {
+				t.Errorf("got %v, want ErrDiveNotFound", err)
+			}
+		})
+	}
+
+	// Still in my trip
+	if dive, _ := s.GetDive(ctx, owner, diveID); dive.TripID == nil || *dive.TripID != mine.ID {
+		t.Fatalf("after the not found cases: got trip %v, want %s", dive.TripID, mine.ID)
+	}
+
+	// "" takes it out, and it stays assigned so automatic grouping won't put it back
+	noTrip := ""
+	if err := s.UpdateDive(ctx, owner, diveID, DiveChanges{TripID: &noTrip}); err != nil {
+		t.Fatalf("take out: %v", err)
+	}
+	if dive, _ := s.GetDive(ctx, owner, diveID); dive.TripID != nil || !tripAssigned() {
+		t.Fatalf("taken out: got trip %v, assigned %v, want none and true", dive.TripID, tripAssigned())
+	}
+}

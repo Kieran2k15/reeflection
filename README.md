@@ -98,8 +98,11 @@ GET    /dive/dives/:id/reflection     saved AI reflection for a particular dive
 GET    /dive/summary                  totals and records across all dives
 GET    /dive/trips                    lists trips
 GET    /dive/trips/:id                one trip
+POST   /dive/trips                    create a trip
+PATCH  /dive/trips/:id                modify a trip
+DELETE /dive/trips/:id                delete a trip
 POST   /dive/dives/upload             upload dive log files
-PATCH  /dive/dives/:id                edit a dive (site name, notes, exclude from stats)
+PATCH  /dive/dives/:id                edit a dive (site name, notes, exclude from stats, trip)
 DELETE /dive/dives/:id                delete a dive
 POST   /dive/dives/delete             delete several dives
 POST   /dive/dives/reprocess          re-parse all stored files with the latest parser

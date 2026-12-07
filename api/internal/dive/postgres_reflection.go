@@ -16,11 +16,11 @@ import (
 func (s *PostgresStore) GetReflection(ctx context.Context, userID, diveID string) (Reflection, error) {
 
 	var reflection Reflection
-	err := s.pool.QueryRow(ctx,
-		`SELECT r.text, r.model, r.created_at
-		 FROM dive_reflections r JOIN dives d ON d.id = r.dive_id
-		 WHERE r.dive_id = $1 AND d.user_id = $2 AND d.deleted_at IS NULL`,
-		diveID, userID).Scan(&reflection.Text, &reflection.Model, &reflection.CreatedAt)
+	query := `SELECT r.text, r.model, r.created_at
+	          FROM dive_reflections r JOIN dives d ON d.id = r.dive_id
+	          WHERE r.dive_id = $1 AND d.user_id = $2 AND d.deleted_at IS NULL`
+
+	err := s.pool.QueryRow(ctx, query, diveID, userID).Scan(&reflection.Text, &reflection.Model, &reflection.CreatedAt)
 
 	// No reflection, or the ID isn't even a valid UUID (Postgres error 22P02)
 	var pgErr *pgconn.PgError
@@ -40,11 +40,11 @@ func (s *PostgresStore) GetReflection(ctx context.Context, userID, diveID string
 func (s *PostgresStore) SaveReflection(ctx context.Context, userID, diveID string, reflection Reflection) error {
 
 	// Only inserts when the dive belongs to the user
-	tag, err := s.pool.Exec(ctx,
-		`INSERT INTO dive_reflections (dive_id, text, model, created_at)
-		 SELECT id, $3, $4, $5 FROM dives WHERE id = $1 AND user_id = $2
-		 ON CONFLICT (dive_id) DO UPDATE SET text = EXCLUDED.text, model = EXCLUDED.model, created_at = EXCLUDED.created_at`,
-		diveID, userID, reflection.Text, reflection.Model, reflection.CreatedAt)
+	query := `INSERT INTO dive_reflections (dive_id, text, model, created_at)
+	          SELECT id, $3, $4, $5 FROM dives WHERE id = $1 AND user_id = $2
+	          ON CONFLICT (dive_id) DO UPDATE SET text = EXCLUDED.text, model = EXCLUDED.model, created_at = EXCLUDED.created_at`
+
+	tag, err := s.pool.Exec(ctx, query, diveID, userID, reflection.Text, reflection.Model, reflection.CreatedAt)
 
 	if err != nil {
 		return fmt.Errorf("save reflection: %w", err)

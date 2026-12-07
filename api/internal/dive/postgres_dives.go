@@ -25,19 +25,21 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 	// Undoes everything if we return before Commit. Does nothing after Commit.
 	defer tx.Rollback(ctx)
 
+	// The same insert runs for every dive in the file
+	insertQuery := `INSERT INTO dives (user_id, file_key, file_dive_index, filename, format,
+	                    start_time_utc, utc_offset_seconds, start_time_local, duration_seconds,
+	                    max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location,
+	                    water_type, water_density, surface_interval_seconds)
+	                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+	                ON CONFLICT (user_id, file_key, file_dive_index) DO NOTHING
+	                RETURNING id`
+
 	for i, d := range dives {
 
 		// RETURNING gives back the new dive's ID. If the dive was already saved,
 		// DO NOTHING inserts no row, so nothing comes back (pgx.ErrNoRows)
 		var diveID string
-		err := tx.QueryRow(ctx,
-			`INSERT INTO dives (user_id, file_key, file_dive_index, filename, format,
-			                    start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, 
-								max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location,
-								water_type, water_density, surface_interval_seconds)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
-			 ON CONFLICT (user_id, file_key, file_dive_index) DO NOTHING
-			 RETURNING id`,
+		err := tx.QueryRow(ctx, insertQuery,
 			userID, fileKey, i, filename, string(format),
 			d.StartTimeUTC, d.UTCOffsetS, d.StartTimeLocal.Time,
 			d.DurationSeconds, d.MaxDepthM, d.MinTempC, d.StartLatitude,
@@ -75,12 +77,11 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID, tripID string) ([
 
 	// Fetch dives, ignore entries that have deleted_at set.
 	// trip_id is compared as text, so a trip ID that isn't a valid UUID finds no dives rather than an error
-	rows, err := s.pool.Query(ctx,
-		`SELECT `+diveColumns+` FROM dives
-		 WHERE user_id = $1 AND deleted_at IS NULL AND ($2 = '' OR trip_id::text = $2)
-		 ORDER BY start_time_local DESC`,
-		userID,
-		tripID)
+	query := `SELECT ` + diveColumns + ` FROM dives
+	          WHERE user_id = $1 AND deleted_at IS NULL AND ($2 = '' OR trip_id::text = $2)
+	          ORDER BY start_time_local DESC`
+
+	rows, err := s.pool.Query(ctx, query, userID, tripID)
 
 	if err != nil {
 		return nil, fmt.Errorf("list dives: %w", err)
@@ -122,12 +123,12 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID, tripID string) ([
 // Returnining bad highlights (ascent, descent, and skipped safety stops)
 func (s *PostgresStore) listDiveFlags(ctx context.Context, userID string) (map[string][]DiveFlag, error) {
 
-	rows, err := s.pool.Query(ctx,
-		`SELECT h.dive_id, h.kind, h.level, h.start_s
-		 FROM dive_highlights h JOIN dives d ON d.id = h.dive_id
-		 WHERE d.user_id = $1 AND d.deleted_at IS NULL AND h.level <> 'ok'
-		 ORDER BY h.start_s, h.kind`,
-		userID)
+	query := `SELECT h.dive_id, h.kind, h.level, h.start_s
+	          FROM dive_highlights h JOIN dives d ON d.id = h.dive_id
+	          WHERE d.user_id = $1 AND d.deleted_at IS NULL AND h.level <> 'ok'
+	          ORDER BY h.start_s, h.kind`
+
+	rows, err := s.pool.Query(ctx, query, userID)
 
 	if err != nil {
 		return nil, fmt.Errorf("list flags: %w", err)
@@ -158,9 +159,9 @@ func (s *PostgresStore) listDiveFlags(ctx context.Context, userID string) (map[s
 // Another user's dive is "not found" too, so nobody can tell which IDs exist.
 func (s *PostgresStore) GetDive(ctx context.Context, userID, diveID string) (Dive, error) {
 
-	row := s.pool.QueryRow(ctx,
-		`SELECT `+diveColumns+` FROM dives WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-		diveID, userID)
+	query := `SELECT ` + diveColumns + ` FROM dives WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`
+
+	row := s.pool.QueryRow(ctx, query, diveID, userID)
 
 	var d Dive
 	err := scanDive(row, &d)
@@ -197,10 +198,10 @@ func (s *PostgresStore) GetDive(ctx context.Context, userID, diveID string) (Div
 func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive, error) {
 
 	// Same as GetDive, but picks the newest dive instead of by ID
-	row := s.pool.QueryRow(ctx,
-		`SELECT `+diveColumns+` FROM dives WHERE user_id = $1 AND deleted_at IS NULL
-		 ORDER BY start_time_local DESC LIMIT 1`,
-		userID)
+	query := `SELECT ` + diveColumns + ` FROM dives WHERE user_id = $1 AND deleted_at IS NULL
+	          ORDER BY start_time_local DESC LIMIT 1`
+
+	row := s.pool.QueryRow(ctx, query, userID)
 
 	var d Dive
 	err := scanDive(row, &d)
@@ -233,17 +234,26 @@ func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive,
 // Returns ErrDiveNotFound if the user has no such dive
 func (s *PostgresStore) UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error {
 
-	tag, err := s.pool.Exec(ctx,
-		`UPDATE dives SET
-		     exclude_from_stats = COALESCE($3, exclude_from_stats),
-		     site_name = CASE WHEN $4 THEN NULLIF($5, '') ELSE site_name END,
-		     location = CASE WHEN $6 THEN NULLIF($7, '') ELSE location END,
-		     dive_notes = CASE WHEN $8 THEN NULLIF($9, '') ELSE dive_notes END
-		 WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-		diveID, userID, changes.ExcludeFromStats,
-		changes.SiteName != nil, changes.SiteName,
-		changes.Location != nil, changes.Location,
-		changes.DiveNotes != nil, changes.DiveNotes)
+	query := `UPDATE dives SET
+	              exclude_from_stats = COALESCE($3, exclude_from_stats),
+	              site_name = CASE WHEN $4 THEN NULLIF($5, '') ELSE site_name END,
+	              location = CASE WHEN $6 THEN NULLIF($7, '') ELSE location END,
+	              dive_notes = CASE WHEN $8 THEN NULLIF($9, '') ELSE dive_notes END,
+	              trip_id = CASE WHEN $10 THEN NULLIF($11, '')::uuid ELSE trip_id END,
+	              trip_assigned = trip_assigned OR $10
+	          WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+	            AND (NOT $10 OR NULLIF($11, '') IS NULL
+	                 OR EXISTS (SELECT 1 FROM trips WHERE id = NULLIF($11, '')::uuid AND user_id = $2))`
+
+	tag, err := s.pool.Exec(ctx, query,
+		diveID,
+		userID,
+		changes.ExcludeFromStats,
+		changes.SiteName != nil, changes.SiteName, // $4
+		changes.Location != nil, changes.Location, // $6
+		changes.DiveNotes != nil, changes.DiveNotes, // $8
+		changes.TripID != nil, changes.TripID, // $10
+	)
 
 	// The ID isn't even a valid UUID
 	var pgErr *pgconn.PgError
@@ -310,12 +320,11 @@ func (s *PostgresStore) DeleteDives(ctx context.Context, userID string, diveIDs 
 	// Another delete touching the same files is blocked here until the current transaction ends,
 	// so the queries below always see its result.
 	// ORDER BY id: everyone locks in the same order, so two deletes can't deadlock
-	_, err = tx.Exec(ctx,
-		`SELECT 1 FROM dives
-		 WHERE user_id = $1 AND file_key IN (SELECT file_key FROM dives WHERE user_id = $1 AND id = ANY($2))
-		 ORDER BY id FOR UPDATE`,
-		userID,
-		toDeleteIDs)
+	lockQuery := `SELECT 1 FROM dives
+	              WHERE user_id = $1 AND file_key IN (SELECT file_key FROM dives WHERE user_id = $1 AND id = ANY($2))
+	              ORDER BY id FOR UPDATE`
+
+	_, err = tx.Exec(ctx, lockQuery, userID, toDeleteIDs)
 
 	if err != nil {
 		return 0, nil, fmt.Errorf("lock files' dives: %w", err)
@@ -323,12 +332,11 @@ func (s *PostgresStore) DeleteDives(ctx context.Context, userID string, diveIDs 
 
 	// Just set deleted_at column, don't remove the rows
 	// Only dives that are still showing. Returns the file each one came from
-	rows, err := tx.Query(ctx,
-		`UPDATE dives SET deleted_at = now()
-		 WHERE user_id = $1 AND id = ANY($2) AND deleted_at IS NULL
-		 RETURNING file_key`,
-		userID,
-		toDeleteIDs)
+	hideQuery := `UPDATE dives SET deleted_at = now()
+	              WHERE user_id = $1 AND id = ANY($2) AND deleted_at IS NULL
+	              RETURNING file_key`
+
+	rows, err := tx.Query(ctx, hideQuery, userID, toDeleteIDs)
 
 	if err != nil {
 		return 0, nil, fmt.Errorf("hide dives: %w", err)
@@ -346,13 +354,13 @@ func (s *PostgresStore) DeleteDives(ctx context.Context, userID string, diveIDs 
 	// CASE 1: Remove the rows for ALL associated rows of each file with no dives left showing
 	// (samples go with them, ON DELETE CASCADE). Files with dives still showing are CASE 2, left as is.
 	// Returns one row per removed dive, so a file can repeat
-	rows, err = tx.Query(ctx,
-		`DELETE FROM dives d
-		 WHERE d.user_id = $1 AND d.file_key = ANY($2)
-		   AND NOT EXISTS (SELECT 1 FROM dives o
-		                   WHERE o.user_id = $1 AND o.file_key = d.file_key AND o.deleted_at IS NULL)
-		 RETURNING d.file_key`,
-		userID, touchedFiles)
+	removeQuery := `DELETE FROM dives d
+	                WHERE d.user_id = $1 AND d.file_key = ANY($2)
+	                  AND NOT EXISTS (SELECT 1 FROM dives o
+	                                  WHERE o.user_id = $1 AND o.file_key = d.file_key AND o.deleted_at IS NULL)
+	                RETURNING d.file_key`
+
+	rows, err = tx.Query(ctx, removeQuery, userID, touchedFiles)
 
 	if err != nil {
 		return 0, nil, fmt.Errorf("remove emptied files' dives: %w", err)
@@ -392,9 +400,9 @@ func (s *PostgresStore) DeleteDives(ctx context.Context, userID string, diveIDs 
 // to restore the dive.
 func (s *PostgresStore) RestoreDives(ctx context.Context, userID, fileKey string) error {
 
-	_, err := s.pool.Exec(ctx,
-		`UPDATE dives SET deleted_at = NULL WHERE user_id = $1 AND file_key = $2 AND deleted_at IS NOT NULL`,
-		userID, fileKey)
+	query := `UPDATE dives SET deleted_at = NULL WHERE user_id = $1 AND file_key = $2 AND deleted_at IS NOT NULL`
+
+	_, err := s.pool.Exec(ctx, query, userID, fileKey)
 
 	if err != nil {
 		return fmt.Errorf("restore dives: %w", err)

@@ -4,17 +4,44 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Returns the user's trips, newest first
+// Reads a trip row into trip
+func scanTrip(row pgx.Row, trip *Trip) error {
+
+	// Postgres gives NULL dates for a trip with no dives
+	var firstDive, lastDive *time.Time
+	if err := row.Scan(&trip.ID, &trip.Name, &firstDive, &lastDive, &trip.DiveCount); err != nil {
+		return err
+	}
+
+	if firstDive != nil {
+		trip.FirstDive = &LocalTime{*firstDive}
+	}
+
+	if lastDive != nil {
+		trip.LastDive = &LocalTime{*lastDive}
+	}
+
+	return nil
+}
+
+// Returns the user's trips, newest first by their first dive
+// Trips with no dives yet come first, newest made first
 func (s *PostgresStore) GetTrips(ctx context.Context, userID string) ([]Trip, error) {
 
-	rows, err := s.pool.Query(ctx,
-		`SELECT id, name FROM trips WHERE user_id = $1 ORDER BY created_at DESC`,
-		userID)
+	query := `SELECT t.id, t.name, min(d.start_time_local), max(d.start_time_local), count(d.id)
+	          FROM trips t
+	          LEFT JOIN dives d ON d.trip_id = t.id AND d.deleted_at IS NULL
+	          WHERE t.user_id = $1
+	          GROUP BY t.id
+	          ORDER BY min(d.start_time_local) DESC NULLS FIRST, t.created_at DESC`
+
+	rows, err := s.pool.Query(ctx, query, userID)
 
 	if err != nil {
 		return nil, fmt.Errorf("get trips: %w", err)
@@ -28,7 +55,7 @@ func (s *PostgresStore) GetTrips(ctx context.Context, userID string) ([]Trip, er
 	for rows.Next() {
 
 		var trip Trip
-		if err := rows.Scan(&trip.ID, &trip.Name); err != nil {
+		if err := scanTrip(rows, &trip); err != nil {
 			return nil, fmt.Errorf("scan trip: %w", err)
 		}
 
@@ -47,9 +74,14 @@ func (s *PostgresStore) GetTrips(ctx context.Context, userID string) ([]Trip, er
 func (s *PostgresStore) GetTrip(ctx context.Context, userID, tripID string) (Trip, error) {
 
 	var trip Trip
-	err := s.pool.QueryRow(ctx,
-		`SELECT id, name FROM trips WHERE id = $1 AND user_id = $2`,
-		tripID, userID).Scan(&trip.ID, &trip.Name)
+
+	query := `SELECT t.id, t.name, min(d.start_time_local), max(d.start_time_local), count(d.id)
+	          FROM trips t
+	          LEFT JOIN dives d ON d.trip_id = t.id AND d.deleted_at IS NULL
+	          WHERE t.id = $1 AND t.user_id = $2
+	          GROUP BY t.id`
+
+	err := scanTrip(s.pool.QueryRow(ctx, query, tripID, userID), &trip)
 
 	// No such trip, or the ID isn't even a valid UUID (Postgres error 22P02)
 	var pgErr *pgconn.PgError
@@ -59,6 +91,66 @@ func (s *PostgresStore) GetTrip(ctx context.Context, userID, tripID string) (Tri
 
 	if err != nil {
 		return Trip{}, fmt.Errorf("get trip: %w", err)
+	}
+
+	return trip, nil
+}
+
+func (s *PostgresStore) UpdateTrip(ctx context.Context, userID string, trip Trip) error {
+
+	query := `UPDATE trips SET name = $1 WHERE id = $2 AND user_id = $3`
+
+	tag, err := s.pool.Exec(ctx, query, trip.Name, trip.ID, userID)
+
+	// No such trip, or the ID isn't even a valid UUID (Postgres error 22P02)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+		return ErrTripNotFound
+	}
+
+	if err != nil {
+		return fmt.Errorf("update trip: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrTripNotFound
+	}
+
+	return nil
+}
+
+func (s *PostgresStore) DeleteTrip(ctx context.Context, userID string, tripID string) error {
+
+	query := `DELETE FROM trips WHERE id = $1 AND user_id = $2`
+
+	tag, err := s.pool.Exec(ctx, query, tripID, userID)
+
+	// No such trip, or the ID isn't even a valid UUID (Postgres error 22P02)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+		return ErrTripNotFound
+	}
+
+	if err != nil {
+		return fmt.Errorf("delete trip: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrTripNotFound
+	}
+
+	return nil
+}
+
+func (s *PostgresStore) CreateTrip(ctx context.Context, userID string, name string) (Trip, error) {
+
+	trip := Trip{Name: name}
+	query := `INSERT INTO trips (user_id, name) VALUES ($1, $2) RETURNING id`
+
+	err := s.pool.QueryRow(ctx, query, userID, name).Scan(&trip.ID)
+
+	if err != nil {
+		return Trip{}, fmt.Errorf("create trip: %w", err)
 	}
 
 	return trip, nil

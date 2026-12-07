@@ -4,6 +4,7 @@ package dive
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -12,9 +13,17 @@ import (
 	"github.com/Kieran2k15/reeflection/internal/auth"
 )
 
+// Returned when a trip name is empty or too long
+var tripNameError = fmt.Sprintf("a trip needs a name of at most %d characters", maxDiveNameLength)
+
 type Trip struct {
 	Name string `json:"name"`
 	ID   string `json:"id"`
+
+	// Generated on read, not stored in DB
+	FirstDive *LocalTime `json:"first_dive"`
+	LastDive  *LocalTime `json:"last_dive"`
+	DiveCount int        `json:"dive_count"`
 }
 
 // ENDPOINT: GET /dive/trips
@@ -30,6 +39,92 @@ func (h *Handler) getTrips(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, trips)
+}
+
+// ENDPOINT: POST /dive/trips
+// Creates a new trip for a user
+func (h *Handler) createTrip(c *gin.Context) {
+
+	// Bodies over 64kB are rejected
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxUpdateBytes)
+
+	var request Trip
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+
+	// Check trip name for validity
+	if !cleanTripName(&request.Name) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": tripNameError})
+		return
+	}
+
+	trip, err := h.diveStore.CreateTrip(c.Request.Context(), auth.Owner(c), request.Name)
+	if err != nil {
+		log.Printf("ERROR dive create trip failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create trip"})
+		return
+	}
+
+	// 201 and return trip
+	c.JSON(http.StatusCreated, trip)
+}
+
+// ENDPOINT: DELETE /dive/trips/:id
+func (h *Handler) deleteTrip(c *gin.Context) {
+
+	err := h.diveStore.DeleteTrip(c.Request.Context(), auth.Owner(c), c.Param("id"))
+
+	if errors.Is(err, ErrTripNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "trip not found"})
+		return
+	}
+
+	if err != nil {
+		log.Printf("ERROR dive delete trip failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not delete trip"})
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
+// ENDPOINT: PATCH /dive/trips/:id
+func (h *Handler) updateTrip(c *gin.Context) {
+
+	var trip Trip
+
+	// Bodies over 64kB are rejected
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxUpdateBytes)
+
+	if err := c.ShouldBindJSON(&trip); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	// Trip ID comes from URL, body has changes
+	trip.ID = c.Param("id")
+
+	if !cleanTripName(&trip.Name) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": tripNameError})
+		return
+	}
+
+	err := h.diveStore.UpdateTrip(c.Request.Context(), auth.Owner(c), trip)
+
+	if errors.Is(err, ErrTripNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "trip not found"})
+		return
+	}
+
+	if err != nil {
+		log.Printf("ERROR dive update trip failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not update trip"})
+		return
+	}
+
+	c.Status(http.StatusNoContent)
 }
 
 // ENDPOINT: GET /dive/trips/:id

@@ -49,10 +49,10 @@ func saveSamples(ctx context.Context, tx pgx.Tx, diveID string, samples []Sample
 // Reads a dive's samples in time order, with their tank pressures
 func (s *PostgresStore) getSamples(ctx context.Context, diveID string) ([]Sample, error) {
 
-	rows, err := s.pool.Query(ctx,
-		`SELECT seconds, depth_m, temp_c, ppo2_bar, ndl_seconds
-		 FROM samples WHERE dive_id = $1 ORDER BY seconds`,
-		diveID)
+	samplesQuery := `SELECT seconds, depth_m, temp_c, ppo2_bar, ndl_seconds
+	                 FROM samples WHERE dive_id = $1 ORDER BY seconds`
+
+	rows, err := s.pool.Query(ctx, samplesQuery, diveID)
 
 	if err != nil {
 		return nil, fmt.Errorf("get samples: %w", err)
@@ -79,10 +79,10 @@ func (s *PostgresStore) getSamples(ctx context.Context, diveID string) ([]Sample
 	}
 
 	// Tank pressures, attached to their sample by time
-	rows, err = s.pool.Query(ctx,
-		`SELECT seconds, ref, pressure_bar
-		 FROM sample_tank_pressures WHERE dive_id = $1 ORDER BY seconds, ref`,
-		diveID)
+	tanksQuery := `SELECT seconds, ref, pressure_bar
+	               FROM sample_tank_pressures WHERE dive_id = $1 ORDER BY seconds, ref`
+
+	rows, err = s.pool.Query(ctx, tanksQuery, diveID)
 
 	if err != nil {
 		return nil, fmt.Errorf("get tank pressures: %w", err)

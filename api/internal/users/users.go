@@ -28,10 +28,9 @@ func (s *Store) FindUser(ctx context.Context, provider, providerID string) (stri
 	// Query db for the provided ID.
 	// If it's a known login, return the user
 	var id string
-	err := s.pool.QueryRow(
-		ctx,
-		`SELECT user_id FROM identities WHERE provider = $1 AND provider_id = $2`,
-		provider, providerID).Scan(&id)
+	query := `SELECT user_id FROM identities WHERE provider = $1 AND provider_id = $2`
+
+	err := s.pool.QueryRow(ctx, query, provider, providerID).Scan(&id)
 
 	if err == nil {
 		log.Printf("INFO users found user %s (%s login)", id, provider)
@@ -63,18 +62,18 @@ func (s *Store) CreateUser(ctx context.Context, provider, providerID, email, nam
 	defer tx.Rollback(ctx)
 
 	// Postgres generates the new user's ID (gen_random_uuid in schema.sql)
-	err = tx.QueryRow(ctx,
-		`INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id`,
-		email, name).Scan(&id)
+	userQuery := `INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id`
+
+	err = tx.QueryRow(ctx, userQuery, email, name).Scan(&id)
 
 	if err != nil {
 		return "", fmt.Errorf("create user: %w", err)
 	}
 
 	// Attempt to insert
-	_, err = tx.Exec(ctx,
-		`INSERT INTO identities (provider, provider_id, user_id) VALUES ($1, $2, $3)`,
-		provider, providerID, id)
+	identityQuery := `INSERT INTO identities (provider, provider_id, user_id) VALUES ($1, $2, $3)`
+
+	_, err = tx.Exec(ctx, identityQuery, provider, providerID, id)
 
 	if err != nil {
 		return "", fmt.Errorf("create identity: %w", err)
@@ -91,7 +90,9 @@ func (s *Store) CreateUser(ctx context.Context, provider, providerID, email, nam
 // Returns a user's email and name
 func (s *Store) GetUser(ctx context.Context, id string) (email, name string, found bool, err error) {
 
-	err = s.pool.QueryRow(ctx, `SELECT email, name FROM users WHERE id = $1`, id).Scan(&email, &name)
+	query := `SELECT email, name FROM users WHERE id = $1`
+
+	err = s.pool.QueryRow(ctx, query, id).Scan(&email, &name)
 
 	// No such user, or the ID isn't even a valid UUID (Postgres error 22P02)
 	var pgErr *pgconn.PgError

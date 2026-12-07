@@ -108,6 +108,38 @@ func (f *fakeStore) GetTrips(ctx context.Context, userID string) ([]Trip, error)
 	return trips, nil
 }
 
+func (f *fakeStore) CreateTrip(ctx context.Context, userID, name string) (Trip, error) {
+	trip := Trip{ID: fmt.Sprintf("trip-%d", len(f.trips)+1), Name: name}
+	f.trips = append(f.trips, fakeTrip{userID: userID, Trip: trip})
+	return trip, nil
+}
+
+func (f *fakeStore) UpdateTrip(ctx context.Context, userID string, trip Trip) error {
+	for tripIndex, ft := range f.trips {
+		if ft.userID == userID && ft.ID == trip.ID {
+			f.trips[tripIndex].Name = trip.Name
+			return nil
+		}
+	}
+	return ErrTripNotFound
+}
+
+// The trip's dives stay, with no trip (ON DELETE SET NULL in Postgres)
+func (f *fakeStore) DeleteTrip(ctx context.Context, userID string, tripID string) error {
+	for tripIndex, ft := range f.trips {
+		if ft.userID == userID && ft.ID == tripID {
+			f.trips = append(f.trips[:tripIndex], f.trips[tripIndex+1:]...)
+			for diveIndex := range f.dives {
+				if f.dives[diveIndex].TripID != nil && *f.dives[diveIndex].TripID == tripID {
+					f.dives[diveIndex].TripID = nil
+				}
+			}
+			return nil
+		}
+	}
+	return ErrTripNotFound
+}
+
 func (f *fakeStore) GetTrip(ctx context.Context, userID, tripID string) (Trip, error) {
 	for _, ft := range f.trips {
 		if ft.userID == userID && ft.ID == tripID {
@@ -138,8 +170,18 @@ func (f *fakeStore) UpdateDive(ctx context.Context, userID, diveID string, chang
 		return &v
 	}
 
+	// A trip that isn't the user's makes the whole change "not found", like the Postgres WHERE
+	if changes.TripID != nil && *changes.TripID != "" {
+		if _, err := f.GetTrip(ctx, userID, *changes.TripID); err != nil {
+			return ErrDiveNotFound
+		}
+	}
+
 	for i, fd := range f.dives {
 		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
+			if changes.TripID != nil {
+				f.dives[i].TripID = name(changes.TripID) // "" takes the dive out of its trip
+			}
 			if changes.ExcludeFromStats != nil {
 				f.dives[i].ExcludeFromStats = *changes.ExcludeFromStats
 			}

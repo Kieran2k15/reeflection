@@ -12,11 +12,12 @@ import (
 // Saves a dive's highlights, inside the caller's transaction (like saveSamples)
 func saveHighlights(ctx context.Context, tx pgx.Tx, diveID string, highlights []DiveHighlight) error {
 
+	query := `INSERT INTO dive_highlights (dive_id, kind, level, start_s, end_s, start_depth_m, end_depth_m, max_rate_m_min)
+	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+
 	for _, highlight := range highlights {
 
-		_, err := tx.Exec(ctx,
-			`INSERT INTO dive_highlights (dive_id, kind, level, start_s, end_s, start_depth_m, end_depth_m, max_rate_m_min)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		_, err := tx.Exec(ctx, query,
 			diveID, highlight.Kind, highlight.Level, highlight.StartSeconds, highlight.EndSeconds,
 			highlight.StartDepthM, highlight.EndDepthM, highlight.MaxRateMMin)
 
@@ -32,10 +33,10 @@ func saveHighlights(ctx context.Context, tx pgx.Tx, diveID string, highlights []
 // Callers check the dive is the user's first (like getSamples)
 func (s *PostgresStore) getHighlights(ctx context.Context, diveID string) ([]DiveHighlight, error) {
 
-	rows, err := s.pool.Query(ctx,
-		`SELECT kind, level, start_s, end_s, start_depth_m, end_depth_m, max_rate_m_min
-		 FROM dive_highlights WHERE dive_id = $1 ORDER BY start_s, kind`,
-		diveID)
+	query := `SELECT kind, level, start_s, end_s, start_depth_m, end_depth_m, max_rate_m_min
+	          FROM dive_highlights WHERE dive_id = $1 ORDER BY start_s, kind`
+
+	rows, err := s.pool.Query(ctx, query, diveID)
 
 	if err != nil {
 		return nil, fmt.Errorf("get highlights: %w", err)

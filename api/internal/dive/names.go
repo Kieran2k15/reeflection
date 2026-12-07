@@ -69,6 +69,11 @@ func cleanSentName(name *string) bool {
 	return utf8.RuneCountInString(*name) <= maxDiveNameLength
 }
 
+// Trip name cleaning
+func cleanTripName(name *string) bool {
+	return cleanSentName(name) && name != nil && *name != ""
+}
+
 func nameFromFile(s string) *string {
 
 	s = cleanName(s)

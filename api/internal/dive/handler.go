@@ -22,7 +22,7 @@ import (
 const (
 	maxRequestBytes = 100 << 20 // 100 MB per upload request
 	maxFileBytes    = 20 << 20  // 20 MB per file
-	maxUpdateBytes  = 64 << 10  // 64 KB per PATCH /dive/dives/:id
+	maxUpdateBytes  = 64 << 10  // 64 KB per edit (PATCH /dive/dives/:id, POST and PATCH /dive/trips)
 )
 
 const maxDeleteIDs = 1000
@@ -38,20 +38,31 @@ var ErrFileExists = errors.New("file already exists")
 
 // DB interface for parsed dive data
 type DiveStore interface {
+
+	// Dives
 	SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error
 	ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) // tripID "" for all dives
 	GetDive(ctx context.Context, userID, diveID string) (Dive, error)
+	UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error
 	GetLatestDive(ctx context.Context, userID string) (Dive, error)
 	DeleteDives(ctx context.Context, userID string, diveIDs []string) (deletedCount int, emptiedFiles []string, err error)
 	RestoreDives(ctx context.Context, userID, fileKey string) error
 	ListFiles(ctx context.Context, userID string) ([]StoredFile, error)
 	UpdateDives(ctx context.Context, userID, fileKey string, dives []Dive) (updated int, err error)
+
+	// Reflections
 	GetReflection(ctx context.Context, userID, diveID string) (Reflection, error)
 	SaveReflection(ctx context.Context, userID, diveID string, reflection Reflection) error
+
+	// Summary
 	GetSummary(ctx context.Context, userID string) (DiveSummary, error)
-	UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error
+
+	// Trips
 	GetTrips(ctx context.Context, userID string) ([]Trip, error)
 	GetTrip(ctx context.Context, userID, tripID string) (Trip, error)
+	CreateTrip(ctx context.Context, userID, name string) (Trip, error)
+	DeleteTrip(ctx context.Context, userID string, tripID string) error
+	UpdateTrip(ctx context.Context, userID string, trip Trip) error
 }
 
 type Handler struct {
@@ -78,25 +89,32 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	// or another user's (/dive/dives?user=<id>) for those allowed to see them, e.g. an admin loading the demo account
 	rg.Use(requireUser, resolveOwner)
 
+	// Config
 	rg.GET("/config", h.config)
 
+	// Dives
 	rg.GET("/dives", h.listDives)
 	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)
-	rg.GET("/dives/:id/reflection", h.getReflection)
-
-	rg.GET("/trips", h.getTrips)
-	rg.GET("/trips/:id", h.getTrip)
-
-	rg.GET("/summary", h.getSummary)
-
-	// Some routes that change data also need permission to change the owner's data
-	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
 	rg.PATCH("/dives/:id", auth.RequireWritable(), h.updateDive)
 	rg.DELETE("/dives/:id", auth.RequireWritable(), h.deleteDive)
 	rg.POST("/dives/delete", auth.RequireWritable(), h.deleteDives)
 	rg.POST("/dives/reprocess", auth.RequireWritable(), h.reprocess)
+	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
+
+	// Reflection
+	rg.GET("/dives/:id/reflection", h.getReflection)
 	rg.POST("/dives/:id/reflection", auth.RequireWritable(), h.createReflection)
+
+	// Trips
+	rg.GET("/trips", h.getTrips)
+	rg.POST("/trips", auth.RequireWritable(), h.createTrip)
+	rg.PATCH("/trips/:id", auth.RequireWritable(), h.updateTrip)
+	rg.DELETE("/trips/:id", auth.RequireWritable(), h.deleteTrip)
+	rg.GET("/trips/:id", h.getTrip)
+
+	// Summary
+	rg.GET("/summary", h.getSummary)
 }
 
 // UploadResult reports what happened to each uploaded file.
@@ -296,6 +314,7 @@ type DiveChanges struct {
 	SiteName         *string `json:"site_name"`
 	Location         *string `json:"location"`
 	DiveNotes        *string `json:"dive_notes"`
+	TripID           *string `json:"trip_id"`
 }
 
 // ENDPOINT: PATCH /dive/dives/:id
@@ -310,7 +329,7 @@ func (h *Handler) updateDive(c *gin.Context) {
 
 	// Reject requests with nothing sent
 	if err := decoder.Decode(&changes); err != nil || changes == (DiveChanges{}) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "send at least one of exclude_from_stats, site_name, location, dive_notes"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "send at least one of exclude_from_stats, site_name, location, dive_notes, trip_id"})
 		return
 	}
 
