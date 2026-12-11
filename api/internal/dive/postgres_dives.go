@@ -75,13 +75,19 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 // tripID "" returns all of them, otherwise just that trip's dives
 func (s *PostgresStore) ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) {
 
-	// Fetch dives, ignore entries that have deleted_at set.
-	// trip_id is compared as text, so a trip ID that isn't a valid UUID finds no dives rather than an error
+	// The trip to filter by, compared as a UUID, so any way of writing it matches (ex. capitals) and the dives_trip index can be used.
+	// NULL (not Valid) for every dive. A trip ID that isn't a valid UUID can't match a dive, so it finds none rather than an error
+	var trip pgtype.UUID
+	if tripID != "" && trip.Scan(tripID) != nil {
+		return []Dive{}, nil
+	}
+
+	// Fetch dives, ignore entries that have deleted_at set
 	query := `SELECT ` + diveColumns + ` FROM dives
-	          WHERE user_id = $1 AND deleted_at IS NULL AND ($2 = '' OR trip_id::text = $2)
+	          WHERE user_id = $1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR trip_id = $2)
 	          ORDER BY start_time_local DESC`
 
-	rows, err := s.pool.Query(ctx, query, userID, tripID)
+	rows, err := s.pool.Query(ctx, query, userID, trip)
 
 	if err != nil {
 		return nil, fmt.Errorf("list dives: %w", err)

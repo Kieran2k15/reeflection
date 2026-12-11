@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -957,6 +958,13 @@ func TestPostgresTrips(t *testing.T) {
 	all, _ := s.ListDives(ctx, owner, "")
 	if len(all) != 2 || all[1].TripID != nil {
 		t.Fatalf("all dives: got %+v", all)
+	}
+
+	// The trip ID written another way (capitals, no hyphens) finds the same dive
+	for _, written := range []string{strings.ToUpper(tripID), strings.ReplaceAll(tripID, "-", "")} {
+		if l, err := s.ListDives(ctx, owner, written); err != nil || len(l) != 1 || l[0].ID != list[0].ID {
+			t.Errorf("trip %s: got %+v, %v", written, l, err)
+		}
 	}
 
 	// Another user's trip, or a trip ID that isn't a UUID, finds no dives
