@@ -247,6 +247,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 }
 .menu-item:hover { background: var(--bg-subtle); }
 .menu-item:disabled { color: var(--muted); cursor: default; background: none; }
+.menu-item-danger { color: var(--error); }
 .menu-status { padding: 4px 10px 8px; color: var(--muted); font-size: 13px; }
 
 /* Dive settings - a gear button, with the same dropdown as the account menu */
@@ -393,6 +394,10 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
   gap: 12px;
 }
 .empty p { margin: 0; color: var(--muted); }
+
+/* A page for something that isn't there (NotFound), ex. a trip that was deleted. Full width, so it centres in a header row */
+.not-found { flex: 1; }
+.not-found-icon { color: var(--warn); }
 
 .panel {
   border: 1px solid var(--border);
@@ -747,7 +752,10 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 /* ---------- Phones ---------- */
 
 @media (max-width: 640px) {
-  .topbar-inner { gap: 16px; padding: 0 16px; }
+  /* The logo and Upload + account on the first row, the page links on their own row under them */
+  .topbar-inner { flex-wrap: wrap; height: auto; gap: 4px 16px; padding: 8px 16px 6px; }
+  .brand, .account { height: 40px; }
+  .nav { order: 1; width: calc(100% + 10px); margin-left: -10px; overflow-x: auto; } /* the first link's text lines up with the logo */
   .page { padding: 20px 16px 48px; }
   .stats { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
   .stats > div:nth-child(odd) { border-left: 0; }
@@ -768,3 +776,120 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .dives-by-month-chart .recharts-bar-rectangle path { fill: var(--chart-line); }
 .dives-by-month-chart .recharts-tooltip-cursor { fill: var(--chart-fill); }
 .dives-by-month-chart .recharts-label-list text { fill: var(--muted); font-size: 11px; }
+
+/* ---------- Trips ---------- */
+
+/* Trips page: a grid of cards, "+ Add trip" first */
+.trip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.trip-card { gap: 4px; min-height: 110px; color: inherit; text-decoration: none; background: none; text-align: left; font: inherit; }
+
+/* A trip's card: the picture and details link to the trip, with a button over the picture to change it */
+div.trip-card { position: relative; padding: 0; overflow: hidden; gap: 0; }
+div.trip-card:has(.trip-card-link:hover) { border-color: var(--accent); }
+.trip-card-link { display: flex; flex-direction: column; color: inherit; text-decoration: none; }
+.trip-card-link:hover { text-decoration: none; }
+.trip-cover-edit { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer; }
+.trip-cover-edit:hover { background: rgba(0, 0, 0, 0.65); }
+
+/* With a mouse, the button shows on hover. Touch screens always show it */
+@media (hover: hover) {
+  .trip-cover-edit { opacity: 0; }
+  .trip-card:hover .trip-cover-edit, .trip-cover-edit:focus-visible { opacity: 1; }
+}
+
+/* Trip picture dialog: a scrolling grid of the pictures, the picked one outlined */
+.dialog:has(.cover-picker) { width: min(640px, calc(100vw - 32px)); }
+.cover-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 60vh; overflow-y: auto; padding: 3px; }
+.cover-option { position: relative; padding: 0; border: 3px solid transparent; border-radius: 8px; overflow: hidden; background: none; cursor: pointer; }
+.cover-option .trip-cover { height: 56px; }
+.cover-option:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.cover-option[aria-pressed="true"] { border-color: var(--accent); }
+.cover-option-labels { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 4px; }
+.cover-option-label { padding: 0 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 11px; }
+.trip-cover { display: block; width: 100%; height: 150px; }
+.trip-card-body { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 8px; font-size: 12px; }
+.trip-card-name { font-size: 14px; font-weight: 600; }
+.trip-add { border-style: dashed; align-items: center; justify-content: center; color: var(--accent); font-weight: 600; cursor: pointer; }
+.trip-add:hover { border-color: var(--accent); }
+
+/* New trip and Add dives dialogs: the name (new trip only), then a scrolling list of dives to pick (DiveChecklist) */
+.dialog:has(.new-trip) { width: min(560px, calc(100vw - 32px)); }
+.new-trip { display: flex; flex-direction: column; gap: 10px; }
+.dive-checklist-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dive-checklist-tip { margin: 0; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; }
+.dive-checklist-tip kbd { padding: 0 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); font: inherit; font-size: 12px; }
+.dive-checklist { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
+.dive-checklist li + li { border-top: 1px solid var(--border); }
+.dive-checklist label { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; cursor: pointer; }
+.dive-checklist input { accent-color: var(--accent); }
+.dive-checklist-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dive-checklist-place { flex: 1; min-width: 0; }
+
+/* TripPicker: the trip on a dive's page, and "Add N to trip…" next to Delete. Its menu opens under it */
+.trip-picker-inline { position: relative; }
+
+/* "Add N to trip…" sits at the right of the page: its menu opens leftwards */
+.list-actions .trip-menu { left: auto; right: 0; }
+
+/* TripMenu: a dive's trip menu, opening under its trip name */
+.trip-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: min(340px, calc(100vw - 32px));
+  padding: 6px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  font-size: 14px;
+}
+.trip-menu.busy { opacity: 0.6; pointer-events: none; }
+.trip-menu-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  margin-bottom: 4px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.trip-menu-search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.trip-menu-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; }
+.trip-menu-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.trip-menu-item.active { background: var(--bg-subtle); }
+
+/* TripLabel: a small cover, then the trip's name over its dates and dive count. In the trip menu and Recent trips */
+.trip-label { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.trip-label .trip-cover { width: 48px; height: 30px; flex: none; border-radius: 4px; }
+.trip-label-text { display: flex; flex-direction: column; min-width: 0; }
+.trip-label-text .muted { font-size: 12px; }
+.trip-label-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Recent trips on the Summary page: one TripLabel per row, the whole row a link */
+.trip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.trip-list-link { display: flex; padding: 6px 8px; margin: 0 -8px; border-radius: 6px; color: var(--text); }
+.trip-list-link:hover { text-decoration: none; background: var(--bg-subtle); }
+.trip-menu-check { color: var(--accent); font-weight: 700; }
+.trip-menu-create { color: var(--accent); font-weight: 500; }
+.trip-menu-remove { color: var(--muted); margin-top: 4px; position: relative; }
+.trip-menu-remove::before { content: ""; position: absolute; top: -3px; left: 8px; right: 8px; border-top: 1px solid var(--border); }
+.trip-menu-note { margin: 6px 8px; font-size: 13px; }
+.list-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dive-trip { margin: 4px 0 0; }
+
+/* Text field, matching the inline edit field */
+.text-input {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.text-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }

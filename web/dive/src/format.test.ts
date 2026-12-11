@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
   durationParts,
   firstName,
+  formatDateRange,
   formatDays,
   formatDensity,
   formatDepth,
@@ -169,5 +170,24 @@ describe('formatMonth', () => {
     ['', true, ''],
   ])('%j, year %s → %j', (month, withYear, want) => {
     expect(formatMonth(month, withYear)).toBe(want)
+  })
+})
+
+// In English, so the result doesn't depend on the machine running the tests.
+// Intl puts thin spaces around the dash, so spaces are compared loosely
+describe('formatDateRange', () => {
+  const spaced = (text: string) => text.replace(/\s/g, ' ')
+
+  test('one day', () => {
+    expect(spaced(formatDateRange('2026-09-24T08:00:00', '2026-09-24T16:00:00', 'en-US'))).toBe('Sep 24, 2026')
+  })
+  test('the same month says the month and year once', () => {
+    expect(spaced(formatDateRange('2026-09-24T08:00:00', '2026-09-25T10:00:00', 'en-US'))).toBe('Sep 24 – 25, 2026')
+  })
+  test('across months', () => {
+    expect(spaced(formatDateRange('2026-09-29T08:00:00', '2026-10-02T10:00:00', 'en-US'))).toBe('Sep 29 – Oct 2, 2026')
+  })
+  test('across years', () => {
+    expect(spaced(formatDateRange('2025-12-28T08:00:00', '2026-01-03T10:00:00', 'en-US'))).toBe('Dec 28, 2025 – Jan 3, 2026')
   })
 })

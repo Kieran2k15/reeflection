@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A cuttlefish -->
+  <ellipse cx="96" cy="50" rx="30" ry="14" fill="#cdb4db" />
+  <path d="M66 50c10-18 50-18 60 0" stroke="#b392ac" stroke-width="3" fill="none" />
+  <path d="M66 50c10 18 50 18 60 0" stroke="#b392ac" stroke-width="3" fill="none" />
+  <path d="M86 44c4-3 8 3 12 0s8 3 12 0M86 54c4-3 8 3 12 0s8 3 12 0" stroke="#9d4edd" stroke-width="1.5" fill="none" />
+  <path d="M126 46c10 0 16-2 22-6M126 50h24M126 54c10 0 16 2 22 6" stroke="#cdb4db" stroke-width="3" stroke-linecap="round" />
+  <circle cx="120" cy="46" r="3" fill="#fff" />
+  <path d="M118 46h4" stroke="#073b4c" stroke-width="1.5" />
+</svg>

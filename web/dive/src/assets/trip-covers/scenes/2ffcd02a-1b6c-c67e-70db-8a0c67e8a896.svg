@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A grumpy titan triggerfish guarding its nest, a crater in the sand -->
+  <path d="M0 86c20-4 40 0 56 2 14 9 56 9 72 0 20-3 50-6 72-2v14H0Z" fill="#e9d8a6" />
+  <path d="M60 89c16 9 52 9 68 0-16 4-52 4-68 0Z" fill="#bfa877" />
+  <path d="M58 50 40 40v22Z" fill="#8a7a2a" />
+  <path d="M70 38c6-10 16-14 26-14l-4 14ZM72 64c6 10 16 14 26 14l-4-14Z" fill="#8a7a2a" />
+  <path d="M56 51c10-16 30-24 56-24 18 0 32 8 40 20 2 4 2 8 0 12-8 12-22 20-40 20-26 0-46-12-56-28Z" fill="#c4aa3a" />
+  <path d="M112 30l3-12 6 11Z" fill="#3d3520" />
+  <g stroke="#6b5a1c" stroke-width="1.2" fill="none" opacity=".8"><path d="M70 44l40 24M80 38l40 24M96 32l30 18M70 58l24-22M84 66l30-28M102 72l24-24" /></g>
+  <path d="M126 36c6 2 14 6 18 12l-4 6-14-4Z" fill="#3d3520" />
+  <circle cx="136" cy="42" r="3.2" fill="#fff" /><circle cx="136.6" cy="42.4" r="1.9" fill="#073b4c" />
+  <path d="M130 36l10 3" stroke="#3d3520" stroke-width="2" stroke-linecap="round" />
+  <path d="M148 56c2-3 5-3 7 0" stroke="#e07a2b" stroke-width="3" fill="none" stroke-linecap="round" />
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A fish with bubbles -->
+  <path d="M70 50c14-16 40-16 54 0-14 16-40 16-54 0Z" fill="#ffd166" />
+  <path d="M70 50 54 38v24Z" fill="#f4a261" />
+  <circle cx="112" cy="47" r="3" fill="#073b4c" />
+  <path d="M92 38c4 8 4 16 0 24" stroke="#f4a261" stroke-width="2.5" fill="none" />
+  <circle cx="134" cy="36" r="3" fill="none" stroke="#fff" stroke-opacity=".7" />
+  <circle cx="140" cy="26" r="4.5" fill="none" stroke="#fff" stroke-opacity=".7" />
+</svg>

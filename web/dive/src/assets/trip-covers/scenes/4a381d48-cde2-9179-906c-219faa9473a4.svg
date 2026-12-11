@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A hammerhead shark -->
+  <path d="M48 52c24-12 70-14 96-4l8 4c-12 6-56 10-84 6-8 0-14-2-20-6Z" fill="#7d8597" />
+  <path d="M48 52 32 38l6 16-6 14Z" fill="#7d8597" />
+  <path d="M96 46l8-18 10 20Z" fill="#7d8597" />
+  <path d="M146 50l6-14 6 0-2 14 2 14h-6Z" fill="#7d8597" />
+  <circle cx="154" cy="38" r="1.6" fill="#073b4c" />
+  <circle cx="154" cy="62" r="1.6" fill="#073b4c" />
+  <path d="M62 58c28 5 60 4 84-2-24 8-60 10-84 2Z" fill="#dfe6ea" />
+</svg>

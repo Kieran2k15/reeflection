@@ -5,6 +5,14 @@ export function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+// A trip's dates, as short as the browser's language allows, ex. in English:
+// "Sep 24, 2026" (one day), "Sep 24 – 25, 2026", "Sep 29 – Oct 2, 2026", "Dec 28, 2025 – Jan 3, 2026".
+// locale: for tests, which can't rely on the machine's language
+export function formatDateRange(first: string, last: string, locale?: string): string {
+  const dates = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
+  return dates.formatRange(new Date(first), new Date(last))
+}
+
 // "10:28 AM"
 export function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })

@@ -1,0 +1,33 @@
+import { type Dive, type Trip } from '../api'
+
+// Test data: a trip or dive with sensible defaults, and only the fields a test cares about set
+
+export function makeTrip(fields: Partial<Trip> & { id: string, name: string }): Trip {
+  return { cover_id: null, first_dive: null, last_dive: null, dive_count: 0, ...fields }
+}
+
+export function makeDive(fields: Partial<Dive> & { id: string }): Dive {
+  return {
+    start_time_local: '2026-05-09T08:00:00',
+    start_time_utc: null,
+    utc_offset_s: null,
+    duration_seconds: 2700,
+    surface_interval_s: null,
+    max_depth_m: 20,
+    min_temp_c: 28,
+    format: 'fit',
+    filename: 'dive.fit',
+    water_type: null,
+    water_density: null,
+    start_latitude: null,
+    start_longitude: null,
+    end_latitude: null,
+    end_longitude: null,
+    site_name: null,
+    location: null,
+    dive_notes: null,
+    exclude_from_stats: false,
+    trip_id: null,
+    ...fields,
+  }
+}

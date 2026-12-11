@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A clownfish in an anemone -->
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <path d="M70 90c0-14 4-22 8-34M80 90c0-16 2-26 10-38M92 90c0-16 4-28 10-38M104 90c2-16 6-26 14-34M116 90c2-12 8-20 16-26M128 90c4-10 10-16 18-18" stroke="#c77dff" stroke-width="5" stroke-linecap="round" fill="none" />
+  <path d="M84 40c10-12 32-12 42 0-10 12-32 12-42 0Z" fill="#fb8500" />
+  <path d="M96 30v20M112 30v20" stroke="#fff" stroke-width="4" />
+  <path d="M84 40l-8-6v12Z" fill="#fb8500" />
+  <circle cx="120" cy="38" r="2" fill="#073b4c" />
+</svg>

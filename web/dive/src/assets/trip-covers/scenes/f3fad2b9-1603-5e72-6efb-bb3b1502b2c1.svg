@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A stingray gliding over the sand, seen from above -->
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <ellipse cx="96" cy="70" rx="34" ry="7" fill="#000" fill-opacity=".12" />
+  <path d="M100 30c-8 0-12 6-14 10-6 8-22 14-36 20 14 4 30 6 40 10 4 2 6 4 10 4s6-2 10-4c10-4 26-6 40-10-14-6-30-12-36-20-2-4-6-10-14-10Z" fill="#8ea3ba" />
+  <path d="M100 72c2 8 10 14 26 18" stroke="#6d8299" stroke-width="2.5" fill="none" stroke-linecap="round" />
+  <circle cx="95" cy="40" r="2" fill="#073b4c" />
+  <circle cx="105" cy="40" r="2" fill="#073b4c" />
+  <circle cx="88" cy="54" r="2.2" fill="#e3ebf3" fill-opacity=".7" />
+  <circle cx="100" cy="52" r="2.2" fill="#e3ebf3" fill-opacity=".7" />
+  <circle cx="112" cy="54" r="2.2" fill="#e3ebf3" fill-opacity=".7" />
+  <circle cx="76" cy="58" r="1.8" fill="#e3ebf3" fill-opacity=".7" />
+  <circle cx="124" cy="58" r="1.8" fill="#e3ebf3" fill-opacity=".7" />
+  <circle cx="100" cy="62" r="2" fill="#e3ebf3" fill-opacity=".7" />
+</svg>

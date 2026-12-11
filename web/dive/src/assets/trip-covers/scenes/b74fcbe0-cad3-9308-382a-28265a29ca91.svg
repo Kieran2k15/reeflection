@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A turtle -->
+  <path d="M84 42 66 30l8 16ZM84 62l-18 12 8-16ZM114 42l12-14-2 16ZM114 62l12 14-2-16Z" fill="#8ab17d" />
+  <ellipse cx="100" cy="52" rx="24" ry="16" fill="#2a9d8f" />
+  <path d="M88 44l12-6 12 6v16l-12 6-12-6Z" fill="none" stroke="#1d6f65" stroke-width="2" />
+  <ellipse cx="131" cy="52" rx="8" ry="6" fill="#8ab17d" />
+  <circle cx="134" cy="50" r="1.5" fill="#073b4c" />
+</svg>

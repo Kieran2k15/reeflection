@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A spotted eagle ray from above: pointed wings, white spots, a long whip tail -->
+  <path d="M100 66c2 14 16 24 56 28" stroke="#2b3a55" stroke-width="1.8" fill="none" stroke-linecap="round" />
+  <path d="M100 30c-7 0-10 6-13 10-14 4-34 10-54 24 22-4 42-2 56 2 4 2 8 4 11 4s7-2 11-4c14-4 34-6 56-2-20-14-40-20-54-24-3-4-6-10-13-10Z" fill="#2b3a55" />
+  <path d="M94 30q6-10 12 0" fill="#2b3a55" />
+  <g fill="#f1faee">
+    <circle cx="72" cy="52" r="1.8" /><circle cx="84" cy="48" r="1.8" /><circle cx="60" cy="58" r="1.6" /><circle cx="78" cy="58" r="1.6" />
+    <circle cx="92" cy="54" r="1.8" /><circle cx="100" cy="46" r="1.8" /><circle cx="108" cy="54" r="1.8" /><circle cx="100" cy="62" r="1.6" />
+    <circle cx="116" cy="48" r="1.8" /><circle cx="128" cy="52" r="1.8" /><circle cx="122" cy="58" r="1.6" /><circle cx="140" cy="58" r="1.6" />
+    <circle cx="48" cy="61" r="1.4" /><circle cx="152" cy="61" r="1.4" />
+  </g>
+  <circle cx="92" cy="36" r="1.6" fill="#f1faee" /><circle cx="108" cy="36" r="1.6" fill="#f1faee" />
+</svg>

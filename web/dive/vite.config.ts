@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
@@ -25,6 +26,11 @@ export default defineConfig({
   // Source maps without the link in the JS files ('hidden'), only for the upload to Sentry
   build: {
     sourcemap: sentryAuthToken ? 'hidden' : false,
+  },
+
+  // Tests (npm test). Component tests pick jsdom themselves, with // @vitest-environment jsdom at the top
+  test: {
+    setupFiles: ['./src/test/setup.ts'],
   },
 
   server: {

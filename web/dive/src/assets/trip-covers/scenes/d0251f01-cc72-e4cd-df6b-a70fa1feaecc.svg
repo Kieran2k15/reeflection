@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A reef shark -->
+  <path d="M44 52c24-14 76-16 108-4 4 2 8 4 8 6-14 6-60 10-92 6-8 0-16-2-24-8Z" fill="#6c7a89" />
+  <path d="M44 52 28 36l6 18-6 16Z" fill="#6c7a89" />
+  <path d="M98 44l8-18 10 20Z" fill="#6c7a89" />
+  <path d="M100 60l-6 12 14-12Z" fill="#6c7a89" />
+  <path d="M60 58c30 6 70 4 96-2-26 8-70 10-96 2Z" fill="#dfe6ea" />
+  <circle cx="144" cy="50" r="1.8" fill="#073b4c" />
+</svg>

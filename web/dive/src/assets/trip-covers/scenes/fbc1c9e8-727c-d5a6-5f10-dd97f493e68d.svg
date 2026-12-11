@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A seahorse by seagrass -->
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <path d="M60 92c-4-20 6-34 0-56M68 92c4-18-4-30 4-48" stroke="#52b788" stroke-width="4" fill="none" stroke-linecap="round" />
+  <path d="M110 28c-8-2-14 4-12 10l-10 2 10 4c0 8 6 10 6 18s-8 12-6 20 10 6 8 0-6-6-2-10 10-10 8-20-6-10-2-18-2-6 0-6Z" fill="#f4a261" />
+  <circle cx="106" cy="34" r="1.6" fill="#073b4c" />
+</svg>

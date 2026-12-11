@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A banded sea krait swimming, black and white bands and a paddle tail -->
+  <path d="M30 72c20-30 40 20 60-10s40 22 62-6c10-12 18-14 24-14" stroke="#dfe7ee" stroke-width="7" fill="none" />
+  <path d="M30 72c20-30 40 20 60-10s40 22 62-6c10-12 18-14 24-14" stroke="#1b1d27" stroke-width="7" fill="none" stroke-dasharray="5 6" />
+  <path d="M31 70c-6 4-10 10-10 16 6-2 10-6 13-12Z" fill="#1b1d27" />
+  <path d="M173 47c7-2 12-1 15 2 1 3-2 5-7 5-4 .5-7-.5-9-2Z" fill="#1b1d27" />
+  <path d="M182 49c3 0 5 1 6 2.4-1 1.8-3 2.4-6 2.5Z" fill="#f2d16b" />
+  <circle cx="179" cy="49.5" r="1.3" fill="#fff" />
+  <path d="M187 52.4l5 1-5 .8" stroke="#ef476f" stroke-width=".8" fill="none" stroke-linecap="round" />
+</svg>
