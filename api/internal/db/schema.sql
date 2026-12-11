@@ -119,11 +119,13 @@ CREATE TABLE IF NOT EXISTS trips (
     id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     name        text        NOT NULL,
+    cover       text,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS trips_user ON trips (user_id);
 
+-- A dive's trip ID and assigned flag
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS trip_id uuid REFERENCES trips (id) ON DELETE SET NULL;
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS trip_assigned boolean NOT NULL DEFAULT false;
 

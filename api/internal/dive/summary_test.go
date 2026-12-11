@@ -17,6 +17,7 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 	var summary DiveSummary
 	yearStart := time.Now().AddDate(-1, 0, 0) // 12 months ago, like PostgresStore.GetSummary
 	countries, regions := map[string]bool{}, map[string]bool{}
+	trips := map[string]bool{}
 	depthSum := 0.0
 	months := lastTwelveMonths(time.Now())
 	byMonth := map[string]int{}
@@ -99,6 +100,11 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 			summary.TotalDecoDives++
 		}
 
+		// Trips with a counted dive
+		if fd.TripID != nil {
+			trips[*fd.TripID] = true
+		}
+
 		// Places: the country after the last comma, or the whole text
 		if fd.Location != nil {
 			location := strings.ToLower(strings.TrimSpace(*fd.Location))
@@ -110,6 +116,7 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 	}
 
 	summary.Countries, summary.Regions = len(countries), len(regions)
+	summary.Trips = len(trips)
 
 	for _, month := range months {
 		summary.DivesByMonth = append(summary.DivesByMonth, MonthCount{Month: month, DiveCount: byMonth[month]})

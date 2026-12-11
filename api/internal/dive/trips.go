@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 
 	"github.com/gin-gonic/gin"
 
@@ -17,13 +18,42 @@ import (
 var tripNameError = fmt.Sprintf("a trip needs a name of at most %d characters", maxDiveNameLength)
 
 type Trip struct {
-	Name string `json:"name"`
-	ID   string `json:"id"`
+	Name  string  `json:"name"`
+	ID    string  `json:"id"`
+	Cover *string `json:"cover"`
 
 	// Generated on read, not stored in DB
 	FirstDive *LocalTime `json:"first_dive"`
 	LastDive  *LocalTime `json:"last_dive"`
 	DiveCount int        `json:"dive_count"`
+}
+
+// The settings a user can change on a trip
+type TripChanges struct {
+	Name  *string `json:"name"`
+	Cover *string `json:"cover"`
+}
+
+// Cover picture names
+var coverName = regexp.MustCompile(`^[a-z0-9-]{0,40}$`)
+
+// Sanitize the changes a user sent
+func checkTripChanges(changes *TripChanges) string {
+
+	// Reject requests with nothing sent
+	if changes.Name == nil && changes.Cover == nil {
+		return "send at least one of name, cover"
+	}
+
+	if changes.Name != nil && !cleanTripName(changes.Name) {
+		return tripNameError
+	}
+
+	if changes.Cover != nil && !coverName.MatchString(*changes.Cover) {
+		return "a cover is a picture's name, ex. manta, or empty for the default"
+	}
+
+	return ""
 }
 
 // ENDPOINT: GET /dive/trips
@@ -91,27 +121,26 @@ func (h *Handler) deleteTrip(c *gin.Context) {
 }
 
 // ENDPOINT: PATCH /dive/trips/:id
+// Renames a trip or changes its cover picture. All fields are optional
 func (h *Handler) updateTrip(c *gin.Context) {
 
-	var trip Trip
+	var changes TripChanges
 
 	// Bodies over 64kB are rejected
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxUpdateBytes)
 
-	if err := c.ShouldBindJSON(&trip); err != nil {
+	if err := c.ShouldBindJSON(&changes); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
 		return
 	}
 
-	// Trip ID comes from URL, body has changes
-	trip.ID = c.Param("id")
-
-	if !cleanTripName(&trip.Name) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": tripNameError})
+	// Nothing sent, a bad name or a bad cover
+	if problem := checkTripChanges(&changes); problem != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": problem})
 		return
 	}
 
-	err := h.diveStore.UpdateTrip(c.Request.Context(), auth.Owner(c), trip)
+	err := h.diveStore.UpdateTrip(c.Request.Context(), auth.Owner(c), c.Param("id"), changes)
 
 	if errors.Is(err, ErrTripNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "trip not found"})

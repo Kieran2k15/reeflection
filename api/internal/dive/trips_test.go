@@ -121,6 +121,64 @@ func TestUpdateTrip(t *testing.T) {
 	}
 }
 
+// Picking a trip's cover picture. Renaming keeps it, an empty cover goes back to the default,
+// and a cover that isn't a picture's name is rejected
+func TestTripCover(t *testing.T) {
+	_, r := testServer(true)
+
+	var trip Trip
+	testPost(t, r, "/dive/trips", `{"name":"Raja Ampat"}`, &trip)
+	path := "/dive/trips/" + trip.ID
+
+	var got Trip
+	if testGet(t, r, path, &got); got.Cover != nil {
+		t.Fatalf("new trip: got cover %q, want null for the default", *got.Cover)
+	}
+
+	if code := testPatch(r, path, `{"cover":"garden-eels"}`); code != http.StatusNoContent {
+		t.Fatalf("pick cover: got %d, want 204", code)
+	}
+	if testGet(t, r, path, &got); got.Cover == nil || *got.Cover != "garden-eels" || got.Name != "Raja Ampat" {
+		t.Fatalf("after picking: got %+v", got)
+	}
+
+	// Renaming leaves the cover alone
+	testPatch(r, path, `{"name":"Misool"}`)
+	if testGet(t, r, path, &got); got.Cover == nil || *got.Cover != "garden-eels" {
+		t.Errorf("after rename: got %+v", got)
+	}
+
+	badRequests := []struct {
+		name, body string
+	}{
+		{"nothing sent", `{}`},
+		{"capitals", `{"cover":"Manta"}`},
+		{"a path", `{"cover":"../manta"}`},
+		{"a URL", `{"cover":"https://example.com/x.svg"}`},
+		{"too long", `{"cover":"` + strings.Repeat("a", 41) + `"}`},
+		{"not a string", `{"cover":7}`},
+	}
+
+	for _, tt := range badRequests {
+		t.Run(tt.name, func(t *testing.T) {
+			if code := testPatch(r, path, tt.body); code != http.StatusBadRequest {
+				t.Errorf("got %d, want 400", code)
+			}
+		})
+	}
+
+	// Still the picked one after the bad requests, then empty goes back to the default
+	if testGet(t, r, path, &got); got.Cover == nil || *got.Cover != "garden-eels" {
+		t.Errorf("after bad requests: got %+v", got)
+	}
+	if code := testPatch(r, path, `{"cover":""}`); code != http.StatusNoContent {
+		t.Fatalf("default: got %d, want 204", code)
+	}
+	if testGet(t, r, path, &got); got.Cover != nil || got.Name != "Misool" {
+		t.Errorf("after default: got %+v", got)
+	}
+}
+
 // Deleting a trip keeps its dives, just not in a trip.
 // An unknown trip or another user's is not found
 func TestDeleteTrip(t *testing.T) {

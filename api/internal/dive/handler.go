@@ -63,7 +63,7 @@ type DiveStore interface {
 	GetTrip(ctx context.Context, userID, tripID string) (Trip, error)
 	CreateTrip(ctx context.Context, userID, name string) (Trip, error)
 	DeleteTrip(ctx context.Context, userID string, tripID string) error
-	UpdateTrip(ctx context.Context, userID string, trip Trip) error
+	UpdateTrip(ctx context.Context, userID, tripID string, changes TripChanges) error
 }
 
 type Handler struct {

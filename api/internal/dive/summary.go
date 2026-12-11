@@ -49,6 +49,7 @@ type DiveSummary struct {
 
 	Countries int `json:"countries"`
 	Regions   int `json:"regions"`
+	Trips     int `json:"trips"`
 }
 
 type DiveRecord struct {

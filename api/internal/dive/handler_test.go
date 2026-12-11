@@ -114,10 +114,19 @@ func (f *fakeStore) CreateTrip(ctx context.Context, userID, name string) (Trip, 
 	return trip, nil
 }
 
-func (f *fakeStore) UpdateTrip(ctx context.Context, userID string, trip Trip) error {
+// Fields not sent stay as they are, an empty cover goes back to the default (nil), like PostgresStore.UpdateTrip
+func (f *fakeStore) UpdateTrip(ctx context.Context, userID, tripID string, changes TripChanges) error {
 	for tripIndex, ft := range f.trips {
-		if ft.userID == userID && ft.ID == trip.ID {
-			f.trips[tripIndex].Name = trip.Name
+		if ft.userID == userID && ft.ID == tripID {
+			if changes.Name != nil {
+				f.trips[tripIndex].Name = *changes.Name
+			}
+			if changes.Cover != nil && *changes.Cover == "" {
+				f.trips[tripIndex].Cover = nil
+			} else if changes.Cover != nil {
+				cover := *changes.Cover
+				f.trips[tripIndex].Cover = &cover
+			}
 			return nil
 		}
 	}
