@@ -96,9 +96,9 @@ export default function App() {
           {/* NavLink adds class="active" to the link for the current page */}
           <nav className="nav">
             <NavLink to="/summary">Summary</NavLink>
-            <NavLink to="/stats">Stats</NavLink>
-            <NavLink to="/trips">Trips</NavLink>
             <NavLink to="/dives">Dives</NavLink>
+            <NavLink to="/trips">Trips</NavLink>
+            <NavLink to="/stats">Stats</NavLink>
           </nav>
 
           {/* Upload, then the account menu, on the right */}
