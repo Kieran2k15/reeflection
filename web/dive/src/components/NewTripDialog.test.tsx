@@ -51,6 +51,23 @@ function picked(): string[] {
 
 describe('NewTripDialog', () => {
 
+  // Closed and opened again before the first list came back: only the second opening's list shows
+  test('ignores a slow list from an earlier opening', async () => {
+    let finishFirst: (dives: typeof DIVES) => void = () => {}
+    vi.mocked(listDives)
+      .mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve }))
+      .mockResolvedValueOnce(DIVES.slice(0, 2))
+
+    const { rerender } = render(<NewTripDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
+    rerender(<NewTripDialog open={false} onClose={vi.fn()} onCreated={vi.fn()} />)
+    rerender(<NewTripDialog open onClose={vi.fn()} onCreated={vi.fn()} />)
+    await screen.findByText('Dive 2')
+
+    finishFirst(DIVES)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByText('Dive 5')).not.toBeInTheDocument()
+  })
+
   // A stray click shouldn't lose a half-typed name. jsdom puts the dialog at 0,0 with no size, so 500,500 is outside it
   test('clicking outside the dialog does not close it', async () => {
     const { onClose, onCreated } = await renderDialog()

@@ -35,9 +35,14 @@ export default function NewTripDialog({ open, onClose, onCreated }: {
     setDives(null)
     created.current = null
 
+    // Stops a slow answer from an earlier opening overwriting this one
+    let ignore = false
+
     listDives()
-      .then(setDives)
-      .catch((err) => setError(err.message))
+      .then((list) => { if (!ignore) setDives(list) })
+      .catch((err) => { if (!ignore) setError(err.message) })
+
+    return () => { ignore = true }
   }, [open])
 
   // Creates the trip, puts the chosen dives in it, then reads it back for its dates and dive count
