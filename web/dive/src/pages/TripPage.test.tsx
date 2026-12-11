@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { batchUpdateDives, deleteTrip, getTrip, listDives, renameTrip } from '../api'
+import { batchUpdateDives, deleteTrip, getTrip, getTrips, listDives, renameTrip } from '../api'
 import { makeDive, makeTrip } from '../test/fixtures'
 import TripPage from './TripPage'
 
@@ -108,6 +108,22 @@ describe('Trip page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     expect(deleteTrip).toHaveBeenCalledWith('t-sipadan')
+  })
+
+  // One change to the checked dives at a time: a slower Remove could undo a move of the same dives
+  test('Remove from trip waits while the dives are being moved', async () => {
+    vi.mocked(getTrip).mockResolvedValue(makeTrip({ id: 't-sipadan', name: 'Sipadan', dive_count: 1 }))
+    vi.mocked(getTrips).mockResolvedValue([makeTrip({ id: 't-mabul', name: 'Mabul' })])
+    vi.mocked(listDives).mockResolvedValue([makeDive({ id: 'd1', location: 'Barracuda Point', trip_id: 't-sipadan' })])
+    vi.mocked(batchUpdateDives).mockReturnValueOnce(new Promise(() => {}))
+    renderTripPage('t-sipadan')
+    await screen.findByRole('heading', { name: 'Sipadan' })
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('checkbox', { name: /Select dive on/ }))
+    await user.click(screen.getByRole('button', { name: 'Move 1 to trip…' }))
+    await user.click(await screen.findByText('Mabul'))
+    expect(screen.getByRole('button', { name: 'Remove 1 from trip' })).toBeDisabled()
   })
 
   // The gear's dialog names the trip, so it has to follow a rename

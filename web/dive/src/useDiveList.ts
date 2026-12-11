@@ -22,26 +22,28 @@ export function useDiveList(tripId = ''): {
   // React only re-renders when state is a new object, so every change makes a new Set
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
-  // The trip the list is for now. A reload checks it's still the same trip before showing what it got
+  // Counts the loads (a trip's first load, or a reload), so only the newest one's answer is shown
+  const latestLoad = useRef(0)
+
+  // The trip the list is for now, so an action from the trip before can't reload this one
   const currentTrip = useRef(tripId)
 
   // Load the dives again when going to a different trip
   useEffect(() => {
 
     currentTrip.current = tripId
+    const load = ++latestLoad.current
 
     setDives(null)
     setError('')
     setSelected(new Set())
 
-    // Stops a slow answer for the previous page overwriting this one
-    let ignore = false
-
     listDives(tripId)
-      .then((list) => { if (!ignore) setDives(list) })
-      .catch((err) => { if (!ignore) setError(err.message) })
+      .then((list) => { if (load === latestLoad.current) setDives(list) })
+      .catch((err) => { if (load === latestLoad.current) setError(err.message) })
 
-    return () => { ignore = true }
+    // Going to another trip, or leaving the page: this load's answer no longer counts
+    return () => { latestLoad.current++ }
   }, [tripId])
 
   // Checkbox per row in table
@@ -74,12 +76,18 @@ export function useDiveList(tripId = ''): {
   // Loads the list again, ex. after the checked dives were deleted or moved to another trip.
   // Never throws: the change before it worked, so a failure here shows as the page's load error
   async function reload(): Promise<void> {
+
+    // From the trip before (ex. a slow move finishing after going to another trip): leave this one alone
+    if (currentTrip.current !== tripId) return
+
+    const load = ++latestLoad.current
     setSelected(new Set())
+
     try {
       const list = await listDives(tripId)
-      if (currentTrip.current === tripId) setDives(list)
+      if (load === latestLoad.current) setDives(list)
     } catch (err) {
-      if (currentTrip.current === tripId) setError((err as Error).message)
+      if (load === latestLoad.current) setError((err as Error).message)
     }
   }
 

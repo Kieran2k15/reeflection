@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { getTrip, renameTrip, type Trip } from '../api'
 import { formatDateRange } from '../format'
 import InlineEdit from './InlineEdit'
@@ -33,10 +33,18 @@ export default function TripHeader({ tripId, readOnly, onLoaded }: {
     return () => { ignore = true }
   }, [tripId, onLoaded])
 
+  // Whether the header is still showing, so a rename that finishes after it's gone (ex. another trip) doesn't report back
+  const showing = useRef(true)
+  useEffect(() => {
+    showing.current = true
+    return () => { showing.current = false }
+  }, [])
+
   // Saves a new name, then shows it. An empty name is refused by the API, and InlineEdit shows that
   async function saveName(name: string): Promise<void> {
     if (!trip) return
     await renameTrip(trip.id, name)
+    if (!showing.current) return
     const renamed = { ...trip, name: name.trim() }
     setTrip(renamed)
     onLoaded?.(renamed)

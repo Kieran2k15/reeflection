@@ -18,7 +18,7 @@ export default function TripMenu({ trips, currentId, canRemove, busy, error, onP
   error: string
   onPick: (tripId: string) => void // "" takes the dive out of its trip
   onCreate: (name: string) => void
-  onClose: () => void
+  onClose: (returnFocus: boolean) => void // true for Escape, so focus goes back to the button that opened the menu
 }): ReactElement {
 
   const [query, setQuery] = useState('')
@@ -30,7 +30,7 @@ export default function TripMenu({ trips, currentId, canRemove, busy, error, onP
   const menu = useRef<HTMLDivElement>(null)
   useEffect(() => {
     function closeOutside(event: MouseEvent): void {
-      if (menu.current && !menu.current.contains(event.target as Node)) onClose()
+      if (menu.current && !menu.current.contains(event.target as Node)) onClose(false)
     }
     document.addEventListener('mousedown', closeOutside)
     return () => document.removeEventListener('mousedown', closeOutside)
@@ -72,7 +72,7 @@ export default function TripMenu({ trips, currentId, canRemove, busy, error, onP
       event.preventDefault()
       choose(items[active])
     }
-    if (event.key === 'Escape') onClose()
+    if (event.key === 'Escape') onClose(true)
   }
 
   return (

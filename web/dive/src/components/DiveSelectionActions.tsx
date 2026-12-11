@@ -19,7 +19,8 @@ export default function DiveSelectionActions({ dives, selected, onChanged, inTri
   // What went wrong removing or deleting, shown next to the buttons
   const [error, setError] = useState('')
 
-  // Remove from trip is running
+  // A move or Remove from trip is running. Only one at a time, or a slower Remove could undo a move of the same dives
+  const [moving, setMoving] = useState(false)
   const [removing, setRemoving] = useState(false)
 
   // The dive(s) waiting for delete confirmation (null = dialog closed), and whether the delete is running
@@ -30,8 +31,13 @@ export default function DiveSelectionActions({ dives, selected, onChanged, inTri
   // "Add to trip" on the checked dives ("" for no trip). The page loads the list again afterwards:
   // on a trip's page, dives moved somewhere else leave the list
   async function moveSelected(toTripId: string): Promise<void> {
-    await batchUpdateDives([...selected], { trip_id: toTripId })
-    await onChanged()
+    setMoving(true)
+    try {
+      await batchUpdateDives([...selected], { trip_id: toTripId })
+      await onChanged()
+    } finally {
+      setMoving(false)
+    }
   }
 
   // "Remove from trip" on a trip's page: takes the checked dives out of it, keeping the dives
@@ -84,9 +90,9 @@ export default function DiveSelectionActions({ dives, selected, onChanged, inTri
       {selected.size > 0 && (
         <>
           {/* On a trip's page the dives are in a trip already, so they move to another */}
-          <TripPicker prompt={`${inTrip ? 'Move' : 'Add'} ${selected.size} to trip…`} onPick={moveSelected} />
+          <TripPicker prompt={`${inTrip ? 'Move' : 'Add'} ${selected.size} to trip…`} disabled={removing} onPick={moveSelected} />
           {inTrip && (
-            <button className="button button-secondary button-small" onClick={removeSelected} disabled={removing}>
+            <button className="button button-secondary button-small" onClick={removeSelected} disabled={moving || removing}>
               Remove {selected.size} from trip
             </button>
           )}

@@ -15,13 +15,24 @@ export default function DiveList({ mapsKey, readOnly = false }: { mapsKey: strin
   // Trip names by ID, for the link to each dive's trip
   const [tripNames, setTripNames] = useState<Map<string, string>>(new Map())
 
-  // Read the trips again whenever the dives change, ex. after adding dives to a new trip.
-  // If this fails the table just shows no trip links
+  // The trips the dives are in, as text, ex. "t-1 t-2". null until the dives have loaded
+  const tripIds = dives === null ? null : [...new Set(dives.map((dive) => dive.trip_id).filter((id) => id !== null))].sort().join(' ')
+
+  // Read the trip names once the dives are in, and again when their trips change (ex. dives added to a new trip),
+  // not on every name edit. If this fails the table just shows no trip links
   useEffect(() => {
+
+    if (tripIds === null) return
+
+    // Set by the cleanup when the trips change again, so a slow earlier answer can't replace newer names
+    let ignore = false
+
     getTrips()
-      .then((trips) => setTripNames(new Map(trips.map((trip) => [trip.id, trip.name]))))
-      .catch(() => setTripNames(new Map()))
-  }, [dives])
+      .then((trips) => { if (!ignore) setTripNames(new Map(trips.map((trip) => [trip.id, trip.name]))) })
+      .catch(() => { if (!ignore) setTripNames(new Map()) })
+
+    return () => { ignore = true }
+  }, [tripIds])
 
   // CASE: Error loading
   if (error) {

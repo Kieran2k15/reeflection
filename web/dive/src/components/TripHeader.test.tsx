@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
-import { getTrip, type Trip } from '../api'
+import { getTrip, renameTrip, type Trip } from '../api'
 import { makeTrip } from '../test/fixtures'
 import TripHeader from './TripHeader'
 
@@ -27,5 +28,24 @@ describe('TripHeader', () => {
     expect(onLoaded).toHaveBeenCalledTimes(1)
     expect(onLoaded).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't-b' }))
     expect(screen.getByRole('heading', { name: 'Bonaire' })).toBeInTheDocument()
+  })
+
+  // Renamed on trip A's page, then off to trip B before the rename finished: A mustn't be reported to the page
+  test("a rename that finishes after the header is gone isn't reported", async () => {
+    vi.mocked(getTrip).mockResolvedValue(makeTrip({ id: 't-a', name: 'Sipadan' }))
+    let finishRename: () => void = () => {}
+    vi.mocked(renameTrip).mockReturnValue(new Promise((resolve) => { finishRename = () => resolve() }))
+    const onLoaded = vi.fn()
+    const { unmount } = render(<MemoryRouter><TripHeader tripId="t-a" readOnly={false} onLoaded={onLoaded} /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Sipadan' })
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Rename trip' }))
+    await user.clear(screen.getByRole('textbox', { name: 'Rename trip' }))
+    await user.type(screen.getByRole('textbox', { name: 'Rename trip' }), 'Mabul{Enter}')
+    unmount()
+    finishRename()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onLoaded).toHaveBeenCalledTimes(1)
   })
 })

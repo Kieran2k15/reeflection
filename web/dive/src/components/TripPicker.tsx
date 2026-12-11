@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactElement, type RefObject } from 'react'
 import { Link } from 'react-router'
 import { createTrip, getTrips, type Trip } from '../api'
 import { PencilIcon } from './InlineEdit'
@@ -9,10 +9,12 @@ import TripMenu from './TripMenu'
 // Leave value out for a button with prompt instead, ex. "Add 3 to trip…", for the checked dives
 // onPick: gets the chosen trip ID, "" for no trip. A new trip is created first, then picked
 // readOnly: just the trip's name, linking to its dives (ex. the demo)
-export default function TripPicker({ value, prompt, readOnly = false, onPick }: {
+// disabled: the button can't open the menu, ex. while the checked dives are being removed from their trip
+export default function TripPicker({ value, prompt, readOnly = false, disabled = false, onPick }: {
   value?: string | null
   prompt?: string
   readOnly?: boolean
+  disabled?: boolean
   onPick: (tripId: string) => Promise<void>
 }): ReactElement | null {
 
@@ -30,12 +32,24 @@ export default function TripPicker({ value, prompt, readOnly = false, onPick }: 
   // ex. a slow first load mustn't replace a refreshed list that has a trip just created
   const latestRequest = useRef(0)
 
+  // A trips request is still waiting for its answer
+  const loading = useRef(false)
+
   // Reads the trips. The first load shows a failure; a refresh keeps the list from before
   function loadTrips(refresh: boolean): void {
     const request = ++latestRequest.current
+    loading.current = true
     getTrips()
-      .then((list) => { if (request === latestRequest.current) setTrips(list) })
-      .catch((err) => { if (request === latestRequest.current && !refresh) setError(err.message) })
+      .then((list) => {
+        if (request !== latestRequest.current) return
+        loading.current = false
+        setTrips(list)
+      })
+      .catch((err) => {
+        if (request !== latestRequest.current) return
+        loading.current = false
+        if (!refresh) setError(err.message)
+      })
   }
 
   useEffect(() => loadTrips(false), [])
@@ -75,6 +89,10 @@ export default function TripPicker({ value, prompt, readOnly = false, onPick }: 
       const trip = await createTrip(trimmed)
       setTrips((current) => [trip, ...(current ?? [])])
 
+      // The trip exists now, even if the pick below fails. Reading the trips again also stops
+      // a slow first load from replacing this list without it
+      refreshTrips()
+
       // Closed only once the pick worked, so a failure shows in the menu
       await onPick(trip.id)
       setEditing(false)
@@ -86,23 +104,38 @@ export default function TripPicker({ value, prompt, readOnly = false, onPick }: 
     }
   }
 
-  // Closes the menu, clearing any error it showed. Stable, since TripMenu's click-outside listener depends on it
-  const closeMenu = useCallback((): void => {
+  // The pencil or button that opens the menu, for focus to go back to after Escape
+  const trigger = useRef<HTMLButtonElement>(null)
+
+  // Closes the menu, clearing any error it showed. Stable, since TripMenu's click-outside listener depends on it.
+  // returnFocus: Escape was pressed in the menu, so keyboard users carry on from the button
+  const closeMenu = useCallback((returnFocus = false): void => {
     setEditing(false)
     setError('')
+    if (returnFocus) trigger.current?.focus()
   }, [])
+
+  // Opens the menu. If the trips never loaded (ex. the first load failed), tries again
+  function openMenu(): void {
+    setEditing(true)
+    if (trips === null && !loading.current) loadTrips(false)
+  }
 
   // The pencil or button opens and closes the menu. Its mousedown mustn't reach the menu's click-outside
   // listener, or a click to close would close it and then open it again
   function toggleProps(label: string): {
+    ref: RefObject<HTMLButtonElement | null>
     onMouseDown: (event: MouseEvent) => void
     onClick: () => void
+    disabled: boolean
     'aria-expanded': boolean
     'aria-label'?: string
   } {
     return {
+      ref: trigger,
       onMouseDown: (event) => event.stopPropagation(),
-      onClick: () => (editing ? closeMenu() : setEditing(true)),
+      onClick: () => (editing ? closeMenu() : openMenu()),
+      disabled,
       'aria-expanded': editing,
       'aria-label': label,
     }

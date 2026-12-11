@@ -536,6 +536,19 @@ func TestPostgresHighlights(t *testing.T) {
 		t.Errorf("dive without highlights: got flags %+v, want none", list[0].Flags)
 	}
 
+	// A trip's list has its dives' flags too (the flags are read for just that trip)
+	trip, err := s.CreateTrip(ctx, user, "Cozumel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateDive(ctx, user, list[1].ID, DiveChanges{TripID: &trip.ID}); err != nil {
+		t.Fatal(err)
+	}
+	tripList, err := s.ListDives(ctx, user, trip.ID)
+	if err != nil || len(tripList) != 1 || len(tripList[0].Flags) != 2 {
+		t.Errorf("trip's list: got %+v, %v; want the one dive with its 2 flags", tripList, err)
+	}
+
 	// An ok stop isn't a flag
 	if _, err := s.UpdateDives(ctx, user, "uploads/test/two.uddf", []Dive{{
 		StartTimeLocal: dives[0].StartTimeLocal, DurationSeconds: dives[0].DurationSeconds, MaxDepthM: dives[0].MaxDepthM,

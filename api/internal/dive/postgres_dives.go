@@ -112,8 +112,8 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID, tripID string) ([
 		return nil, err
 	}
 
-	// Get a list of flags from the dives
-	flags, err := s.listDiveFlags(ctx, userID)
+	// Get a list of flags from the dives, just the trip's when it's one trip's list
+	flags, err := s.listDiveFlags(ctx, userID, trip)
 	if err != nil {
 		return nil, err
 	}
@@ -127,14 +127,15 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID, tripID string) ([
 }
 
 // Returnining bad highlights (ascent, descent, and skipped safety stops)
-func (s *PostgresStore) listDiveFlags(ctx context.Context, userID string) (map[string][]DiveFlag, error) {
+// trip: just that trip's dives, or NULL (not Valid) for every dive, as in ListDives
+func (s *PostgresStore) listDiveFlags(ctx context.Context, userID string, trip pgtype.UUID) (map[string][]DiveFlag, error) {
 
 	query := `SELECT h.dive_id, h.kind, h.level, h.start_s
 	          FROM dive_highlights h JOIN dives d ON d.id = h.dive_id
-	          WHERE d.user_id = $1 AND d.deleted_at IS NULL AND h.level <> 'ok'
+	          WHERE d.user_id = $1 AND d.deleted_at IS NULL AND h.level <> 'ok' AND ($2::uuid IS NULL OR d.trip_id = $2)
 	          ORDER BY h.start_s, h.kind`
 
-	rows, err := s.pool.Query(ctx, query, userID)
+	rows, err := s.pool.Query(ctx, query, userID, trip)
 
 	if err != nil {
 		return nil, fmt.Errorf("list flags: %w", err)

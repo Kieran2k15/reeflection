@@ -90,15 +90,17 @@ describe('TripPicker for one dive', () => {
   test('a slow first load does not replace the list refreshed after creating a trip', async () => {
     const bonaire = makeTrip({ id: 't-bonaire', name: 'Bonaire' })
     let finishFirst: (trips: typeof TRIPS) => void = () => {}
+
+    // The first load hangs; later ones answer with the trips the server has, Bonaire once it's created
     vi.mocked(getTrips)
       .mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve }))
-      .mockResolvedValueOnce([bonaire, ...TRIPS])
+      .mockImplementation(async () => (vi.mocked(createTrip).mock.calls.length > 0 ? [bonaire, ...TRIPS] : TRIPS))
     vi.mocked(createTrip).mockResolvedValue(bonaire)
     const user = renderPicker(vi.fn().mockResolvedValue(undefined))
 
     await user.click(screen.getByRole('button', { name: 'Change trip' }))
     await user.type(screen.getByRole('combobox'), 'Bonaire{Enter}')
-    await waitFor(() => expect(getTrips).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument())
     finishFirst(TRIPS)
 
     await user.click(screen.getByRole('button', { name: 'Change trip' }))
@@ -114,6 +116,30 @@ describe('TripPicker for one dive', () => {
     await user.type(screen.getByRole('combobox'), 'Bonaire{Enter}')
     expect(await screen.findByText("Couldn't save: server down")).toBeInTheDocument()
     expect(screen.getByRole('combobox')).toBeInTheDocument()
+
+    // The trip was made, so the trips are read again straight away
+    expect(getTrips).toHaveBeenCalledTimes(2)
+  })
+
+  // Keyboard users carry on from where they opened the menu
+  test('Escape closes the menu and puts focus back on the pencil', async () => {
+    const user = renderPicker(vi.fn())
+    await screen.findByRole('link', { name: 'Sipadan, Malaysia' })
+    await user.click(screen.getByRole('button', { name: 'Change trip' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change trip' })).toHaveFocus()
+  })
+
+  // Otherwise the menu would say "Loading trips..." for good
+  test('if the trips failed to load, opening the menu tries again', async () => {
+    vi.mocked(getTrips).mockRejectedValueOnce(new Error('server down')).mockResolvedValue(TRIPS)
+    const user = renderPicker(vi.fn())
+    await screen.findByText("Couldn't load the trip")
+
+    await user.click(screen.getByRole('button', { name: 'Change trip' }))
+    expect(await screen.findByText('Red Sea, Egypt')).toBeInTheDocument()
+    expect(getTrips).toHaveBeenCalledTimes(2)
   })
 
   // The pencil's mousedown would otherwise close the menu just before its click opens it again

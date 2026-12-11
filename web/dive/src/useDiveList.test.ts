@@ -58,6 +58,42 @@ describe('useDiveList', () => {
     expect(result.current.dives?.map((dive) => dive.id)).toEqual(['b1'])
   })
 
+  // Two reloads at once (ex. two quick changes): the newer answer stays even if the older one comes back last
+  test('a slow older reload does not replace a newer one', async () => {
+    let finishOlder: (dives: ReturnType<typeof makeDive>[]) => void = () => {}
+    vi.mocked(listDives)
+      .mockResolvedValueOnce([makeDive({ id: 'first' })])
+      .mockReturnValueOnce(new Promise((resolve) => { finishOlder = resolve }))
+      .mockResolvedValueOnce([makeDive({ id: 'newer' })])
+    const { result } = renderHook(() => useDiveList('t-a'))
+    await waitFor(() => expect(result.current.dives?.[0]?.id).toBe('first'))
+
+    let older: Promise<void> = Promise.resolve()
+    act(() => { older = result.current.reload() })
+    await act(() => result.current.reload())
+    await act(async () => {
+      finishOlder([makeDive({ id: 'older' })])
+      await older
+    })
+    expect(result.current.dives?.map((dive) => dive.id)).toEqual(['newer'])
+  })
+
+  // A slow move on trip A's page finishes after going to trip B: B's checked dives stay checked
+  test("a reload from the trip before does nothing on the next trip's list", async () => {
+    vi.mocked(listDives).mockResolvedValueOnce([makeDive({ id: 'a1' })]).mockResolvedValueOnce([makeDive({ id: 'b1' })])
+    const { result, rerender } = renderHook(({ tripId }) => useDiveList(tripId), { initialProps: { tripId: 't-a' } })
+    await waitFor(() => expect(result.current.dives?.[0]?.id).toBe('a1'))
+    const reloadA = result.current.reload
+
+    rerender({ tripId: 't-b' })
+    await waitFor(() => expect(result.current.dives?.[0]?.id).toBe('b1'))
+    act(() => result.current.toggleOne('b1'))
+
+    await act(() => reloadA())
+    expect(result.current.selected).toEqual(new Set(['b1']))
+    expect(listDives).toHaveBeenCalledTimes(2)
+  })
+
   test("a trip's list asks for that trip's dives", async () => {
     vi.mocked(listDives).mockResolvedValue([])
     renderHook(() => useDiveList('t-sipadan'))

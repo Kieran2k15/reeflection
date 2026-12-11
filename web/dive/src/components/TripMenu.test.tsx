@@ -119,7 +119,7 @@ describe('TripMenu', () => {
   test('Escape closes it', async () => {
     const { user, onClose } = renderMenu()
     await user.keyboard('{Escape}')
-    expect(onClose).toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledWith(true)
   })
 
   test('a click outside closes it, a click inside does not', () => {
@@ -127,7 +127,7 @@ describe('TripMenu', () => {
     fireEvent.mouseDown(screen.getByRole('combobox'))
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.mouseDown(document.body)
-    expect(onClose).toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledWith(false)
   })
 
   test('picks nothing while busy saving', async () => {
