@@ -47,6 +47,11 @@ export default function TripMenu({ trips, currentId, canRemove, busy, error, onP
     ...(canRemove && !typed ? [{ kind: 'remove' } as Item] : []),
   ]
 
+  // The list scrolls, so keep the row the arrow keys moved to in view (focus stays in the search box)
+  useEffect(() => {
+    document.getElementById(`trip-menu-item-${active}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [active])
+
   function choose(item: Item): void {
     if (busy) return
     if (item.kind === 'trip') onPick(item.trip.id)
@@ -93,7 +98,13 @@ export default function TripMenu({ trips, currentId, canRemove, busy, error, onP
       {trips === null && !error && <p className="trip-menu-note muted">Loading trips...</p>}
       {trips !== null && items.length === 0 && <p className="trip-menu-note muted">No trips yet. Type a name to create one</p>}
 
-      <ul className="trip-menu-list" id="trip-menu-list" role="listbox">
+      {/* "Remove from trip" sits below the list (see there), so the list owns it for screen readers */}
+      <ul
+        className="trip-menu-list"
+        id="trip-menu-list"
+        role="listbox"
+        aria-owns={items[items.length - 1]?.kind === 'remove' ? `trip-menu-item-${items.length - 1}` : undefined}
+      >
         {items.map((item, index) => item.kind !== 'remove' && (
           <li
             key={item.kind === 'trip' ? item.trip.id : item.kind}

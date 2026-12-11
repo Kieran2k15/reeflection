@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -84,6 +84,25 @@ describe('TripPicker for one dive', () => {
     expect(createTrip).toHaveBeenCalledWith('Bonaire')
     expect(onPick).toHaveBeenCalledWith('t-bonaire')
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  // The first list is still loading when a trip is created: its late answer mustn't drop the new trip
+  test('a slow first load does not replace the list refreshed after creating a trip', async () => {
+    const bonaire = makeTrip({ id: 't-bonaire', name: 'Bonaire' })
+    let finishFirst: (trips: typeof TRIPS) => void = () => {}
+    vi.mocked(getTrips)
+      .mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve }))
+      .mockResolvedValueOnce([bonaire, ...TRIPS])
+    vi.mocked(createTrip).mockResolvedValue(bonaire)
+    const user = renderPicker(vi.fn().mockResolvedValue(undefined))
+
+    await user.click(screen.getByRole('button', { name: 'Change trip' }))
+    await user.type(screen.getByRole('combobox'), 'Bonaire{Enter}')
+    await waitFor(() => expect(getTrips).toHaveBeenCalledTimes(2))
+    finishFirst(TRIPS)
+
+    await user.click(screen.getByRole('button', { name: 'Change trip' }))
+    expect(await screen.findByText('Bonaire')).toBeInTheDocument()
   })
 
   // The trip exists, but the dive isn't in it: say so, rather than closing as if it worked

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type MouseEvent, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactElement } from 'react'
 import { Link } from 'react-router'
 import { createTrip, getTrips, type Trip } from '../api'
 import { PencilIcon } from './InlineEdit'
@@ -26,18 +26,23 @@ export default function TripPicker({ value, prompt, readOnly = false, onPick }: 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    getTrips()
-      .then(setTrips)
-      .catch((err) => setError(err.message))
-  }, [])
+  // Counts the trips requests, so only the newest one's answer is used.
+  // ex. a slow first load mustn't replace a refreshed list that has a trip just created
+  const latestRequest = useRef(0)
 
-  // Reads the trips again after a dive moves, so their dates and dive counts are up to date next time the menu opens.
-  // If that fails, the list from before stays
-  function refreshTrips(): void {
+  // Reads the trips. The first load shows a failure; a refresh keeps the list from before
+  function loadTrips(refresh: boolean): void {
+    const request = ++latestRequest.current
     getTrips()
-      .then(setTrips)
-      .catch(() => {})
+      .then((list) => { if (request === latestRequest.current) setTrips(list) })
+      .catch((err) => { if (request === latestRequest.current && !refresh) setError(err.message) })
+  }
+
+  useEffect(() => loadTrips(false), [])
+
+  // Reads the trips again after a dive moves, so their dates and dive counts are up to date next time the menu opens
+  function refreshTrips(): void {
+    loadTrips(true)
   }
 
   // Runs onPick, closing the menu once it worked. A failure stays in the menu with the error

@@ -19,9 +19,15 @@ export default function Trips({ readOnly }: { readOnly: boolean }): ReactElement
 
   // The API sorts the trips, so a new trip lands in its place by date
   useEffect(() => {
+
+    // Set by the cleanup when the trips are read again, so a slow earlier answer can't replace the newer list
+    let ignore = false
+
     getTrips()
-      .then(setTrips)
-      .catch((err) => setError(err.message))
+      .then((list) => { if (!ignore) setTrips(list) })
+      .catch((err) => { if (!ignore) setError(err.message) })
+
+    return () => { ignore = true }
   }, [version])
 
   // CASE: Error loading

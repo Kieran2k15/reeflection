@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { listDives, updateDive, type Dive, type DiveChanges } from './api'
 
 // A list of dives (all of them, or one trip's), with the checked dives and in-place name edits.
@@ -22,8 +22,13 @@ export function useDiveList(tripId = ''): {
   // React only re-renders when state is a new object, so every change makes a new Set
   const [selected, setSelected] = useState<Set<string>>(new Set())
 
+  // The trip the list is for now. A reload checks it's still the same trip before showing what it got
+  const currentTrip = useRef(tripId)
+
   // Load the dives again when going to a different trip
   useEffect(() => {
+
+    currentTrip.current = tripId
 
     setDives(null)
     setError('')
@@ -71,9 +76,10 @@ export function useDiveList(tripId = ''): {
   async function reload(): Promise<void> {
     setSelected(new Set())
     try {
-      setDives(await listDives(tripId))
+      const list = await listDives(tripId)
+      if (currentTrip.current === tripId) setDives(list)
     } catch (err) {
-      setError((err as Error).message)
+      if (currentTrip.current === tripId) setError((err as Error).message)
     }
   }
 

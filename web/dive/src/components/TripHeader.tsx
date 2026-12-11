@@ -18,12 +18,19 @@ export default function TripHeader({ tripId, readOnly, onLoaded }: {
   const [error, setError] = useState('')
 
   useEffect(() => {
+
+    // Set by the cleanup when the header goes (ex. another trip), so a slow answer can't report the old trip to the page
+    let ignore = false
+
     getTrip(tripId)
       .then((found) => {
+        if (ignore) return
         setTrip(found)
         onLoaded?.(found)
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => { if (!ignore) setError(err.message) })
+
+    return () => { ignore = true }
   }, [tripId, onLoaded])
 
   // Saves a new name, then shows it. An empty name is refused by the API, and InlineEdit shows that

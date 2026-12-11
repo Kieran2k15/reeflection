@@ -34,6 +34,22 @@ describe('TripMenu', () => {
     expect(screen.getByRole('option', { name: /Red Sea/ })).toHaveTextContent('2 dives')
   })
 
+  // Focus stays in the search box, so the list scrolls to the highlighted row itself
+  test('the arrow keys scroll the highlighted trip into view', async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element): void { scrolled.push(this.textContent ?? '') }
+    const { user } = renderMenu()
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(scrolled.at(-1)).toContain('Cozumel, Mexico')
+  })
+
+  // "Remove from trip" sits under the list, so the list claims it for screen readers
+  test('the list owns Remove from trip', () => {
+    renderMenu()
+    const remove = screen.getByRole('option', { name: 'Remove from trip' })
+    expect(screen.getByRole('listbox')).toHaveAttribute('aria-owns', remove.id)
+  })
+
   test('focuses the search box when it opens', () => {
     renderMenu()
     expect(screen.getByRole('combobox')).toHaveFocus()

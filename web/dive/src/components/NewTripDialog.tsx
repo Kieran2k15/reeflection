@@ -70,7 +70,8 @@ export default function NewTripDialog({ open, onClose, onCreated }: {
         await batchUpdateDives([...chosen], { trip_id: trip.id })
       }
 
-      onCreated((await getTrip(trip.id)) ?? trip)
+      // Best-effort: the trip and its dives are saved by now, so a failed read shows the trip as created (the page reloads its list)
+      onCreated((await getTrip(trip.id).catch(() => null)) ?? trip)
     } catch (err) {
       setError(`Couldn't add the trip: ${(err as Error).message}`)
     } finally {

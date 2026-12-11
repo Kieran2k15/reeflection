@@ -154,6 +154,17 @@ describe('NewTripDialog', () => {
     expect(screen.getByRole('button', { name: 'Add trip' })).toBeEnabled()
   })
 
+  // The trip and its dives are saved, so a failed read back still shows the trip as created
+  test('a failed read back still reports the new trip', async () => {
+    vi.mocked(getTrip).mockRejectedValueOnce(new Error('server down'))
+    const { user, onCreated } = await renderDialog()
+    await user.type(screen.getByLabelText('Trip name'), 'Bonaire')
+    await user.click(screen.getByText('Dive 1'))
+    await user.click(screen.getByRole('button', { name: 'Add trip' }))
+    expect(onCreated).toHaveBeenCalledWith(BONAIRE)
+    expect(screen.queryByText(/Couldn't add the trip/)).not.toBeInTheDocument()
+  })
+
   // Adding the dives failed after the trip was made: trying again mustn't make a second trip
   test('trying again after a failure reuses the trip', async () => {
     vi.mocked(batchUpdateDives).mockRejectedValueOnce(new Error('server down'))

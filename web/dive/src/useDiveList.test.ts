@@ -36,6 +36,28 @@ describe('useDiveList', () => {
     expect(result.current.error).toBe('server down')
   })
 
+  // A move on trip A's page, then going to trip B before A's reload answers: B's dives stay
+  test("a slow reload for the trip before does not replace the next trip's dives", async () => {
+    let finishReload: (dives: ReturnType<typeof makeDive>[]) => void = () => {}
+    vi.mocked(listDives)
+      .mockResolvedValueOnce([makeDive({ id: 'a1' })])
+      .mockReturnValueOnce(new Promise((resolve) => { finishReload = resolve }))
+      .mockResolvedValueOnce([makeDive({ id: 'b1' })])
+    const { result, rerender } = renderHook(({ tripId }) => useDiveList(tripId), { initialProps: { tripId: 't-a' } })
+    await waitFor(() => expect(result.current.dives?.[0]?.id).toBe('a1'))
+
+    let reloading: Promise<void> = Promise.resolve()
+    act(() => { reloading = result.current.reload() })
+    rerender({ tripId: 't-b' })
+    await waitFor(() => expect(result.current.dives?.[0]?.id).toBe('b1'))
+
+    await act(async () => {
+      finishReload([makeDive({ id: 'a2' })])
+      await reloading
+    })
+    expect(result.current.dives?.map((dive) => dive.id)).toEqual(['b1'])
+  })
+
   test("a trip's list asks for that trip's dives", async () => {
     vi.mocked(listDives).mockResolvedValue([])
     renderHook(() => useDiveList('t-sipadan'))
