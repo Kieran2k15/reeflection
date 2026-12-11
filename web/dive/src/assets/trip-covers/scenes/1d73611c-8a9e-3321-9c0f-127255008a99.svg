@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- Coral and a small fish -->
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <path d="M70 92V74m0 10-10-10m10 4 10-12M100 92V64m0 14-12-12m12 4 12-14m-12 26 10-6" stroke="#ef476f" stroke-width="6" stroke-linecap="round" fill="none" />
+  <path d="M130 92V80m0 6 8-10" stroke="#ff9f1c" stroke-width="6" stroke-linecap="round" fill="none" />
+  <path d="M120 36c6-7 16-7 22 0-6 7-16 7-22 0Z" fill="#ffd166" />
+  <path d="M120 36l-7-5v10Z" fill="#ffd166" />
+</svg>

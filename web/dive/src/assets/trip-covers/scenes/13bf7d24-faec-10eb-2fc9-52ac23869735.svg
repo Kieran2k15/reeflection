@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A frogfish sitting on a sponge, its lure out over its big upturned mouth -->
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <path d="M58 92c-4-16 6-28 42-30 36 2 46 14 42 30Z" fill="#7b5ea7" />
+  <g fill="#5a4380"><ellipse cx="74" cy="80" rx="3" ry="2" /><ellipse cx="90" cy="86" rx="2.5" ry="1.6" /><ellipse cx="122" cy="78" rx="3" ry="2" /><ellipse cx="132" cy="86" rx="2.2" ry="1.4" /></g>
+  <path d="M80 66c-6-10-2-22 8-28 4-6 12-6 16-2 6-4 14-2 18 4 6 4 9 10 8 16 0 6-4 10-10 12-12 3-28 2-40-2Z" fill="#ffb703" />
+  <g fill="#ffb703"><circle cx="86" cy="39" r="3" /><circle cx="100" cy="34" r="3" /><circle cx="78" cy="50" r="3" /><circle cx="80" cy="62" r="2.6" /><circle cx="128" cy="46" r="2.4" /></g>
+  <g fill="#fb8500"><circle cx="92" cy="48" r="3" /><circle cx="102" cy="56" r="2.2" /><circle cx="88" cy="60" r="2" /><circle cx="108" cy="44" r="1.8" /></g>
+  <path d="M96 66l-5 8 9-2ZM112 66l-1 8 6-6Z" fill="#fb8500" />
+  <path d="M117 56c5 2 10 1 13-4" stroke="#8a4b00" stroke-width="2" fill="none" stroke-linecap="round" />
+  <path d="M114 38c2-6 8-10 14-12" stroke="#8a4b00" stroke-width="1.2" fill="none" stroke-linecap="round" />
+  <circle cx="129" cy="25.5" r="2.4" fill="#ef476f" />
+  <circle cx="117" cy="45" r="2.6" fill="#fff" /><circle cx="117.6" cy="45" r="1.5" fill="#073b4c" />
+</svg>

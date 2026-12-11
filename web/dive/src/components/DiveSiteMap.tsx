@@ -110,7 +110,8 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
         disableDefaultUI
         zoomControl
       >
-        <FitToPoints points={singleDive ? points.map((p) => p.position) : located.map((d) => divePosition(d)!)} />
+        {/* Zooms to fit the pins, then groups them for that zoom */}
+        <FitToPoints points={singleDive ? points.map((p) => p.position) : located.map((d) => divePosition(d)!)} onFitted={setZoom} />
 
         {/* Single dive: entry (green) and exit (red) */}
         {singleDive && points.map((point) => (
@@ -152,10 +153,18 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
   )
 }
 
-// Adjusts the zoom of the map to fit every point (dive sites, or a dive's entry and exit)
-function FitToPoints({ points }: { points: { lat: number; lng: number }[] }): null {
+// Adjusts the zoom of the map to fit every point (dive sites, or a dive's entry and exit), and again whenever they change.
+// onFitted gets the zoom it ended up at, so the pins can be grouped for it. Exported for tests
+export function FitToPoints({ points, onFitted }: {
+  points: { lat: number; lng: number }[]
+  onFitted: (zoom: number) => void
+}): null {
 
   const map = useMap()
+
+  // The points as text, so a change is noticed even when the count stays the same,
+  // ex. a trip with one dive (its entry and exit) gets a second dive (two sites)
+  const pointsKey = points.map((point) => `${point.lat},${point.lng}`).join(' ')
 
   useEffect(() => {
 
@@ -170,12 +179,22 @@ function FitToPoints({ points }: { points: { lat: number; lng: number }[] }): nu
     if (north - south < 0.05 && east - west < 0.05) {
       map.setCenter({ lat: (north + south) / 2, lng: (east + west) / 2 })
       map.setZoom(SITE_ZOOM)
+      onFitted(SITE_ZOOM)
       return
     }
 
     map.fitBounds({ north, south, east, west }, 40)
 
-  }, [map, points.length])
+    // fitBounds picks the zoom itself, and only knows it once the map has settled ("idle")
+    const listener = map.addListener('idle', () => {
+      listener.remove()
+      const zoom = map.getZoom()
+      if (zoom !== undefined) onFitted(Math.round(zoom))
+    })
+
+    return () => listener.remove()
+
+  }, [map, pointsKey])
 
   return null
 }

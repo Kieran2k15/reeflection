@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A sea lion swimming, with bubbles -->
+  <path d="M50 58c-8-2-18-8-26-10 4 6 10 10 18 13ZM50 60c-8 2-18 8-24 14 8-2 16-6 22-9Z" fill="#5a4030" />
+  <path d="M44 60c16-14 56-20 86-18 8 0 14 2 18 0 6-4 14-6 20-2 6 4 6 10 0 12-6 2-14 2-20 2-26 8-74 14-104 6Z" fill="#6b4f3a" />
+  <path d="M60 64c24 4 56 2 84-4-26 8-60 10-84 4Z" fill="#8a6a50" />
+  <path d="M112 58c-4 10-12 18-22 22 10 0 22-8 30-18Z" fill="#5a4030" />
+  <circle cx="160" cy="46" r="2.2" fill="#1b1b1b" />
+  <circle cx="174" cy="50" r="1.6" fill="#1b1b1b" />
+  <path d="M168 53l12 3M168 54l10 6M167 52l13-1" stroke="#e8e0d0" stroke-width=".8" stroke-opacity=".8" />
+  <circle cx="182" cy="40" r="2.5" fill="none" stroke="#fff" stroke-opacity=".6" />
+  <circle cx="188" cy="30" r="3.5" fill="none" stroke="#fff" stroke-opacity=".6" />
+</svg>

@@ -3,6 +3,9 @@ package db
 import (
 	"context"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -22,6 +25,36 @@ func testURL(t *testing.T) string {
 func TestSchemaEmbedded(t *testing.T) {
 	if !strings.Contains(schema, "CREATE TABLE IF NOT EXISTS users") {
 		t.Fatal("schema is empty or missing the users table, check the //go:embed line in db.go")
+	}
+}
+
+// The built-in pictures in schema.sql are the drawings in the web app's scenes folder (named by ID),
+// so every picture can be drawn and every drawing can be picked
+func TestBuiltInPicturesMatchDrawings(t *testing.T) {
+
+	// The IDs in the INSERT INTO pictures (id) VALUES list
+	list := regexp.MustCompile(`(?s)INSERT INTO pictures \(id\) VALUES(.*?)ON CONFLICT`).FindStringSubmatch(schema)
+	if list == nil {
+		t.Fatal("no INSERT INTO pictures (id) VALUES ... in schema.sql")
+	}
+	var ids []string
+	for _, quoted := range regexp.MustCompile(`'([^']+)'`).FindAllStringSubmatch(list[1], -1) {
+		ids = append(ids, quoted[1])
+	}
+
+	files, err := filepath.Glob("../../../web/dive/src/assets/trip-covers/scenes/*.svg")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no drawings found: %v", err)
+	}
+	var drawings []string
+	for _, file := range files {
+		drawings = append(drawings, strings.TrimSuffix(filepath.Base(file), ".svg"))
+	}
+
+	slices.Sort(ids)
+	slices.Sort(drawings)
+	if !slices.Equal(ids, drawings) {
+		t.Errorf("schema.sql has %v\nthe scenes folder has %v", ids, drawings)
 	}
 }
 

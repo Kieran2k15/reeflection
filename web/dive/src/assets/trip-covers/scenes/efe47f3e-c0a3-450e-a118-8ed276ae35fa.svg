@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A school of bumphead parrotfish, big foreheads and beaks -->
+  <defs>
+    <g id="bumphead">
+      <path d="M-30 0-42-9v18Z" fill="#4f6d63" />
+      <path d="M-30 0c8-10 24-14 38-12 4-8 14-10 20-4 5 5 5 12 3 17-2 6-6 9-12 10-14 4-34 4-44-2-3-2-5-5-5-9Z" fill="#5d7a6e" />
+      <path d="M10-12c4-6 12-8 17-3 4 4 4 11 2 15-6-4-12-8-19-12Z" fill="#7f9e90" />
+      <path d="M29 4l5 2-5 3Z" fill="#ece6cf" />
+      <circle cx="17" cy="0" r="1.8" fill="#0d1b2a" />
+      <path d="M-14 4c8 4 20 4 30 0" stroke="#4f6d63" stroke-width="1.2" fill="none" />
+    </g>
+  </defs>
+  <use href="#bumphead" transform="translate(150 30) scale(.6)" opacity=".6" />
+  <use href="#bumphead" transform="translate(60 26) scale(.65)" opacity=".7" />
+  <use href="#bumphead" transform="translate(116 46) scale(.85)" />
+  <use href="#bumphead" transform="translate(60 64) scale(.9)" />
+  <use href="#bumphead" transform="translate(150 72) scale(.75)" opacity=".85" />
+</svg>

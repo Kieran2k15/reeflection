@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A jellyfish -->
+  <path d="M78 46c0-16 44-16 44 0Z" fill="#f7a8d8" fill-opacity=".9" />
+  <path d="M82 46c0 12 4 20 0 34M92 46c0 14 4 22 0 38M100 46c0 14-4 22 0 36M108 46c0 14 4 22 0 38M118 46c0 12-4 20 0 34" stroke="#f7a8d8" stroke-width="2" fill="none" stroke-linecap="round" />
+  <circle cx="146" cy="30" r="3" fill="none" stroke="#fff" stroke-opacity=".6" />
+</svg>

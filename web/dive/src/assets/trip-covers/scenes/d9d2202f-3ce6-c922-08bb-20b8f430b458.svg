@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A mandarinfish: blue with wavy orange stripes, over coral rubble -->
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <path d="M30 90c4-6 10-6 14 0M150 90c3-5 9-5 12 0M164 88c2-4 6-4 8 0" stroke="#c9b27c" stroke-width="3" fill="none" stroke-linecap="round" />
+  <path d="M64 54 46 42c2 8 2 16 0 26Z" fill="#ff7b00" />
+  <path d="M80 44c4-12 14-18 26-18l2 16Z" fill="#ff7b00" />
+  <path d="M80 44c4-12 14-18 26-18l2 16Z" fill="none" stroke="#1d4ed8" stroke-width="1.5" />
+  <path d="M84 66c8 8 24 10 40 6l-2-6Z" fill="#ff7b00" />
+  <path d="M62 56c8-14 30-18 52-14 14 2 24 8 28 14-4 6-14 12-28 14-22 4-44 0-52-14Z" fill="#2563eb" />
+  <g stroke="#ff8c1a" stroke-width="2.4" fill="none" stroke-linecap="round">
+    <path d="M70 52c4 4 8-2 12 2s6 6 10 2" /><path d="M72 60c6-2 8 4 14 2s8-6 12-2" /><path d="M96 46c4 4 8 0 12 4s8 2 10-2" />
+    <path d="M102 58c4-4 8 2 12-2s6-4 10 0" /><path d="M110 66c4-2 8 2 12 0" /><path d="M86 66c4 2 8-2 10 0" />
+  </g>
+  <path d="M126 48c4 4 6 10 2 16" stroke="#ff8c1a" stroke-width="2" fill="none" stroke-linecap="round" />
+  <path d="M118 60c-6 2-10 8-8 12 6-2 10-6 10-10Z" fill="#ff7b00" fill-opacity=".9" />
+  <circle cx="133" cy="51" r="3.4" fill="#ff7b00" /><circle cx="133.6" cy="51" r="1.8" fill="#073b4c" />
+  <path d="M140 57c1.5 1 2.5 1 3 0" stroke="#ff7b00" stroke-width="1.6" fill="none" stroke-linecap="round" />
+</svg>

@@ -84,6 +84,10 @@ const (
 		count(DISTINCT lower(trim(location))) FILTER (WHERE location LIKE '%,%')
 		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND location IS NOT NULL`
 
+	// Fetch trips with at least one counted dive
+	tripsQuery = `SELECT count(DISTINCT trip_id)
+		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND trip_id IS NOT NULL`
+
 	totalDecoDivesQuery = `SELECT count(*)
 		FROM dives d
 		WHERE d.user_id = $1 AND d.deleted_at IS NULL AND NOT d.exclude_from_stats
@@ -129,6 +133,15 @@ func (s *PostgresStore) GetSummary(ctx context.Context, userID string) (DiveSumm
 
 	if err != nil {
 		return DiveSummary{}, fmt.Errorf("places totals: %w", err)
+	}
+
+	// Trip count
+	err = s.pool.QueryRow(ctx,
+		tripsQuery,
+		userID).Scan(&summary.Trips)
+
+	if err != nil {
+		return DiveSummary{}, fmt.Errorf("trips total: %w", err)
 	}
 
 	// Dives by the computer's water setting

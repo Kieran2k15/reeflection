@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A thresher shark with its very long tail and big eye -->
+  <path d="M96 50C70 42 42 32 10 16c26 20 52 32 82 40Z" fill="#6c7a89" />
+  <path d="M96 55l-12 8 14-3Z" fill="#6c7a89" />
+  <path d="M92 53c20-10 52-12 72-6 8 2 14 5 16 8-6 4-16 6-26 7-24 3-48 0-62-9Z" fill="#6c7a89" />
+  <path d="M124 46l6-13 8 12Z" fill="#6c7a89" />
+  <path d="M146 59l-8 13 14-11Z" fill="#6c7a89" />
+  <path d="M104 58c18 4 40 5 60 2 6-1 12-3 16-5-6 4-16 6-26 7-20 2-38 0-50-4Z" fill="#dfe6ea" />
+  <path d="M150 50v6M154 49v7M158 49v7" stroke="#56636f" stroke-width="1" stroke-linecap="round" />
+  <circle cx="168" cy="51" r="3" fill="#fff" /><circle cx="168.6" cy="51" r="1.9" fill="#073b4c" />
+</svg>

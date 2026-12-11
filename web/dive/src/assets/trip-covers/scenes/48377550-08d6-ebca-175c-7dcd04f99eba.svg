@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A starfish and a shell on the sand -->
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <path d="M90 60l5 13 14 1-11 8 4 14-12-8-12 8 4-14-11-8 14-1Z" fill="#ef476f" transform="rotate(-10 90 78)" />
+  <path d="M130 90c0-10 6-16 12-16s12 6 12 16Z" fill="#fefae0" />
+  <path d="M142 74v16M136 77l2 13M148 77l-2 13" stroke="#e9c46a" stroke-width="1.5" />
+  <circle cx="60" cy="30" r="3" fill="none" stroke="#fff" stroke-opacity=".6" />
+</svg>

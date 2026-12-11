@@ -83,8 +83,8 @@ export default function InlineEdit({ value, label, placeholder, readOnly = false
   )
 }
 
-// Pencil outline, from Lucide's pencil icon (ISC licence)
-function PencilIcon(): ReactElement {
+// Pencil outline, from Lucide's pencil icon (ISC licence). Also used by TripPicker
+export function PencilIcon(): ReactElement {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />

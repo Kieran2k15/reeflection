@@ -1,0 +1,196 @@
+import { useState, type ReactElement } from 'react'
+import { Link } from 'react-router'
+import { type Dive, type DiveChanges, type DiveFlag } from '../api'
+import { formatDate, formatDepth, formatDuration, formatTemp, formatTime } from '../format'
+import InlineEdit from './InlineEdit'
+import FlagIcon from './FlagIcon'
+import NotesButton from './NotesButton'
+import { highlightNote, FLAG_RANK, worstFlag } from '../highlights'
+
+// The columns the table can be sorted by
+type SortKey = 'site' | 'date' | 'time' | 'depth' | 'duration' | 'temp' | 'flags'
+
+// Ascending or descending direction
+type SortDir = 'asc' | 'desc'
+
+// For each sortable column: its header text, the value it sorts by, and which way the first click sorts.
+// value returns null for "unknown" (e.g. no temperature in the file); those always go last
+const SORT_COLUMNS: Record<SortKey, {
+  label: string
+  num?: boolean // right-aligned number column
+  value: (d: Dive) => number | string | null
+  firstDir: SortDir
+}> = {
+  // By location, then site name. Dives without a location go last
+  site: { label: 'Location', value: (d) => d.location ? `${d.location} ${d.site_name ?? ''}`.toLowerCase() : null, firstDir: 'asc' },
+  date: { label: 'Date', value: (d) => d.start_time_local, firstDir: 'desc' },
+  time: { label: 'Time', value: (d) => minutesPastMidnight(d.start_time_local), firstDir: 'asc' },
+  depth: { label: 'Max depth', num: true, value: (d) => d.max_depth_m, firstDir: 'desc' },
+  duration: { label: 'Duration', num: true, value: (d) => d.duration_seconds, firstDir: 'desc' },
+  temp: { label: 'Min temp', num: true, value: (d) => d.min_temp_c, firstDir: 'asc' },
+  // Worst flag first, dives without any last
+  flags: { label: 'Flags', value: (d) => { const worst = worstFlag(d.flags); return worst ? FLAG_RANK[worst.level] : null }, firstDir: 'desc' },
+}
+
+// The dives table, shared by the Dives page and a trip's page: sortable columns, names editable in place,
+// and a checkbox per row (the page decides what to do with the checked dives)
+export default function DiveTable({ dives, selected, readOnly, onToggleOne, onToggleAll, onSaveName, tripNames }: {
+  dives: Dive[]
+  selected: Set<string>
+  readOnly: boolean
+  onToggleOne: (id: string) => void
+  onToggleAll: () => void
+  onSaveName: (dive: Dive, changes: DiveChanges) => Promise<void>
+  tripNames?: Map<string, string> // By trip ID, to link each dive's trip under its site. Left out on a trip's own page
+}): ReactElement {
+
+  // Which column the table is sorted by. Newest first to start with, the order the API sends
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'date', dir: 'desc' })
+
+  // Handle header click: sort/reorder based on key
+  function sortBy(key: SortKey): void {
+    setSort((current) => current.key === key
+      // Same key, just flip the direction
+      ? { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+      // Different key, update what we're sorting with
+      : { key, dir: SORT_COLUMNS[key].firstDir })
+  }
+
+  const allSelected = selected.size === dives.length
+  const someSelected = selected.size > 0 && !allSelected
+
+  // The rows in the chosen order
+  const sortedDives = sortDives(dives, sort.key, sort.dir)
+
+  return (
+    <div className="table-wrap">
+      <table className="table">
+        <thead>
+          <tr>
+            {/* Dive column headers */}
+            {(Object.keys(SORT_COLUMNS) as SortKey[]).map((key) => {
+              const active = sort.key === key
+              return (
+                <th
+                  key={key}
+                  className={SORT_COLUMNS[key].num ? 'num' : undefined}
+                  // Tells screen readers which column is sorted, and which way
+                  aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                >
+                  <button className="sort-button" onClick={() => sortBy(key)}>
+                    {SORT_COLUMNS[key].label}
+                    {/* Always there (empty when not sorted), so the header text doesn't shift when it appears */}
+                    <span className="sort-arrow" aria-hidden="true">{active ? (sort.dir === 'asc' ? '↑' : '↓') : ''}</span>
+                  </button>
+                </th>
+              )
+            })}
+            {/* Dive selection column, for deleting or adding to a trip. Hidden for read-only sessions */}
+            {!readOnly && (
+              <th className="row-select">
+                <input
+                  type="checkbox"
+                  aria-label="Select all dives"
+                  title="Select all"
+                  checked={allSelected}
+                  ref={(el) => { if (el) el.indeterminate = someSelected }}
+                  onChange={onToggleAll}
+                />
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {/* Dive content rows */}
+          {sortedDives.map((d) => (
+            <tr key={d.id} className={selected.has(d.id) ? 'selected' : undefined}>
+              {/* Link to individual dive page: where it was, with the site's name under it. Both editable in place */}
+              <td className="site-cell">
+                <InlineEdit value={d.location} label="Edit location" placeholder="ex. Cozumel, Mexico" readOnly={readOnly}
+                  onSave={(value) => onSaveName(d, { location: value })}>
+                  <Link to={`/dives/${d.id}`} className={d.location ? undefined : 'unnamed'}>{d.location ?? 'Unknown location'}</Link>
+                </InlineEdit>
+                {d.dive_notes && <NotesButton notes={d.dive_notes} />}
+                {(d.site_name || !readOnly) && (
+                  <div className="cell-sub">
+                    <InlineEdit value={d.site_name} label="Edit site" placeholder="ex. Palancar Reef" readOnly={readOnly}
+                      onSave={(value) => onSaveName(d, { site_name: value })}>
+                      {d.site_name ?? <span className="unnamed">Add site name</span>}
+                    </InlineEdit>
+                  </div>
+                )}
+                {d.trip_id && tripNames?.has(d.trip_id) && (
+                  <div className="cell-sub">
+                    <Link to={`/trips/${d.trip_id}`}>{tripNames.get(d.trip_id)}</Link>
+                  </div>
+                )}
+              </td>
+              <td>{formatDate(d.start_time_local)}</td>
+              <td>{formatTime(d.start_time_local)}</td>
+              <td className="num">{formatDepth(d.max_depth_m)}</td>
+              <td className="num">{formatDuration(d.duration_seconds)}</td>
+              <td className="num">{formatTemp(d.min_temp_c)}</td>
+              <FlagsCell flags={d.flags} />
+              {!readOnly && (
+                <td className="row-select">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select dive on ${formatDate(d.start_time_local)} at ${formatTime(d.start_time_local)}`}
+                    checked={selected.has(d.id)}
+                    onChange={() => onToggleOne(d.id)}
+                  />
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// Minutes since midnight in the browser's time zone, e.g. 10:28 AM = 628. For sorting by time of day
+function minutesPastMidnight(iso: string): number {
+  const t = new Date(iso)
+  return t.getHours() * 60 + t.getMinutes()
+}
+
+// A sorted copy of dives
+function sortDives(dives: Dive[], key: SortKey, dir: SortDir): Dive[] {
+
+  const value = SORT_COLUMNS[key].value
+
+  return [...dives].sort((a, b) => {
+
+    const va = value(a)
+    const vb = value(b)
+
+    if (va === null || vb === null) {
+      return va === vb ? 0 : va === null ? 1 : -1
+    }
+
+    const order = va < vb ? -1 : va > vb ? 1 : 0
+    
+    return dir === 'asc' ? order : -order
+  })
+}
+
+// One badge per kind of flag, at that kind's worst level, worst first (ex. a red ascent, then a short stop).
+// Hovering a badge gives its label
+function FlagsCell({ flags = [] }: { flags?: DiveFlag[] }): ReactElement {
+
+  const worstByKind = new Map<DiveFlag['kind'], DiveFlag>()
+  for (const flag of flags) {
+    const seen = worstByKind.get(flag.kind)
+    if (!seen || FLAG_RANK[flag.level] > FLAG_RANK[seen.level]) worstByKind.set(flag.kind, flag)
+  }
+  const badges = [...worstByKind.values()].sort((a, b) => FLAG_RANK[b.level] - FLAG_RANK[a.level])
+
+  return (
+    <td className="flags-cell">
+      {badges.map((flag) => (
+        <FlagIcon key={flag.kind} kind={flag.kind} level={flag.level} title={highlightNote(flag)} />
+      ))}
+    </td>
+  )
+}

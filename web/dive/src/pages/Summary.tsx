@@ -4,6 +4,7 @@ import { getSummary, listDives, type Dive, type MonthCount, type User } from '..
 import LatestDivePanel from '../components/LatestDivePanel'
 import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
 import DivesByMonthChart from '../components/DivesByMonthChart'
+import RecentTrips from '../components/RecentTrips'
 import { formatDate, formatDepth, formatDuration, firstName } from '../format'
 
 // Recent dive list cap
@@ -80,7 +81,7 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
         {/* The latest dive */}
         <LatestDivePanel />
 
-        {/* Right-hand column: dives per month, then recent dives */}
+        {/* Right-hand column: dives per month, recent trips, then recent dives */}
         <div className="summary-side">
 
           {/* Dives per month, last 12 months */}
@@ -92,6 +93,9 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
               <DivesByMonthChart months={months} />
             </section>
           )}
+
+          {/* Recent trips, loaded by the panel itself. Hidden when there are none */}
+          <RecentTrips />
 
           {/* List of recent dives*/}
           <section className="panel">

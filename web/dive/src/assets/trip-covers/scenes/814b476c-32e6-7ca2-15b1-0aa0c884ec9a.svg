@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A splendid toadfish, found only in Cozumel, looking out from its hole under a rock -->
+  <defs><clipPath id="head"><ellipse cx="100" cy="64" rx="34" ry="24" /></clipPath></defs>
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <path d="M30 90c-4-30 10-56 34-62 12-8 28-8 40-4 14-4 30 0 40 10 16 8 24 30 22 56Z" fill="#8d7b68" />
+  <ellipse cx="100" cy="66" rx="50" ry="26" fill="#151827" />
+  <path d="M126 82c12-4 24 0 30 8-8 4-22 4-30-2Z" fill="#ffc93c" />
+  <path d="M131.5 58.4L147.0 51.4L129.9 53.9ZM132.7 64.8L149.9 61.4L132.4 60.0ZM131.4 71.1L148.9 71.7L132.4 66.4ZM127.7 76.9L144.1 81.3L129.9 72.7ZM121.8 81.7L133.8 87.9L125.1 78.3ZM114.2 85.2L123.5 93.8L118.4 82.8ZM105.6 86.9L111.4 97.4L110.2 85.8ZM96.5 86.9L98.4 98.4L101.3 87.1ZM87.6 85.2L85.5 96.7L92.2 86.7ZM79.8 81.8L73.7 92.5L83.7 84.4ZM73.5 77.0L64.0 86.1L76.5 80.6ZM69.2 71.2L54.3 79.0L71.2 75.6ZM67.3 64.8L50.5 69.1L68.0 69.6ZM68.0 58.4L50.5 58.9L67.3 63.2Z" fill="#a397cf" />
+  <ellipse cx="100" cy="64" rx="34" ry="24" fill="#2f3361" />
+  <path d="M58 44.0c7-2 13 2 20 0s13 2 20 0 13-2 20 0 13 2 20 0M58 49.0c7-2 13 2 20 0s13 2 20 0 13-2 20 0 13 2 20 0M58 54.0c7-2 13 2 20 0s13 2 20 0 13-2 20 0 13 2 20 0M58 59.0c7-2 13 2 20 0s13 2 20 0 13-2 20 0 13 2 20 0M58 64.0c7-2 13 2 20 0s13 2 20 0 13-2 20 0 13 2 20 0M58 69.0c7-2 13 2 20 0s13 2 20 0 13-2 20 0 13 2 20 0M58 74.0c7-2 13 2 20 0s13 2 20 0 13-2 20 0 13 2 20 0M58 79.0c7-2 13 2 20 0s13 2 20 0 13-2 20 0 13 2 20 0M58 84.0c7-2 13 2 20 0s13 2 20 0 13-2 20 0 13 2 20 0" stroke="#dcd8ee" stroke-width="1.6" fill="none" clip-path="url(#head)" />
+  <path d="M74 77c10 6 42 6 52 0" stroke="#d9a877" stroke-width="1.8" fill="none" stroke-linecap="round" />
+  <circle cx="86" cy="58" r="5.4" fill="#1b1d33" /><circle cx="116" cy="60" r="5.4" fill="#1b1d33" />
+  <circle cx="86" cy="58" r="3.5" fill="#d9d6e8" /><circle cx="116" cy="60" r="3.5" fill="#d9d6e8" />
+  <circle cx="87" cy="57" r="1.2" fill="#fff" /><circle cx="117" cy="59" r="1.2" fill="#fff" />
+</svg>

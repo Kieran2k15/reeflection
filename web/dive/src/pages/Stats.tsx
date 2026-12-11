@@ -62,10 +62,12 @@ export default function Stats({ user }: { user: User }) {
     {
       title: 'Totals',
       stats: [
-        { label: 'dives', icon: 'logbook', value: summary.total_dives },
+        // Totals with a page of their own link to it, like the records link to their dives
+        { label: 'dives', icon: 'logbook', value: <Link to="/dives">{summary.total_dives}</Link> },
         { label: 'in the last 12 months', icon: 'calendar', value: summary.total_year_dives },
         { label: 'time underwater', icon: 'clock', value: steppedDuration(summary.total_seconds) },
         { label: 'places', icon: 'globe', value: places(summary) },
+        { label: summary.trips === 1 ? 'trip' : 'trips', icon: 'luggage', value: <Link to="/trips">{summary.trips}</Link> },
         { label: 'average max depth', icon: 'averageDepth', value: formatDepth(summary.average_max_depth_m) },
         { label: 'average dive duration', icon: 'clock', value: steppedDuration(summary.average_duration_s) },
       ],
@@ -113,7 +115,6 @@ export default function Stats({ user }: { user: User }) {
     <>
       <div className="page-head">
         <h1>Dive stats</h1>
-        <p className="muted">Dives excluded from stats aren't counted.</p>
       </div>
 
       <div className="stat-sections">

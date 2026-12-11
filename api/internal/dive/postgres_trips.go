@@ -15,7 +15,13 @@ func scanTrip(row pgx.Row, trip *Trip) error {
 
 	// Postgres gives NULL dates for a trip with no dives
 	var firstDive, lastDive *time.Time
-	if err := row.Scan(&trip.ID, &trip.Name, &firstDive, &lastDive, &trip.DiveCount); err != nil {
+	if err := row.Scan(
+		&trip.ID,
+		&trip.Name,
+		&trip.CoverID,
+		&firstDive,
+		&lastDive,
+		&trip.DiveCount); err != nil {
 		return err
 	}
 
@@ -34,7 +40,7 @@ func scanTrip(row pgx.Row, trip *Trip) error {
 // Trips with no dives yet come first, newest made first
 func (s *PostgresStore) GetTrips(ctx context.Context, userID string) ([]Trip, error) {
 
-	query := `SELECT t.id, t.name, min(d.start_time_local), max(d.start_time_local), count(d.id)
+	query := `SELECT t.id, t.name, t.cover_id, min(d.start_time_local), max(d.start_time_local), count(d.id)
 	          FROM trips t
 	          LEFT JOIN dives d ON d.trip_id = t.id AND d.deleted_at IS NULL
 	          WHERE t.user_id = $1
@@ -75,7 +81,7 @@ func (s *PostgresStore) GetTrip(ctx context.Context, userID, tripID string) (Tri
 
 	var trip Trip
 
-	query := `SELECT t.id, t.name, min(d.start_time_local), max(d.start_time_local), count(d.id)
+	query := `SELECT t.id, t.name, t.cover_id, min(d.start_time_local), max(d.start_time_local), count(d.id)
 	          FROM trips t
 	          LEFT JOIN dives d ON d.trip_id = t.id AND d.deleted_at IS NULL
 	          WHERE t.id = $1 AND t.user_id = $2
@@ -96,11 +102,27 @@ func (s *PostgresStore) GetTrip(ctx context.Context, userID, tripID string) (Tri
 	return trip, nil
 }
 
-func (s *PostgresStore) UpdateTrip(ctx context.Context, userID string, trip Trip) error {
+// Update a trip with any included changes (name, cover, etc.)
+func (s *PostgresStore) UpdateTrip(ctx context.Context, userID, tripID string, changes TripChanges) error {
 
-	query := `UPDATE trips SET name = $1 WHERE id = $2 AND user_id = $3`
+	if changes.CoverID != nil && *changes.CoverID != "" {
 
-	tag, err := s.pool.Exec(ctx, query, trip.Name, trip.ID, userID)
+		usable, err := s.canUsePicture(ctx, userID, *changes.CoverID)
+		if err != nil {
+			return err
+		}
+
+		if !usable {
+			return ErrPictureNotFound
+		}
+	}
+
+	query := `UPDATE trips
+	          SET name = coalesce($1, name),
+	              cover_id = CASE WHEN $2::text IS NULL THEN cover_id ELSE nullif($2::text, '')::uuid END
+	          WHERE id = $3 AND user_id = $4`
+
+	tag, err := s.pool.Exec(ctx, query, changes.Name, changes.CoverID, tripID, userID)
 
 	// No such trip, or the ID isn't even a valid UUID (Postgres error 22P02)
 	var pgErr *pgconn.PgError

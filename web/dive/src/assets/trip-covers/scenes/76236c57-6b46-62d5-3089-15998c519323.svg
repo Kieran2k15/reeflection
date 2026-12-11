@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A nudibranch on a rock -->
+  <path d="M40 100c10-26 110-28 130 0Z" fill="#6c757d" />
+  <g transform="translate(-50 -32) scale(1.5)">
+    <path d="M76 72c4-10 44-10 48 0Z" fill="#7b2cbf" />
+    <path d="M76 72c10 2 38 2 48 0" stroke="#ffd166" stroke-width="2" fill="none" />
+    <path d="M118 64l4-8M112 63l2-9" stroke="#7b2cbf" stroke-width="2.5" stroke-linecap="round" />
+    <path d="M82 66c-2-6 0-10 4-8M88 64c0-6 4-8 6-4M94 63c2-6 6-6 6-2" stroke="#ffb703" stroke-width="2" fill="none" stroke-linecap="round" />
+  </g>
+</svg>

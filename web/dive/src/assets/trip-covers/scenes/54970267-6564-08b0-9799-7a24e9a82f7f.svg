@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- An ocean sunfish (mola mola) -->
+  <ellipse cx="100" cy="50" rx="26" ry="24" fill="#adb5bd" />
+  <path d="M96 28 92 8l12 20ZM96 72l-4 20 12-20Z" fill="#adb5bd" />
+  <path d="M74 38c-6 6-6 18 0 24" stroke="#adb5bd" stroke-width="6" fill="none" stroke-linecap="round" />
+  <circle cx="116" cy="44" r="3" fill="#fff" />
+  <circle cx="116" cy="44" r="1.5" fill="#073b4c" />
+  <path d="M124 54c-2 2-4 2-6 1" stroke="#6c757d" stroke-width="1.5" fill="none" />
+  <path d="M90 44c4 6 4 14 0 20" stroke="#ced4da" stroke-width="2" fill="none" />
+</svg>

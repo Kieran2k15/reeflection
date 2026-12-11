@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A spiny lobster walking on the sand, long antennae forward -->
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <path d="M146 64c14-10 26-24 40-46M148 66c16-6 30-16 46-32" stroke="#c8553d" stroke-width="2" fill="none" stroke-linecap="round" />
+  <path d="M118 80l-4 8M126 80l-2 8M134 80v8M142 78l2 8M110 80l-6 7" stroke="#a63e2a" stroke-width="2" stroke-linecap="round" />
+  <path d="M68 74l-10-6 2 8-2 8 10-4Z" fill="#a63e2a" />
+  <rect x="68" y="68" width="12" height="13" rx="4" fill="#c8553d" />
+  <rect x="78" y="67" width="12" height="14" rx="4" fill="#c8553d" />
+  <rect x="88" y="66" width="12" height="15" rx="4" fill="#c8553d" />
+  <rect x="98" y="65" width="12" height="16" rx="4" fill="#c8553d" />
+  <path d="M106 72c0-10 14-14 30-12 10 2 16 6 16 12 0 6-6 10-16 10-16 0-30-2-30-10Z" fill="#c8553d" />
+  <g fill="#f2a65a"><circle cx="74" cy="72" r="1.5" /><circle cx="84" cy="71" r="1.5" /><circle cx="94" cy="70" r="1.5" /><circle cx="104" cy="69" r="1.5" />
+  <circle cx="118" cy="66" r="1.6" /><circle cx="128" cy="64" r="1.6" /><circle cx="138" cy="66" r="1.6" /><circle cx="126" cy="72" r="1.6" /></g>
+  <circle cx="148" cy="64" r="2" fill="#1b1b1b" />
+</svg>
