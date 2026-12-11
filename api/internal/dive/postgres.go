@@ -15,6 +15,9 @@ var ErrDiveNotFound = errors.New("dive not found")
 // Returned by DiveStore.GetTrip when the user has no trip with that ID
 var ErrTripNotFound = errors.New("trip not found")
 
+// Returned by DiveStore.UpdateTrip when the cover isn't a built-in drawing or one of the user's own pictures
+var ErrPictureNotFound = errors.New("picture not found")
+
 // Columns returned for a dive, shared by the list and single dive queries
 const diveColumns = `id, start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, max_depth_m, min_temp_c, format, filename, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location, dive_notes, exclude_from_stats, water_type, water_density, surface_interval_seconds, trip_id`
 

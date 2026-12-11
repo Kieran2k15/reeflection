@@ -25,12 +25,32 @@ type fakeStore struct {
 
 	reflections map[string]Reflection // AI reflections, by dive ID (reflection_test.go)
 
-	trips []fakeTrip
+	trips    []fakeTrip
+	pictures []fakePicture
 }
 
 type fakeTrip struct {
 	userID string
 	Trip
+}
+
+// A picture a trip can have as its cover. userID is empty for the built-in drawings
+type fakePicture struct {
+	userID string
+	Picture
+}
+
+// The built-in drawings first, then the user's own, like PostgresStore.GetPictures
+func (f *fakeStore) GetPictures(ctx context.Context, userID string) ([]Picture, error) {
+	pictures := []Picture{}
+	for _, builtIn := range []bool{true, false} {
+		for _, fp := range f.pictures {
+			if (fp.userID == "") == builtIn && (fp.userID == "" || fp.userID == userID) {
+				pictures = append(pictures, fp.Picture)
+			}
+		}
+	}
+	return pictures, nil
 }
 
 type fakeDive struct {
@@ -114,18 +134,32 @@ func (f *fakeStore) CreateTrip(ctx context.Context, userID, name string) (Trip, 
 	return trip, nil
 }
 
-// Fields not sent stay as they are, an empty cover goes back to the default (nil), like PostgresStore.UpdateTrip
+// Fields not sent stay as they are, an empty cover goes back to the default (nil), like PostgresStore.UpdateTrip.
+// A cover must be a built-in drawing or one of the user's own pictures
 func (f *fakeStore) UpdateTrip(ctx context.Context, userID, tripID string, changes TripChanges) error {
+
+	var cover *Picture
+	if changes.CoverID != nil && *changes.CoverID != "" {
+		for _, fp := range f.pictures {
+			if fp.ID == *changes.CoverID && (fp.userID == "" || fp.userID == userID) {
+				cover = &fp.Picture
+			}
+		}
+		if cover == nil {
+			return ErrPictureNotFound
+		}
+	}
+
 	for tripIndex, ft := range f.trips {
 		if ft.userID == userID && ft.ID == tripID {
 			if changes.Name != nil {
 				f.trips[tripIndex].Name = *changes.Name
 			}
-			if changes.Cover != nil && *changes.Cover == "" {
-				f.trips[tripIndex].Cover = nil
-			} else if changes.Cover != nil {
-				cover := *changes.Cover
-				f.trips[tripIndex].Cover = &cover
+			if changes.CoverID != nil {
+				f.trips[tripIndex].CoverID = nil
+			}
+			if cover != nil {
+				f.trips[tripIndex].CoverID = &cover.ID
 			}
 			return nil
 		}

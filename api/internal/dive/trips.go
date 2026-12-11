@@ -18,9 +18,9 @@ import (
 var tripNameError = fmt.Sprintf("a trip needs a name of at most %d characters", maxDiveNameLength)
 
 type Trip struct {
-	Name  string  `json:"name"`
-	ID    string  `json:"id"`
-	Cover *string `json:"cover"`
+	Name    string  `json:"name"`
+	ID      string  `json:"id"`
+	CoverID *string `json:"cover_id"`
 
 	// Generated on read, not stored in DB
 	FirstDive *LocalTime `json:"first_dive"`
@@ -28,29 +28,29 @@ type Trip struct {
 	DiveCount int        `json:"dive_count"`
 }
 
-// The settings a user can change on a trip
+// The settings a user can change on a trip.
 type TripChanges struct {
-	Name  *string `json:"name"`
-	Cover *string `json:"cover"`
+	Name    *string `json:"name"`
+	CoverID *string `json:"cover_id"`
 }
 
-// Cover picture names
-var coverName = regexp.MustCompile(`^[a-z0-9-]{0,40}$`)
+// A picture ID
+var coverID = regexp.MustCompile(`^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$`)
 
 // Sanitize the changes a user sent
 func checkTripChanges(changes *TripChanges) string {
 
 	// Reject requests with nothing sent
-	if changes.Name == nil && changes.Cover == nil {
-		return "send at least one of name, cover"
+	if changes.Name == nil && changes.CoverID == nil {
+		return "send at least one of name, cover_id"
 	}
 
 	if changes.Name != nil && !cleanTripName(changes.Name) {
 		return tripNameError
 	}
 
-	if changes.Cover != nil && !coverName.MatchString(*changes.Cover) {
-		return "a cover is a picture's name, ex. manta, or empty for the default"
+	if changes.CoverID != nil && !coverID.MatchString(*changes.CoverID) {
+		return "cover_id is a picture's ID, or empty"
 	}
 
 	return ""
@@ -144,6 +144,12 @@ func (h *Handler) updateTrip(c *gin.Context) {
 
 	if errors.Is(err, ErrTripNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "trip not found"})
+		return
+	}
+
+	// Another user's picture, or no such picture
+	if errors.Is(err, ErrPictureNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "picture not found"})
 		return
 	}
 

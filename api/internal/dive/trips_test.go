@@ -121,30 +121,65 @@ func TestUpdateTrip(t *testing.T) {
 	}
 }
 
-// Picking a trip's cover picture. Renaming keeps it, an empty cover goes back to the default,
-// and a cover that isn't a picture's name is rejected
+// Two built-in drawings and another user's photo, like the pictures table
+const (
+	testMantaID  = "1a2b3c4d-0000-4000-8000-000000000001"
+	testCrabID   = "1a2b3c4d-0000-4000-8000-000000000002"
+	testTheirsID = "1a2b3c4d-0000-4000-8000-000000000003"
+)
+
+func testPictures(store *fakeStore) {
+	store.pictures = []fakePicture{
+		{Picture: Picture{ID: testMantaID}},
+		{userID: "user-456", Picture: Picture{ID: testTheirsID}},
+		{Picture: Picture{ID: testCrabID}},
+	}
+}
+
+// The pictures to pick from are the built-in drawings, not other users' photos
+func TestGetPictures(t *testing.T) {
+	store, r := testServer(true)
+	testPictures(store)
+
+	var pictures []Picture
+	if code := testGet(t, r, "/dive/pictures", &pictures); code != http.StatusOK {
+		t.Fatalf("got %d, want 200", code)
+	}
+
+	var ids []string
+	for _, picture := range pictures {
+		ids = append(ids, picture.ID)
+	}
+	if strings.Join(ids, ",") != testMantaID+","+testCrabID {
+		t.Errorf("got %v, want manta and crab", ids)
+	}
+}
+
+// Picking a trip's cover picture by ID. Renaming keeps it, an empty cover goes back to the default,
+// and a cover that isn't an ID is rejected. Another user's picture or an unknown one is not found
 func TestTripCover(t *testing.T) {
-	_, r := testServer(true)
+	store, r := testServer(true)
+	testPictures(store)
 
 	var trip Trip
 	testPost(t, r, "/dive/trips", `{"name":"Raja Ampat"}`, &trip)
 	path := "/dive/trips/" + trip.ID
 
 	var got Trip
-	if testGet(t, r, path, &got); got.Cover != nil {
-		t.Fatalf("new trip: got cover %q, want null for the default", *got.Cover)
+	if testGet(t, r, path, &got); got.CoverID != nil {
+		t.Fatalf("new trip: got %+v, want no cover for the default", got)
 	}
 
-	if code := testPatch(r, path, `{"cover":"garden-eels"}`); code != http.StatusNoContent {
+	if code := testPatch(r, path, `{"cover_id":"`+testMantaID+`"}`); code != http.StatusNoContent {
 		t.Fatalf("pick cover: got %d, want 204", code)
 	}
-	if testGet(t, r, path, &got); got.Cover == nil || *got.Cover != "garden-eels" || got.Name != "Raja Ampat" {
+	if testGet(t, r, path, &got); got.CoverID == nil || *got.CoverID != testMantaID || got.Name != "Raja Ampat" {
 		t.Fatalf("after picking: got %+v", got)
 	}
 
 	// Renaming leaves the cover alone
 	testPatch(r, path, `{"name":"Misool"}`)
-	if testGet(t, r, path, &got); got.Cover == nil || *got.Cover != "garden-eels" {
+	if testGet(t, r, path, &got); got.CoverID == nil || *got.CoverID != testMantaID {
 		t.Errorf("after rename: got %+v", got)
 	}
 
@@ -152,11 +187,10 @@ func TestTripCover(t *testing.T) {
 		name, body string
 	}{
 		{"nothing sent", `{}`},
-		{"capitals", `{"cover":"Manta"}`},
-		{"a path", `{"cover":"../manta"}`},
-		{"a URL", `{"cover":"https://example.com/x.svg"}`},
-		{"too long", `{"cover":"` + strings.Repeat("a", 41) + `"}`},
-		{"not a string", `{"cover":7}`},
+		{"a name, not an ID", `{"cover_id":"manta"}`},
+		{"capitals", `{"cover_id":"` + strings.ToUpper(testCrabID) + `"}`},
+		{"a URL", `{"cover_id":"https://example.com/x.svg"}`},
+		{"not a string", `{"cover_id":7}`},
 	}
 
 	for _, tt := range badRequests {
@@ -167,14 +201,27 @@ func TestTripCover(t *testing.T) {
 		})
 	}
 
-	// Still the picked one after the bad requests, then empty goes back to the default
-	if testGet(t, r, path, &got); got.Cover == nil || *got.Cover != "garden-eels" {
+	notFound := map[string]string{
+		"another user's photo": testTheirsID,
+		"no such picture":      "1a2b3c4d-0000-4000-8000-000000000099",
+	}
+
+	for name, id := range notFound {
+		t.Run(name, func(t *testing.T) {
+			if code := testPatch(r, path, `{"cover_id":"`+id+`"}`); code != http.StatusNotFound {
+				t.Errorf("got %d, want 404", code)
+			}
+		})
+	}
+
+	// Still manta after the bad requests, then empty goes back to the default
+	if testGet(t, r, path, &got); got.CoverID == nil || *got.CoverID != testMantaID {
 		t.Errorf("after bad requests: got %+v", got)
 	}
-	if code := testPatch(r, path, `{"cover":""}`); code != http.StatusNoContent {
+	if code := testPatch(r, path, `{"cover_id":""}`); code != http.StatusNoContent {
 		t.Fatalf("default: got %d, want 204", code)
 	}
-	if testGet(t, r, path, &got); got.Cover != nil || got.Name != "Misool" {
+	if testGet(t, r, path, &got); got.CoverID != nil || got.Name != "Misool" {
 		t.Errorf("after default: got %+v", got)
 	}
 }

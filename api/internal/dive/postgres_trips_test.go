@@ -3,6 +3,7 @@ package dive
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -63,19 +64,66 @@ func TestPostgresCreateUpdateDeleteTrip(t *testing.T) {
 	}
 }
 
-// Picking a cover, keeping it through a rename, and going back to the default
+// Adds a photo to the pictures table for a user and returns its ID
+func testPostgresPicture(t *testing.T, s *PostgresStore, userID string) string {
+	var id string
+	if err := s.pool.QueryRow(context.Background(), "INSERT INTO pictures (user_id) VALUES ($1) RETURNING id", userID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// A built-in drawing from schema.sql (the manta)
+const testPostgresMantaID = "da26e91d-7be0-f7bb-b7c1-f06f8f5acd24"
+
+// The built-in drawings come first, then the user's own photos. Other users' photos aren't listed
+func TestPostgresPictures(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+	other := testPostgresUser(t, s)
+
+	mine := testPostgresPicture(t, s, owner)
+	theirs := testPostgresPicture(t, s, other)
+
+	pictures, err := s.GetPictures(ctx, owner)
+	if err != nil || len(pictures) < 2 {
+		t.Fatalf("got %d pictures, %v", len(pictures), err)
+	}
+
+	var ids []string
+	for _, picture := range pictures {
+		ids = append(ids, picture.ID)
+	}
+
+	// The drawings, ex. the manta, then the owner's photo last, and not the other user's
+	if !slices.Contains(ids, testPostgresMantaID) {
+		t.Errorf("got %v, want the drawings, ex. the manta", ids)
+	}
+	if ids[len(ids)-1] != mine {
+		t.Errorf("last: got %s, want the owner's photo %s", ids[len(ids)-1], mine)
+	}
+	if slices.Contains(ids, theirs) {
+		t.Errorf("listed the other user's photo")
+	}
+}
+
+// Picking a drawing or the user's own photo, keeping it through a rename, and going back to the default.
+// Another user's photo or an unknown ID is not found. Deleting a photo puts its trips back to the default
 func TestPostgresTripCover(t *testing.T) {
 	ctx := context.Background()
 	s := testPostgres(t)
 	owner := testPostgresUser(t, s)
+	other := testPostgresUser(t, s)
+
+	manta := testPostgresMantaID
 
 	trip, _ := s.CreateTrip(ctx, owner, "Raja Ampat")
-	if trip.Cover != nil {
-		t.Fatalf("new trip: got cover %q, want the default (nil)", *trip.Cover)
+	if trip.CoverID != nil {
+		t.Fatalf("new trip: got cover %q, want the default (nil)", *trip.CoverID)
 	}
 
-	manta := "manta"
-	if err := s.UpdateTrip(ctx, owner, trip.ID, TripChanges{Cover: &manta}); err != nil {
+	if err := s.UpdateTrip(ctx, owner, trip.ID, TripChanges{CoverID: &manta}); err != nil {
 		t.Fatalf("pick cover: %v", err)
 	}
 
@@ -85,22 +133,49 @@ func TestPostgresTripCover(t *testing.T) {
 		t.Fatalf("rename: %v", err)
 	}
 	got, err := s.GetTrip(ctx, owner, trip.ID)
-	if err != nil || got.Name != "Misool" || got.Cover == nil || *got.Cover != "manta" {
+	if err != nil || got.Name != "Misool" || got.CoverID == nil || *got.CoverID != manta {
 		t.Fatalf("after rename: got %+v, %v", got, err)
 	}
 
 	// The list has it too
 	trips, err := s.GetTrips(ctx, owner)
-	if err != nil || len(trips) != 1 || trips[0].Cover == nil || *trips[0].Cover != "manta" {
+	if err != nil || len(trips) != 1 || trips[0].CoverID == nil || *trips[0].CoverID != manta {
 		t.Fatalf("list: got %+v, %v", trips, err)
 	}
 
+	// Another user's photo, or no such picture
+	theirs := testPostgresPicture(t, s, other)
+	unknown := "00000000-0000-0000-0000-000000000000"
+	for _, id := range []string{theirs, unknown} {
+		if err := s.UpdateTrip(ctx, owner, trip.ID, TripChanges{CoverID: &id}); !errors.Is(err, ErrPictureNotFound) {
+			t.Errorf("cover %s: got %v, want ErrPictureNotFound", id, err)
+		}
+	}
+
+	// The owner's own photo. Deleting it puts the trip back to the default
+	mine := testPostgresPicture(t, s, owner)
+	if err := s.UpdateTrip(ctx, owner, trip.ID, TripChanges{CoverID: &mine}); err != nil {
+		t.Fatalf("own photo: %v", err)
+	}
+	if got, err := s.GetTrip(ctx, owner, trip.ID); err != nil || got.CoverID == nil || *got.CoverID != mine {
+		t.Fatalf("after own photo: got %+v, %v", got, err)
+	}
+	if _, err := s.pool.Exec(ctx, "DELETE FROM pictures WHERE id = $1", mine); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.GetTrip(ctx, owner, trip.ID); err != nil || got.CoverID != nil {
+		t.Fatalf("after deleting the photo: got %+v, %v", got, err)
+	}
+
 	// Empty goes back to the default
+	if err := s.UpdateTrip(ctx, owner, trip.ID, TripChanges{CoverID: &manta}); err != nil {
+		t.Fatal(err)
+	}
 	empty := ""
-	if err := s.UpdateTrip(ctx, owner, trip.ID, TripChanges{Cover: &empty}); err != nil {
+	if err := s.UpdateTrip(ctx, owner, trip.ID, TripChanges{CoverID: &empty}); err != nil {
 		t.Fatalf("default cover: %v", err)
 	}
-	if got, err := s.GetTrip(ctx, owner, trip.ID); err != nil || got.Cover != nil || got.Name != "Misool" {
+	if got, err := s.GetTrip(ctx, owner, trip.ID); err != nil || got.CoverID != nil || got.Name != "Misool" {
 		t.Fatalf("after default: got %+v, %v", got, err)
 	}
 }

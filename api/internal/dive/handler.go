@@ -64,6 +64,9 @@ type DiveStore interface {
 	CreateTrip(ctx context.Context, userID, name string) (Trip, error)
 	DeleteTrip(ctx context.Context, userID string, tripID string) error
 	UpdateTrip(ctx context.Context, userID, tripID string, changes TripChanges) error
+
+	// Pictures
+	GetPictures(ctx context.Context, userID string) ([]Picture, error)
 }
 
 type Handler struct {
@@ -114,6 +117,9 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.PATCH("/trips/:id", auth.RequireWritable(), h.updateTrip)
 	rg.DELETE("/trips/:id", auth.RequireWritable(), h.deleteTrip)
 	rg.GET("/trips/:id", h.getTrip)
+
+	// Pictures
+	rg.GET("/pictures", h.getPictures)
 
 	// Summary
 	rg.GET("/summary", h.getSummary)

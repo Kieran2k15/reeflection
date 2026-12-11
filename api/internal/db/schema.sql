@@ -114,12 +114,72 @@ CREATE TABLE IF NOT EXISTS dive_reflections (
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS pictures (
+    id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     uuid        REFERENCES users (id) ON DELETE CASCADE,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- The built-in drawings
+INSERT INTO pictures (id) VALUES
+    ('039e5b01-1480-8294-d62a-3f7bfc411aff'),
+    ('10639508-8e7c-680a-178b-1b1a174f7719'),
+    ('13bf7d24-faec-10eb-2fc9-52ac23869735'),
+    ('16111976-bb11-694f-d8b8-41cc6455b7f3'),
+    ('199d920c-2f80-90ce-2c1f-874293b86159'),
+    ('19bc3c90-be31-9e37-edc7-ed6173450566'),
+    ('1a87f34f-97bd-3fd7-1ff0-8f24be454401'),
+    ('1aab0841-00b4-b6ab-00e9-52b3c624e39c'),
+    ('1d73611c-8a9e-3321-9c0f-127255008a99'),
+    ('2ad0e255-e87c-6708-e94c-bc5f6e36f5df'),
+    ('2ffcd02a-1b6c-c67e-70db-8a0c67e8a896'),
+    ('33caae43-9f3a-c29b-9b97-48c39028e57c'),
+    ('34200b3f-9dd5-7124-ca6c-625fac4020dd'),
+    ('40212df6-7e88-779e-02ec-14df691558fc'),
+    ('44eb8e9b-ae99-87f1-9f31-c616050e0460'),
+    ('48377550-08d6-ebca-175c-7dcd04f99eba'),
+    ('4a381d48-cde2-9179-906c-219faa9473a4'),
+    ('4ca2b6d5-5a58-dbd2-4231-a98d58139c4f'),
+    ('4eee46e9-36a6-5e49-4fb4-4c69ea8b27f8'),
+    ('54728db0-3f81-1f54-ec32-531b49fb9696'),
+    ('54970267-6564-08b0-9799-7a24e9a82f7f'),
+    ('5a39065d-3c53-235b-3e3e-207486b638ae'),
+    ('66ce16de-1708-38b1-adb7-a65d9bce04fa'),
+    ('6e94025f-9e34-7957-61a5-376d372066e3'),
+    ('76236c57-6b46-62d5-3089-15998c519323'),
+    ('795c64dd-2f13-d0f1-37ff-0d0106af088d'),
+    ('7d476cb2-6fdd-a1d3-d009-94079d4cd5c9'),
+    ('814b476c-32e6-7ca2-15b1-0aa0c884ec9a'),
+    ('871f90f8-8111-8272-d3a0-ed837c2811da'),
+    ('89420a82-570f-3088-f135-ed8bd1ec939e'),
+    ('9359f180-603f-a139-259a-a9fe7d6b2089'),
+    ('96876f17-01e4-47c5-ccef-f619e32b6590'),
+    ('98b1e1b0-e201-d072-726e-ff2012e672bf'),
+    ('ab2ed760-4cd8-56a7-59f7-f3dcab62ee5a'),
+    ('b16b694f-d8c4-00de-57f7-8fc87b3f1b2e'),
+    ('b74fcbe0-cad3-9308-382a-28265a29ca91'),
+    ('d0251f01-cc72-e4cd-df6b-a70fa1feaecc'),
+    ('d9d2202f-3ce6-c922-08bb-20b8f430b458'),
+    ('da26e91d-7be0-f7bb-b7c1-f06f8f5acd24'),
+    ('ddcca629-5713-83da-cbdc-2fe3c17ab05b'),
+    ('e42398c9-ada4-0260-dc90-a9fb1da3590a'),
+    ('e6987855-e77a-8f98-0e3c-9c430d7c019e'),
+    ('e718d1ff-8cff-30cf-5c64-87d2f00eabd0'),
+    ('efe47f3e-c0a3-450e-a118-8ed276ae35fa'),
+    ('efedfcdf-48d5-2fb8-86f2-30f0660456b4'),
+    ('f0c8081b-9d6a-a680-ea27-69a67a8043c2'),
+    ('f302605e-24ef-eb02-954a-a6f59ed3865d'),
+    ('f3fad2b9-1603-5e72-6efb-bb3b1502b2c1'),
+    ('f894cd5a-f6f0-4245-7fff-db81d3c5b5fc'),
+    ('fbc1c9e8-727c-d5a6-5f10-dd97f493e68d')
+ON CONFLICT (id) DO NOTHING;
+
 -- A group of dives
 CREATE TABLE IF NOT EXISTS trips (
     id          uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     name        text        NOT NULL,
-    cover       text,
+    cover_id    uuid        REFERENCES pictures (id) ON DELETE SET NULL,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 
