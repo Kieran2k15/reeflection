@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A peacock mantis shrimp face-on: stalked pink eyes, orange feelers, rainbow paddles edged in red and its red body -->
+  <defs>
+    <linearGradient id="paddle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9e84a" /><stop offset=".45" stop-color="#3fb05c" /><stop offset="1" stop-color="#2c2f8f" />
+    </linearGradient>
+  </defs>
+  <path d="M0 52c30-6 70 2 100-2s70-4 100 2v48H0Z" fill="#e9d8a6" />
+  <ellipse cx="100" cy="90" rx="36" ry="4.5" fill="#000" fill-opacity=".1" />
+  <g id="side">
+    <path d="M92 74c-8 3-16 8-22 15M94 80c-5 4-9 9-12 14" stroke="#c81f2a" stroke-width="2.2" fill="none" stroke-linecap="round" />
+    <path d="M97 30C80 24 58 18 36 16" stroke="#f2a93b" stroke-width="2" fill="none" stroke-linecap="round" />
+    <ellipse cx="74" cy="47" rx="11" ry="17" transform="rotate(28 74 47)" fill="#d6232a" />
+    <ellipse cx="74.5" cy="46.5" rx="8.5" ry="14" transform="rotate(28 74.5 46.5)" fill="url(#paddle)" />
+  </g>
+  <use href="#side" transform="translate(200 0) scale(-1 1)" />
+  <path d="M93 38c-5 8-7 20-6 32 1 10 6 17 13 18 7-1 12-8 13-18 1-12-1-24-6-32Z" fill="#d93a2a" />
+  <path d="M100 44c-4 0-8 6-8 14 0 6 3 10 8 10s8-4 8-10c0-8-4-14-8-14Z" fill="#f26a3c" />
+  <path d="M93 31h14l-4 8h-6Z" fill="#2f8fd0" />
+  <path d="M97 31l-2.5-5M103 31l2.5-5" stroke="#3aa6a0" stroke-width="2.4" stroke-linecap="round" />
+  <g transform="rotate(28 94 21.5)"><ellipse cx="94" cy="21.5" rx="4.2" ry="6.8" fill="#e39ab0" /><path d="M89.8 22.3h8.4" stroke="#4a3a6a" stroke-width="1" /></g>
+  <g transform="rotate(-28 106 21.5)"><ellipse cx="106" cy="21.5" rx="4.2" ry="6.8" fill="#e39ab0" /><path d="M101.8 22.3h8.4" stroke="#4a3a6a" stroke-width="1" /></g>
+</svg>

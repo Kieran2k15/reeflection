@@ -9,11 +9,11 @@ import (
 
 func saveEvents(ctx context.Context, tx pgx.Tx, diveID string, events []DiveEvent) error {
 
+	query := `INSERT INTO dive_events (dive_id, seconds, kind) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`
+
 	for _, event := range events {
 
-		_, err := tx.Exec(ctx,
-			`INSERT INTO dive_events (dive_id, seconds, kind) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
-			diveID, event.Seconds, event.Kind)
+		_, err := tx.Exec(ctx, query, diveID, event.Seconds, event.Kind)
 
 		if err != nil {
 			return fmt.Errorf("insert event: %w", err)
@@ -25,9 +25,9 @@ func saveEvents(ctx context.Context, tx pgx.Tx, diveID string, events []DiveEven
 
 func (s *PostgresStore) getEvents(ctx context.Context, diveID string) ([]DiveEvent, error) {
 
-	rows, err := s.pool.Query(ctx,
-		`SELECT kind, seconds FROM dive_events WHERE dive_id = $1 ORDER BY seconds, kind`,
-		diveID)
+	query := `SELECT kind, seconds FROM dive_events WHERE dive_id = $1 ORDER BY seconds, kind`
+
+	rows, err := s.pool.Query(ctx, query, diveID)
 
 	if err != nil {
 		return nil, fmt.Errorf("get events: %w", err)

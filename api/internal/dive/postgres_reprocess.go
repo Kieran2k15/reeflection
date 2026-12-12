@@ -13,11 +13,11 @@ import (
 // The user's uploaded files, one per S3 key, including files whose dives are all deleted but still stored
 func (s *PostgresStore) ListFiles(ctx context.Context, userID string) ([]StoredFile, error) {
 
-	rows, err := s.pool.Query(ctx,
-		`SELECT DISTINCT ON (file_key) file_key, filename, format
-		 FROM dives WHERE user_id = $1
-		 ORDER BY file_key`,
-		userID)
+	query := `SELECT DISTINCT ON (file_key) file_key, filename, format
+	          FROM dives WHERE user_id = $1
+	          ORDER BY file_key`
+
+	rows, err := s.pool.Query(ctx, query, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -51,17 +51,22 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 	// Undoes everything if we return before Commit. Does nothing after Commit.
 	defer tx.Rollback(ctx)
 
+	// The same queries run for every dive in the file
+	updateQuery := `UPDATE dives SET start_time_utc = $4, utc_offset_seconds = $5, start_time_local = $6, duration_seconds = $7,
+	                    max_depth_m = $8, min_temp_c = $9, start_latitude = $10, start_longitude = $11, end_latitude = $12, end_longitude = $13,
+	                    site_name = COALESCE(site_name, $14), location = COALESCE(location, $15),
+	                    water_type = $16, water_density = $17, surface_interval_seconds = $18
+	                WHERE user_id = $1 AND file_key = $2 AND file_dive_index = $3
+	                RETURNING id`
+	deleteSamplesQuery := `DELETE FROM samples WHERE dive_id = $1`
+	deleteHighlightsQuery := `DELETE FROM dive_highlights WHERE dive_id = $1`
+	deleteEventsQuery := `DELETE FROM dive_events WHERE dive_id = $1`
+
 	updated := 0
 	for index, dive := range dives {
 
 		var diveID string
-		err := tx.QueryRow(ctx,
-			`UPDATE dives SET start_time_utc = $4, utc_offset_seconds = $5, start_time_local = $6, duration_seconds = $7,
-			                  max_depth_m = $8, min_temp_c = $9, start_latitude = $10, start_longitude = $11, end_latitude = $12, end_longitude = $13,
-			                  site_name = COALESCE(site_name, $14), location = COALESCE(location, $15),
-			                  water_type = $16, water_density = $17, surface_interval_seconds = $18
-			 WHERE user_id = $1 AND file_key = $2 AND file_dive_index = $3
-			 RETURNING id`,
+		err := tx.QueryRow(ctx, updateQuery,
 			userID, fileKey, index,
 			dive.StartTimeUTC, dive.UTCOffsetS,
 			dive.StartTimeLocal.Time, dive.DurationSeconds,
@@ -80,7 +85,7 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 		}
 
 		// Replace the samples (their tank pressures go too: ON DELETE CASCADE)
-		if _, err := tx.Exec(ctx, `DELETE FROM samples WHERE dive_id = $1`, diveID); err != nil {
+		if _, err := tx.Exec(ctx, deleteSamplesQuery, diveID); err != nil {
 			return 0, fmt.Errorf("dive %d: delete samples: %w", index, err)
 		}
 
@@ -89,7 +94,7 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 		}
 
 		// Replace the highlights for this dive
-		if _, err := tx.Exec(ctx, `DELETE FROM dive_highlights WHERE dive_id = $1`, diveID); err != nil {
+		if _, err := tx.Exec(ctx, deleteHighlightsQuery, diveID); err != nil {
 			return 0, fmt.Errorf("dive %d: delete highlights: %w", index, err)
 		}
 
@@ -98,7 +103,7 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 		}
 
 		// Events
-		if _, err := tx.Exec(ctx, `DELETE FROM dive_events WHERE dive_id = $1`, diveID); err != nil {
+		if _, err := tx.Exec(ctx, deleteEventsQuery, diveID); err != nil {
 			return 0, fmt.Errorf("dive %d: delete events: %w", index, err)
 		}
 

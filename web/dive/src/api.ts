@@ -91,6 +91,7 @@ export type Dive = {
   location: string | null
   dive_notes: string | null
   exclude_from_stats: boolean
+  trip_id: string | null
   samples?: Sample[]
   highlights?: DiveHighlight[] // single dive only
   events?: DiveEvent[] // single dive only
@@ -138,6 +139,7 @@ export type DiveSummary = {
   fast_ascent_dives: number // fast or critical, not slightly fast
   countries: number
   regions: number
+  trips: number // trips with at least one counted dive
   total_year_dives: number    // in the last 12 months
   total_counted_dives: number // longer than 20 minutes
   dives_by_month: MonthCount[]  // last 12 months, oldest first
@@ -173,10 +175,11 @@ export async function getDiveConfig(): Promise<DiveConfig | null> {
   return res.json()
 }
 
-// All dives, newest first
+// All dives, newest first, or just one trip's dives
 // These are returned sorted by the API
-export async function listDives(): Promise<Dive[]> {
-  const res = await apiFetch('/dive/dives')
+export async function listDives(tripId = ''): Promise<Dive[]> {
+  const path = tripId ? `/dive/dives?trip=${encodeURIComponent(tripId)}` : '/dive/dives'
+  const res = await apiFetch(path)
   if (!res.ok) throw await failure(res)
   return res.json()
 }
@@ -242,6 +245,7 @@ export type DiveChanges = {
   site_name?: string
   location?: string
   dive_notes?: string
+  trip_id?: string
 }
 
 // Changes a dive
@@ -254,8 +258,33 @@ export async function updateDive(id: string, changes: DiveChanges): Promise<void
   if (!res.ok) throw await failure(res)
 }
 
-// The API takes at most this many IDs per request (maxDeleteIDs in handler.go)
+// The API takes at most this many IDs per request (maxDeleteIDs in handler.go), for deleting or changing dives
 const MAX_DELETE_IDS = 1000
+
+// Batch changes to multiple dives
+// PATCH /dive/dives {"ids": [...], "changes": {...}}
+// Returns how many were changed. IDs that are gone are skipped by the API
+// More than MAX_DELETE_IDS are sent as several requests
+export async function batchUpdateDives(ids: string[], changes: DiveChanges): Promise<number> {
+
+  let updated = 0
+
+  for (let start = 0; start < ids.length; start += MAX_DELETE_IDS) {
+
+    const res = await apiFetch('/dive/dives', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: ids.slice(start, start + MAX_DELETE_IDS), changes }),
+    })
+
+    if (!res.ok) throw await failure(res)
+
+    const body: { updated: number } = await res.json()
+    updated += body.updated
+  }
+
+  return updated
+}
 
 // Deletes several of your dives (POST /dive/dives/delete {"ids": [...]})
 // Returns how many were deleted. IDs that are already gone are skipped by the API, not an error.
@@ -279,6 +308,90 @@ export async function deleteDives(ids: string[]): Promise<number> {
   }
 
   return deleted
+}
+
+//
+// Trip APIs (api/internal/dive/trips.go)
+//
+
+// GET /dive/trips
+// GET /dive/trips/:id
+export type Trip = {
+  id: string
+  name: string
+  cover_id: string | null // the cover picture picked (a Picture's ID), or null for the default
+  first_dive: string | null
+  last_dive: string | null
+  dive_count: number
+}
+
+// Gets a list of the user's trips, newest is first
+export async function getTrips(): Promise<Trip[]> {
+  const res = await apiFetch('/dive/trips')
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
+// Gets a specific trip, identified by its ID
+export async function getTrip(id: string): Promise<Trip | null> {
+  const res = await apiFetch(`/dive/trips/${encodeURIComponent(id)}`)
+  if (res.status === 404) return null
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
+// Creates a trip with the given name, returns it with its new ID
+export async function createTrip(name: string): Promise<Trip> {
+  const res = await apiFetch('/dive/trips', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  })
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
+// Renames a trip with the given ID to the new name
+export async function renameTrip(id: string, name: string): Promise<void> {
+  const res = await apiFetch(`/dive/trips/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  })
+  if (!res.ok) throw await failure(res)
+}
+
+// Sets a trip's cover picture by its ID. null goes back to the default, picked from the trip's ID
+export async function setTripCover(id: string, pictureId: string | null): Promise<void> {
+  const res = await apiFetch(`/dive/trips/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cover_id: pictureId ?? '' }),
+  })
+  if (!res.ok) throw await failure(res)
+}
+
+//
+// Picture APIs (api/internal/dive/pictures.go)
+//
+
+// GET /dive/pictures
+// A picture a trip can have as its cover: a built-in drawing (tripCovers.ts draws it by ID), or later the user's own photo
+export type Picture = {
+  id: string
+}
+
+// The pictures the user can pick: the built-in drawings, then their own
+export async function getPictures(): Promise<Picture[]> {
+  const res = await apiFetch('/dive/pictures')
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
+// Deletes a trip with the given ID. Its dives stay, just not in a trip
+export async function deleteTrip(id: string): Promise<void> {
+  const res = await apiFetch(`/dive/trips/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!res.ok) throw await failure(res)
 }
 
 // multipart/form-data upload

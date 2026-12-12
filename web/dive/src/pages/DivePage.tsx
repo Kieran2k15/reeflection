@@ -7,8 +7,10 @@ import DiveNotes from '../components/DiveNotes'
 import DiveReflection from '../components/DiveReflection'
 import DiveSettings from '../components/DiveSettings'
 import InlineEdit from '../components/InlineEdit'
+import NotFound from '../components/NotFound'
 import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
 import DiveStats from '../components/DiveStats'
+import TripPicker from '../components/TripPicker'
 import { diveEvents, diveHighlights } from '../highlights'
 import { formatDate, formatSource, formatTime } from '../format'
 
@@ -66,12 +68,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   // CASE: dive doesn't exist, error.
   // Can test with path http://localhost:5173/dives/im-not-a-dive-id
   if (dive === null) {
-    return (
-      <div className="empty">
-        <p>Dive not found.</p>
-        <Link to="/dives">Back to your dives</Link>
-      </div>
-    )
+    return <NotFound title="Dive not found" message="It may have been deleted, or the link is wrong." to="/dives" linkLabel="Go to your dives" />
   }
 
   const samples = dive.samples ?? []
@@ -82,6 +79,14 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
     await updateDive(dive.id, changes)
     const trimmed = (value: string | undefined, before: string | null) => (value === undefined ? before : value.trim() || null)
     setDive({ ...dive, site_name: trimmed(changes.site_name, dive.site_name), location: trimmed(changes.location, dive.location) })
+  }
+
+  // Moves the dive to another trip ("" for no trip), then shows it
+  async function saveTrip(tripId: string): Promise<void> {
+    if (!dive) return
+    const diveId = dive.id
+    await updateDive(diveId, { trip_id: tripId })
+    setDive((d) => (d && d.id === diveId ? { ...d, trip_id: tripId || null } : d))
   }
 
   async function saveNotes(notes: string) {
@@ -124,6 +129,13 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
             {formatDate(dive.start_time_local)} · {formatTime(dive.start_time_local)} · {formatSource(dive.format)}
             {dive.exclude_from_stats && ' · Excluded from stats'}
           </p>
+
+          {/* The dive's trip (or "Add to a trip"), with a pencil icon to change it. Read-only sessions just see the trip, if there is one. */}
+          {(dive.trip_id || !readOnly) && (
+            <div className="dive-trip muted">
+              <TripPicker key={dive.id} value={dive.trip_id} readOnly={readOnly} onPick={saveTrip} />
+            </div>
+          )}
         </div>
 
         {/* Read-only sessions can't change settings */}

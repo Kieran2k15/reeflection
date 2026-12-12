@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A pygmy seahorse, pink and knobbly, holding on to a pink sea fan -->
+  <path d="M0 88c30-6 60 4 100-1s70-5 100 2v11H0Z" fill="#e9d8a6" />
+  <path d="M80 94c-2-8 4-12 20-12s22 4 20 12Z" fill="#6b705c" />
+  <g stroke="#e5989b" fill="none" stroke-linecap="round">
+    <path d="M100 84V60M100 70 78 52 60 30M100 70l24-18 18-26M100 60 92 36 88 14M100 60l10-26 4-22" stroke-width="3" />
+    <path d="M78 52 64 52M70 42 56 40M78 52l-4-20M92 36l-14-8M88 24 76 18M92 36l6-18M124 52l16 2M132 40l14-4M124 52l0-22M110 34l14-6M112 22l-10-4M60 30l-4-12M142 26l2-14" stroke-width="1.8" />
+  </g>
+  <g fill="#d8576b"><circle cx="70" cy="42" r="1.3" /><circle cx="82" cy="30" r="1.3" /><circle cx="96" cy="22" r="1.3" /><circle cx="110" cy="40" r="1.3" /><circle cx="134" cy="36" r="1.3" /><circle cx="88" cy="52" r="1.3" /><circle cx="64" cy="36" r="1.3" /><circle cx="140" cy="44" r="1.3" /></g>
+  <g transform="translate(122 46) scale(.6) translate(-104 -56)">
+    <path d="M110 28c-8-2-14 4-12 10l-10 2 10 4c0 8 6 10 6 18s-8 12-6 20 10 6 8 0-6-6-2-10 10-10 8-20-6-10-2-18-2-6 0-6Z" fill="#f7b2bd" />
+    <g fill="#e05a73"><circle cx="106" cy="46" r="3" /><circle cx="112" cy="56" r="3" /><circle cx="104" cy="62" r="2.6" /><circle cx="110" cy="40" r="2.4" /><circle cx="102" cy="72" r="2.4" /></g>
+    <circle cx="106" cy="34" r="2.6" fill="#073b4c" />
+  </g>
+</svg>

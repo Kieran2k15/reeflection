@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- Water background for trip covers: light at the top, blue at the bottom -->
+  <defs>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7cc4ea" />
+      <stop offset="1" stop-color="#1f5f99" />
+    </linearGradient>
+  </defs>
+  <rect width="200" height="100" fill="url(#water)" />
+
+  <!-- Light at the surface -->
+  <path d="M0 12c20-6 40 6 60 0s40 6 60 0 40 6 60 0 20 4 20 4V0H0Z" fill="#fff" fill-opacity=".15" />
+</svg>

@@ -52,7 +52,9 @@ func applySchema(ctx context.Context, pool *pgxpool.Pool) error {
 	defer tx.Rollback(ctx)
 
 	// Waits for any other connection holding the lock
-	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(0x52454546)"); err != nil {
+	lockQuery := `SELECT pg_advisory_xact_lock(0x52454546)`
+
+	if _, err := tx.Exec(ctx, lockQuery); err != nil {
 		return err
 	}
 

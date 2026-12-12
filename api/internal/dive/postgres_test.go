@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -43,6 +44,15 @@ func testPostgresUser(t *testing.T, s *PostgresStore) string {
 	return id
 }
 
+// Adds a trip to the trips table for a user and returns its ID
+func testPostgresTrip(t *testing.T, s *PostgresStore, userID, name string) string {
+	var id string
+	if err := s.pool.QueryRow(context.Background(), "INSERT INTO trips (user_id, name) VALUES ($1, $2) RETURNING id", userID, name).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 // Dives saved from a file come back from the list (newest first) and one by one with samples
 func TestPostgresSaveAndRead(t *testing.T) {
 	ctx := context.Background()
@@ -66,7 +76,7 @@ func TestPostgresSaveAndRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list, err := s.ListDives(ctx, user)
+	list, err := s.ListDives(ctx, user, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +130,7 @@ func TestPostgresSaveTwice(t *testing.T) {
 		}
 	}
 
-	if list, _ := s.ListDives(ctx, user); len(list) != 2 {
+	if list, _ := s.ListDives(ctx, user, ""); len(list) != 2 {
 		t.Fatalf("got %d dives, want 2", len(list))
 	}
 }
@@ -136,7 +146,7 @@ func TestPostgresGetDiveNotFound(t *testing.T) {
 	if err := s.SaveDives(ctx, owner, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
 		t.Fatal(err)
 	}
-	list, _ := s.ListDives(ctx, owner)
+	list, _ := s.ListDives(ctx, owner, "")
 
 	tests := []struct {
 		name, user, id string
@@ -155,7 +165,7 @@ func TestPostgresGetDiveNotFound(t *testing.T) {
 	}
 
 	// A user with no dives gets an empty list, not nil (so the API returns [])
-	if list, err := s.ListDives(ctx, other); err != nil || list == nil || len(list) != 0 {
+	if list, err := s.ListDives(ctx, other, ""); err != nil || list == nil || len(list) != 0 {
 		t.Fatalf("got %v, %v", list, err)
 	}
 }
@@ -174,7 +184,7 @@ func TestPostgresDeleteDive(t *testing.T) {
 	if err := s.SaveDives(ctx, owner, key, "del.uddf", FormatUDDF, dives); err != nil {
 		t.Fatal(err)
 	}
-	list, _ := s.ListDives(ctx, owner)
+	list, _ := s.ListDives(ctx, owner, "")
 	first, second := list[0].ID, list[1].ID
 
 	for _, tt := range []struct{ name, user, id string }{
@@ -213,7 +223,7 @@ func TestPostgresDeleteDive(t *testing.T) {
 	if err := s.SaveDives(ctx, owner, key, "del.uddf", FormatUDDF, dives); err != nil {
 		t.Fatal(err)
 	}
-	if l, _ := s.ListDives(ctx, owner); len(l) != 1 {
+	if l, _ := s.ListDives(ctx, owner, ""); len(l) != 1 {
 		t.Fatalf("after re-processing: got %d dives, want 1", len(l))
 	}
 
@@ -221,7 +231,7 @@ func TestPostgresDeleteDive(t *testing.T) {
 	if err := s.RestoreDives(ctx, owner, key); err != nil {
 		t.Fatal(err)
 	}
-	if l, _ := s.ListDives(ctx, owner); len(l) != 2 {
+	if l, _ := s.ListDives(ctx, owner, ""); len(l) != 2 {
 		t.Fatalf("after restore: got %d dives, want 2", len(l))
 	}
 
@@ -263,7 +273,7 @@ func TestPostgresDeleteDivesBatch(t *testing.T) {
 	if err != nil || n != 3 || len(emptied) != 1 || emptied[0] != "uploads/test/a.uddf" {
 		t.Fatalf("got %d deleted, emptied %v, err %v; want 3 deleted and only a.uddf emptied", n, emptied, err)
 	}
-	if l, _ := s.ListDives(ctx, owner); len(l) != 1 {
+	if l, _ := s.ListDives(ctx, owner, ""); len(l) != 1 {
 		t.Fatalf("got %d dives left, want 1", len(l))
 	}
 }
@@ -350,7 +360,7 @@ func TestPostgresUpdateDives(t *testing.T) {
 	}
 
 	// Delete the 14:00 dive (the second in the file)
-	list, err := s.ListDives(ctx, user)
+	list, err := s.ListDives(ctx, user, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +395,7 @@ func TestPostgresUpdateDives(t *testing.T) {
 	}
 
 	// Only the 10:00 dive is showing, with its location and the new samples
-	list, err = s.ListDives(ctx, user)
+	list, err = s.ListDives(ctx, user, "")
 	if err != nil || len(list) != 1 || list[0].StartTimeLocal.Hour() != 10 {
 		t.Fatalf("after update: got %v, %+v; want just the 10:00 dive (the other stays deleted)", err, list)
 	}
@@ -421,7 +431,7 @@ func TestPostgresReflection(t *testing.T) {
 	if err := s.SaveDives(ctx, user, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
 		t.Fatal(err)
 	}
-	list, err := s.ListDives(ctx, user)
+	list, err := s.ListDives(ctx, user, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +494,7 @@ func TestPostgresHighlights(t *testing.T) {
 	}
 
 	// Newest first: list[1] is the 10:00 dive with the highlights
-	list, err := s.ListDives(ctx, user)
+	list, err := s.ListDives(ctx, user, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -526,6 +536,19 @@ func TestPostgresHighlights(t *testing.T) {
 		t.Errorf("dive without highlights: got flags %+v, want none", list[0].Flags)
 	}
 
+	// A trip's list has its dives' flags too (the flags are read for just that trip)
+	trip, err := s.CreateTrip(ctx, user, "Cozumel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateDive(ctx, user, list[1].ID, DiveChanges{TripID: &trip.ID}); err != nil {
+		t.Fatal(err)
+	}
+	tripList, err := s.ListDives(ctx, user, trip.ID)
+	if err != nil || len(tripList) != 1 || len(tripList[0].Flags) != 2 {
+		t.Errorf("trip's list: got %+v, %v; want the one dive with its 2 flags", tripList, err)
+	}
+
 	// An ok stop isn't a flag
 	if _, err := s.UpdateDives(ctx, user, "uploads/test/two.uddf", []Dive{{
 		StartTimeLocal: dives[0].StartTimeLocal, DurationSeconds: dives[0].DurationSeconds, MaxDepthM: dives[0].MaxDepthM,
@@ -534,7 +557,7 @@ func TestPostgresHighlights(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	list, err = s.ListDives(ctx, user)
+	list, err = s.ListDives(ctx, user, "")
 	if err != nil || len(list[1].Flags) != 0 {
 		t.Errorf("after an ok stop: got flags %+v, %v; want none", list[1].Flags, err)
 	}
@@ -562,7 +585,7 @@ func TestPostgresEvents(t *testing.T) {
 	}
 
 	// Newest first: list[1] is the 10:00 dive with the events
-	list, err := s.ListDives(ctx, user)
+	list, err := s.ListDives(ctx, user, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -697,7 +720,7 @@ func TestPostgresSummary(t *testing.T) {
 	}
 
 	// Newest first: list[0] is last week's dive, list[1] the one from two years ago
-	list, err := s.ListDives(ctx, user)
+	list, err := s.ListDives(ctx, user, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -828,7 +851,7 @@ func TestPostgresUpdateDiveNames(t *testing.T) {
 	if err := s.SaveDives(ctx, user, fileKey, "two.uddf", FormatUDDF, dives); err != nil {
 		t.Fatal(err)
 	}
-	list, err := s.ListDives(ctx, user)
+	list, err := s.ListDives(ctx, user, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -886,5 +909,81 @@ func TestPostgresUpdateDiveNames(t *testing.T) {
 	}
 	if site, location := names(); site != "none" || location != "Cozumel" {
 		t.Errorf("cleared: got %q, %q", site, location)
+	}
+}
+
+// A user's trips, one trip by ID, and a trip's dives. Another user's trip is not found
+func TestPostgresTrips(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+	other := testPostgresUser(t, s)
+
+	dives, _ := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err := s.SaveDives(ctx, owner, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.ListDives(ctx, owner, "")
+
+	// Put the first dive in a trip
+	tripID := testPostgresTrip(t, s, owner, "Sipadan, Malaysia")
+	if _, err := s.pool.Exec(ctx, "UPDATE dives SET trip_id = $1 WHERE id = $2", tripID, list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+
+	trips, err := s.GetTrips(ctx, owner)
+	if err != nil || len(trips) != 1 || trips[0].ID != tripID || trips[0].Name != "Sipadan, Malaysia" {
+		t.Fatalf("got %+v, %v", trips, err)
+	}
+
+	// A user with no trips gets an empty list, not nil (so the API returns [])
+	if trips, err := s.GetTrips(ctx, other); err != nil || trips == nil || len(trips) != 0 {
+		t.Fatalf("other user: got %v, %v", trips, err)
+	}
+
+	if trip, err := s.GetTrip(ctx, owner, tripID); err != nil || trip.Name != "Sipadan, Malaysia" {
+		t.Fatalf("get: got %+v, %v", trip, err)
+	}
+
+	notFound := []struct {
+		name, user, id string
+	}{
+		{"other user's trip", other, tripID},
+		{"unknown ID", owner, "00000000-0000-0000-0000-000000000000"},
+		{"not a UUID", owner, "nope"},
+	}
+
+	for _, tt := range notFound {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := s.GetTrip(ctx, tt.user, tt.id); !errors.Is(err, ErrTripNotFound) {
+				t.Fatalf("got %v, want ErrTripNotFound", err)
+			}
+		})
+	}
+
+	// The trip's dives: just the first one, with its trip ID
+	tripDives, err := s.ListDives(ctx, owner, tripID)
+	if err != nil || len(tripDives) != 1 || tripDives[0].ID != list[0].ID || tripDives[0].TripID == nil || *tripDives[0].TripID != tripID {
+		t.Fatalf("trip's dives: got %+v, %v", tripDives, err)
+	}
+
+	// All dives: the one not in a trip has no trip ID
+	all, _ := s.ListDives(ctx, owner, "")
+	if len(all) != 2 || all[1].TripID != nil {
+		t.Fatalf("all dives: got %+v", all)
+	}
+
+	// The trip ID written another way (capitals, no hyphens) finds the same dive
+	for _, written := range []string{strings.ToUpper(tripID), strings.ReplaceAll(tripID, "-", "")} {
+		if l, err := s.ListDives(ctx, owner, written); err != nil || len(l) != 1 || l[0].ID != list[0].ID {
+			t.Errorf("trip %s: got %+v, %v", written, l, err)
+		}
+	}
+
+	// Another user's trip, or a trip ID that isn't a UUID, finds no dives
+	for _, tt := range []struct{ user, trip string }{{other, tripID}, {owner, "nope"}} {
+		if l, err := s.ListDives(ctx, tt.user, tt.trip); err != nil || len(l) != 0 {
+			t.Errorf("user %s, trip %s: got %d dives, %v", tt.user, tt.trip, len(l), err)
+		}
 	}
 }

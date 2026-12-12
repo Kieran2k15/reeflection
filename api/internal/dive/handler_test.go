@@ -24,6 +24,33 @@ type fakeStore struct {
 	dives []fakeDive        // dives, in the order they were saved
 
 	reflections map[string]Reflection // AI reflections, by dive ID (reflection_test.go)
+
+	trips    []fakeTrip
+	pictures []fakePicture
+}
+
+type fakeTrip struct {
+	userID string
+	Trip
+}
+
+// A picture a trip can have as its cover. userID is empty for the built-in drawings
+type fakePicture struct {
+	userID string
+	Picture
+}
+
+// The built-in drawings first, then the user's own, like PostgresStore.GetPictures
+func (f *fakeStore) GetPictures(ctx context.Context, userID string) ([]Picture, error) {
+	pictures := []Picture{}
+	for _, builtIn := range []bool{true, false} {
+		for _, fp := range f.pictures {
+			if (fp.userID == "") == builtIn && (fp.userID == "" || fp.userID == userID) {
+				pictures = append(pictures, fp.Picture)
+			}
+		}
+	}
+	return pictures, nil
 }
 
 type fakeDive struct {
@@ -68,10 +95,11 @@ func (f *fakeStore) hasDive(userID, fileKey string, index int) bool {
 	return false
 }
 
-func (f *fakeStore) ListDives(ctx context.Context, userID string) ([]Dive, error) {
+func (f *fakeStore) ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) {
 	dives := []Dive{}
 	for _, fd := range f.dives {
-		if fd.userID == userID && !fd.deleted {
+		inTrip := tripID == "" || (fd.TripID != nil && *fd.TripID == tripID)
+		if fd.userID == userID && !fd.deleted && inTrip {
 			d := fd.Dive
 			d.Samples = nil // the list doesn't include samples
 
@@ -90,6 +118,80 @@ func (f *fakeStore) ListDives(ctx context.Context, userID string) ([]Dive, error
 	return dives, nil
 }
 
+func (f *fakeStore) GetTrips(ctx context.Context, userID string) ([]Trip, error) {
+	trips := []Trip{}
+	for _, ft := range f.trips {
+		if ft.userID == userID {
+			trips = append(trips, ft.Trip)
+		}
+	}
+	return trips, nil
+}
+
+func (f *fakeStore) CreateTrip(ctx context.Context, userID, name string) (Trip, error) {
+	trip := Trip{ID: fmt.Sprintf("trip-%d", len(f.trips)+1), Name: name}
+	f.trips = append(f.trips, fakeTrip{userID: userID, Trip: trip})
+	return trip, nil
+}
+
+// Fields not sent stay as they are, an empty cover goes back to the default (nil), like PostgresStore.UpdateTrip.
+// A cover must be a built-in drawing or one of the user's own pictures
+func (f *fakeStore) UpdateTrip(ctx context.Context, userID, tripID string, changes TripChanges) error {
+
+	var cover *Picture
+	if changes.CoverID != nil && *changes.CoverID != "" {
+		for _, fp := range f.pictures {
+			if fp.ID == *changes.CoverID && (fp.userID == "" || fp.userID == userID) {
+				cover = &fp.Picture
+			}
+		}
+		if cover == nil {
+			return ErrPictureNotFound
+		}
+	}
+
+	for tripIndex, ft := range f.trips {
+		if ft.userID == userID && ft.ID == tripID {
+			if changes.Name != nil {
+				f.trips[tripIndex].Name = *changes.Name
+			}
+			if changes.CoverID != nil {
+				f.trips[tripIndex].CoverID = nil
+			}
+			if cover != nil {
+				f.trips[tripIndex].CoverID = &cover.ID
+			}
+			return nil
+		}
+	}
+	return ErrTripNotFound
+}
+
+// The trip's dives stay, with no trip (ON DELETE SET NULL in Postgres)
+func (f *fakeStore) DeleteTrip(ctx context.Context, userID string, tripID string) error {
+	for tripIndex, ft := range f.trips {
+		if ft.userID == userID && ft.ID == tripID {
+			f.trips = append(f.trips[:tripIndex], f.trips[tripIndex+1:]...)
+			for diveIndex := range f.dives {
+				if f.dives[diveIndex].TripID != nil && *f.dives[diveIndex].TripID == tripID {
+					f.dives[diveIndex].TripID = nil
+				}
+			}
+			return nil
+		}
+	}
+	return ErrTripNotFound
+}
+
+func (f *fakeStore) GetTrip(ctx context.Context, userID, tripID string) (Trip, error) {
+	for _, ft := range f.trips {
+		if ft.userID == userID && ft.ID == tripID {
+			return ft.Trip, nil
+		}
+	}
+	return Trip{}, ErrTripNotFound
+}
+
 func (f *fakeStore) GetDive(ctx context.Context, userID, diveID string) (Dive, error) {
 	for _, fd := range f.dives {
 		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
@@ -101,34 +203,58 @@ func (f *fakeStore) GetDive(ctx context.Context, userID, diveID string) (Dive, e
 
 // Like PostgresStore.UpdateDive
 func (f *fakeStore) UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error {
+	updated, err := f.BatchUpdateDives(ctx, userID, []string{diveID}, changes)
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return ErrDiveNotFound
+	}
+	return nil
+}
+
+func (f *fakeStore) BatchUpdateDives(ctx context.Context, userID string, diveIDs []string, changes DiveChanges) (int, error) {
 
 	// An empty name clears it, like NULLIF in Postgres
-	name := func(s *string) *string {
-		if *s == "" {
+	name := func(value *string) *string {
+		if *value == "" {
 			return nil
 		}
-		v := *s
-		return &v
+		copied := *value
+		return &copied
 	}
 
-	for i, fd := range f.dives {
-		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
-			if changes.ExcludeFromStats != nil {
-				f.dives[i].ExcludeFromStats = *changes.ExcludeFromStats
-			}
-			if changes.SiteName != nil {
-				f.dives[i].SiteName = name(changes.SiteName)
-			}
-			if changes.Location != nil {
-				f.dives[i].Location = name(changes.Location)
-			}
-			if changes.DiveNotes != nil {
-				f.dives[i].DiveNotes = name(changes.DiveNotes)
-			}
-			return nil
+	// The trip has to be the user's, like PostgresStore.BatchUpdateDives
+	if changes.TripID != nil && *changes.TripID != "" {
+		if _, err := f.GetTrip(ctx, userID, *changes.TripID); err != nil {
+			return 0, err
 		}
 	}
-	return ErrDiveNotFound
+
+	updated := 0
+	for _, diveID := range diveIDs {
+		for i, fd := range f.dives {
+			if fd.userID == userID && fd.ID == diveID && !fd.deleted {
+				if changes.TripID != nil {
+					f.dives[i].TripID = name(changes.TripID) // "" takes the dive out of its trip
+				}
+				if changes.ExcludeFromStats != nil {
+					f.dives[i].ExcludeFromStats = *changes.ExcludeFromStats
+				}
+				if changes.SiteName != nil {
+					f.dives[i].SiteName = name(changes.SiteName)
+				}
+				if changes.Location != nil {
+					f.dives[i].Location = name(changes.Location)
+				}
+				if changes.DiveNotes != nil {
+					f.dives[i].DiveNotes = name(changes.DiveNotes)
+				}
+				updated++
+			}
+		}
+	}
+	return updated, nil
 }
 
 // Newest showing dive for the user, like PostgresStore.GetLatestDive
@@ -692,5 +818,44 @@ func TestAnotherUsersDives(t *testing.T) {
 	}
 	if code := testDelete(r, "/dive/dives/"+theirs[0].ID+"?user=user-456"); code != http.StatusNoContent {
 		t.Errorf("delete their dive: got %d, want 204", code)
+	}
+}
+
+// The trips list and one trip, and ?trip= on the dives list
+func TestTrips(t *testing.T) {
+	store, r := testServer(true)
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
+
+	// No trips yet: an empty list, not null
+	var trips []Trip
+	if code := testGet(t, r, "/dive/trips", &trips); code != http.StatusOK || trips == nil || len(trips) != 0 {
+		t.Fatalf("got %d with %v, want 200 and []", code, trips)
+	}
+
+	// One trip, with the first dive in it
+	tripID := "trip-1"
+	store.trips = append(store.trips, fakeTrip{userID: testUser.RktubeID, Trip: Trip{ID: tripID, Name: "Sipadan, Malaysia"}})
+	store.dives[0].TripID = &tripID
+
+	if code := testGet(t, r, "/dive/trips", &trips); code != http.StatusOK || len(trips) != 1 || trips[0].Name != "Sipadan, Malaysia" {
+		t.Fatalf("list: got %d with %+v", code, trips)
+	}
+
+	var trip Trip
+	if code := testGet(t, r, "/dive/trips/"+tripID, &trip); code != http.StatusOK || trip.ID != tripID {
+		t.Fatalf("get: got %d with %+v", code, trip)
+	}
+
+	if code := testGet(t, r, "/dive/trips/nope", nil); code != http.StatusNotFound {
+		t.Errorf("unknown trip: got %d, want 404", code)
+	}
+
+	// Only the trip's dive, and all dives without ?trip=
+	var dives []Dive
+	if testGet(t, r, "/dive/dives?trip="+tripID, &dives); len(dives) != 1 || dives[0].TripID == nil || *dives[0].TripID != tripID {
+		t.Fatalf("trip's dives: got %+v", dives)
+	}
+	if testGet(t, r, "/dive/dives", &dives); len(dives) != 2 {
+		t.Fatalf("all dives: got %d, want 2", len(dives))
 	}
 }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+  <!-- A dolphin -->
+  <path d="M50 64c20-24 60-34 96-22 8 3 14 6 20 6-4 4-10 6-18 6-14 8-50 14-74 12-10 0-18-2-24-2Z" fill="#8d99ae" />
+  <path d="M50 64 34 52l6 14-8 12Z" fill="#8d99ae" />
+  <path d="M100 42l-2-16 16 16Z" fill="#8d99ae" />
+  <path d="M104 62l-8 12 16-10Z" fill="#8d99ae" />
+  <path d="M70 66c24 2 56-2 80-10-20 10-56 16-80 10Z" fill="#edf2f4" />
+  <circle cx="146" cy="48" r="1.8" fill="#073b4c" />
+</svg>
