@@ -1,17 +1,41 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { listDives } from './api'
+import { getDive, listDives } from './api'
 import { makeDive } from './test/fixtures'
 import { useDiveList } from './useDiveList'
 
-vi.mock('./api', () => ({ listDives: vi.fn(), updateDive: vi.fn() }))
+vi.mock('./api', () => ({ getDive: vi.fn(), listDives: vi.fn(), updateDive: vi.fn() }))
 
 beforeEach(() => {
   vi.mocked(listDives).mockReset()
+  vi.mocked(getDive).mockReset()
 })
 
 describe('useDiveList', () => {
+
+  // Clearing a location the user typed brings back the one from the dive's position or file, which only the API knows
+  test('a cleared location shows what the API has after saving', async () => {
+    vi.mocked(listDives).mockResolvedValueOnce([makeDive({ id: 'd1', location: 'Cozumel' })])
+    vi.mocked(getDive).mockResolvedValueOnce(makeDive({ id: 'd1', location: 'Phang Nga, Thailand' }))
+    const { result } = renderHook(() => useDiveList())
+    await waitFor(() => expect(result.current.dives).toHaveLength(1))
+
+    await act(() => result.current.saveName(result.current.dives![0], { location: '' }))
+    await waitFor(() => expect(result.current.dives?.[0].location).toBe('Phang Nga, Thailand'))
+  })
+
+  // The save worked, so a failed read back keeps the location as typed
+  test('a failed read back after saving keeps the typed location', async () => {
+    vi.mocked(listDives).mockResolvedValueOnce([makeDive({ id: 'd1', location: null })])
+    vi.mocked(getDive).mockRejectedValueOnce(new Error('server down'))
+    const { result } = renderHook(() => useDiveList())
+    await waitFor(() => expect(result.current.dives).toHaveLength(1))
+
+    await act(() => result.current.saveName(result.current.dives![0], { location: ' Bonaire ' }))
+    expect(result.current.dives?.[0].location).toBe('Bonaire')
+    expect(result.current.error).toBe('')
+  })
 
   test('loads the dives, then reload loads them again and clears the checks', async () => {
     vi.mocked(listDives).mockResolvedValueOnce([makeDive({ id: 'd1' }), makeDive({ id: 'd2' })]).mockResolvedValueOnce([makeDive({ id: 'd2' })])

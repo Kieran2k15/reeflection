@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listDives, updateDive, type Dive, type DiveChanges } from './api'
+import { getDive, listDives, updateDive, type Dive, type DiveChanges } from './api'
 
 // A list of dives (all of them, or one trip's), with the checked dives and in-place name edits.
 // Shared by the Dives page and a trip's page
@@ -71,6 +71,15 @@ export function useDiveList(tripId = ''): {
       site_name: trimmed(changes.site_name, d.site_name),
       location: trimmed(changes.location, d.location),
     }) ?? null)
+
+    // Then read it back: a cleared location falls back to the position's or the file's, which only the API knows.
+    // If that fails, the guess above stays until the list is reloaded
+    getDive(dive.id)
+      .then((updated) => {
+        if (!updated) return
+        setDives((list) => list?.map((d) => d.id !== dive.id ? d : { ...d, site_name: updated.site_name, location: updated.location }) ?? null)
+      })
+      .catch(() => {})
   }
 
   // Loads the list again, ex. after the checked dives were deleted or moved to another trip.
