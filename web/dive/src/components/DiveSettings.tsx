@@ -29,11 +29,19 @@ export default function DiveSettings({ dive, onChange }: {
 
     try {
       await reprocessDive(dive.id)
+    } catch (err) {
+      setError(`Couldn't re-process: ${(err as Error).message}`)
+      setReprocessing(false)
+      return
+    }
+
+    // Re-processed by now, so a failure here is only about showing it: say so, rather than suggest trying again
+    try {
       const updated = await getDive(dive.id)
       if (updated) onChange(updated)
       setOpen(false)
     } catch (err) {
-      setError(`Couldn't re-process: ${(err as Error).message}`)
+      setError(`Re-processed, but couldn't load the changes: ${(err as Error).message}. Reload the page to see them`)
     } finally {
       setReprocessing(false)
     }
@@ -85,8 +93,9 @@ export default function DiveSettings({ dive, onChange }: {
             </span>
           </label>
 
-          {/* Reads the dive's file again with the latest parser and analysis */}
-          <button className="menu-item" role="menuitem" onClick={handleReprocess} disabled={reprocessing || saving}>
+          {/* Reads the dive's file again with the latest parser and analysis.
+              A plain button: the dropdown also has a checkbox, so it isn't a menu for screen readers */}
+          <button className="menu-item" onClick={handleReprocess} disabled={reprocessing || saving}>
             {reprocessing ? 'Re-processing...' : 'Re-process this dive'}
           </button>
 

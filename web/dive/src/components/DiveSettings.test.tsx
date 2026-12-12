@@ -33,17 +33,28 @@ describe('DiveSettings', () => {
     vi.mocked(getDive).mockResolvedValue(updated)
     const { onChange, user } = await openSettings()
 
-    await user.click(screen.getByRole('menuitem', { name: 'Re-process this dive' }))
+    await user.click(screen.getByRole('button', { name: 'Re-process this dive' }))
     expect(reprocessDive).toHaveBeenCalledWith('d1')
     expect(onChange).toHaveBeenCalledWith(updated)
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Re-process this dive' })).not.toBeInTheDocument()
+  })
+
+  // The dive was re-processed, so don't suggest doing it again
+  test('re-processed, but the reload failed: says the changes need a page reload', async () => {
+    vi.mocked(getDive).mockRejectedValue(new Error('server down'))
+    const { onChange, user } = await openSettings()
+
+    await user.click(screen.getByRole('button', { name: 'Re-process this dive' }))
+    expect(await screen.findByText("Re-processed, but couldn't load the changes: server down. Reload the page to see them")).toBeInTheDocument()
+    expect(screen.queryByText(/Couldn't re-process/)).not.toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   test('a failed re-process says so, and stays open', async () => {
     vi.mocked(reprocessDive).mockRejectedValue(new Error('could not re-process this dive'))
     const { onChange, user } = await openSettings()
 
-    await user.click(screen.getByRole('menuitem', { name: 'Re-process this dive' }))
+    await user.click(screen.getByRole('button', { name: 'Re-process this dive' }))
     expect(await screen.findByText("Couldn't re-process: could not re-process this dive")).toBeInTheDocument()
     expect(onChange).not.toHaveBeenCalled()
   })
