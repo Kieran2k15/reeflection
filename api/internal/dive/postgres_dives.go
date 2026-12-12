@@ -282,11 +282,28 @@ func (s *PostgresStore) BatchUpdateDives(ctx context.Context, userID string, div
 	query := `UPDATE dives SET
 	              exclude_from_stats = COALESCE($3, exclude_from_stats),
 	              site_name = CASE WHEN $4 THEN NULLIF($5, '') ELSE site_name END,
-	              location = CASE WHEN $6 THEN NULLIF($7, '') ELSE location END,
+	              location = CASE
+	                  WHEN $6 THEN NULLIF($7, '')
+	                  WHEN $12 AND (location IS NULL OR location_from_manual_position) THEN $15
+	                  ELSE location END,
+	              location_from_manual_position = CASE
+	                  WHEN $6 THEN false
+	                  WHEN $12 AND (location IS NULL OR location_from_manual_position) THEN $15 IS NOT NULL
+	                  ELSE location_from_manual_position END,
 	              dive_notes = CASE WHEN $8 THEN NULLIF($9, '') ELSE dive_notes END,
 	              trip_id = CASE WHEN $10 THEN NULLIF($11, '')::uuid ELSE trip_id END,
-	              trip_assigned = trip_assigned OR $10
+	              trip_assigned = trip_assigned OR $10,
+	              manual_latitude = CASE WHEN $12 THEN $13 ELSE manual_latitude END,
+	              manual_longitude = CASE WHEN $12 THEN $14 ELSE manual_longitude END
 	          WHERE id = ANY($1) AND user_id = $2 AND deleted_at IS NULL`
+
+	// The diver's position: a point, or nil to clear it. Its area ($15) becomes the location if the dive has none,
+	// or if its location came from the point before. A location sent with it (or typed before) wins
+	var latitude, longitude *float64
+	var area *string
+	if changes.Position != nil {
+		latitude, longitude, area = changes.Position.Latitude, changes.Position.Longitude, changes.positionArea
+	}
 
 	tag, err := s.pool.Exec(ctx, query,
 		validIDs,
@@ -296,6 +313,7 @@ func (s *PostgresStore) BatchUpdateDives(ctx context.Context, userID string, div
 		changes.Location != nil, changes.Location, // $6
 		changes.DiveNotes != nil, changes.DiveNotes, // $8
 		changes.TripID != nil, changes.TripID, // $10
+		changes.Position != nil, latitude, longitude, area, // $12
 	)
 
 	if err != nil {

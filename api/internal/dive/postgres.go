@@ -19,7 +19,7 @@ var ErrTripNotFound = errors.New("trip not found")
 var ErrPictureNotFound = errors.New("picture not found")
 
 // Columns returned for a dive, shared by the list and single dive queries
-const diveColumns = `id, start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, max_depth_m, min_temp_c, format, filename, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location, dive_notes, exclude_from_stats, water_type, water_density, surface_interval_seconds, trip_id`
+const diveColumns = `id, start_time_utc, utc_offset_seconds, start_time_local, duration_seconds, max_depth_m, min_temp_c, format, filename, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location, dive_notes, exclude_from_stats, water_type, water_density, surface_interval_seconds, trip_id, manual_latitude, manual_longitude`
 
 type PostgresStore struct {
 	pool *pgxpool.Pool
@@ -34,6 +34,8 @@ func NewPostgresStore(pool *pgxpool.Pool) *PostgresStore {
 func scanDive(row pgx.Row, d *Dive) error {
 
 	var format string
+	var manualLatitude, manualLongitude *float64
+
 	if err := row.Scan(
 		&d.ID,
 		&d.StartTimeUTC,
@@ -55,9 +57,16 @@ func scanDive(row pgx.Row, d *Dive) error {
 		&d.WaterType,
 		&d.WaterDensity,
 		&d.SurfaceIntervalSeconds,
-		&d.TripID); err != nil {
+		&d.TripID,
+		&manualLatitude,
+		&manualLongitude); err != nil {
 
 		return err
+	}
+
+	// The position the diver set manually, as one value: both or neither
+	if manualLatitude != nil && manualLongitude != nil {
+		d.Position = &Position{Latitude: manualLatitude, Longitude: manualLongitude}
 	}
 
 	// Postgres returns times in the server's time zone, always use UTC in the API

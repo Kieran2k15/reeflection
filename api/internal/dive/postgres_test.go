@@ -1000,3 +1000,99 @@ func TestPostgresTrips(t *testing.T) {
 		}
 	}
 }
+
+// The diver's positions in Postgres: saved apart from the file's GPS, kept by re-processing, cleared back to the file's.
+// A location from the point follows it; a typed one stays
+func TestPostgresDivePosition(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	user := testPostgresUser(t, s)
+	other := testPostgresUser(t, s)
+	fileKey := "uploads/test/two.uddf"
+
+	dives, err := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveDives(ctx, user, fileKey, "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.ListDives(ctx, user, "")
+	id := list[1].ID
+
+	// Changes the dive the way the handler does: checked first, which works out the position's area
+	update := func(userID, diveID string, changes DiveChanges) error {
+		if problem := checkDiveChanges(&changes); problem != "" {
+			t.Fatalf("changes %+v: %s", changes, problem)
+		}
+		return s.UpdateDive(ctx, userID, diveID, changes)
+	}
+
+	// Off Cozumel, which the places data knows
+	latitude, longitude := 20.42, -86.92
+	area := Position{Latitude: &latitude, Longitude: &longitude}.area()
+	if area == nil {
+		t.Fatal("test point: no area for it")
+	}
+	if err := update(user, id, DiveChanges{Position: &Position{Latitude: &latitude, Longitude: &longitude}}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Re-processing the file keeps it
+	if _, err := s.UpdateDives(ctx, user, fileKey, dives); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.GetDive(ctx, user, id)
+	if err != nil || positionText(d.Position) != "20.42, -86.92" {
+		t.Fatalf("got %s, %v; want the position kept", positionText(d.Position), err)
+	}
+	if d.StartLatitude != nil || d.EndLatitude != nil {
+		t.Errorf("the file's GPS changed: got %v, %v", deref(d.StartLatitude), deref(d.EndLatitude))
+	}
+	if derefString(d.Location) != *area {
+		t.Errorf("location: got %v, want %q (the dive had none)", derefString(d.Location), *area)
+	}
+
+	// Cleared: no position of its own, and the location that came from it goes too
+	if err := update(user, id, DiveChanges{Position: &Position{}}); err != nil {
+		t.Fatal(err)
+	}
+	d, _ = s.GetDive(ctx, user, id)
+	if d.Position != nil || d.Location != nil {
+		t.Errorf("after clearing: got %s, %v; want no position or location", positionText(d.Position), derefString(d.Location))
+	}
+
+	// A location typed by the user stays when the point moves or goes, and one sent with a position wins over its area
+	typed := "Palancar"
+	if err := update(user, id, DiveChanges{Location: &typed}); err != nil {
+		t.Fatal(err)
+	}
+	update(user, id, DiveChanges{Position: &Position{Latitude: &latitude, Longitude: &longitude}})
+	update(user, id, DiveChanges{Position: &Position{}})
+	if d, _ = s.GetDive(ctx, user, id); derefString(d.Location) != typed {
+		t.Errorf("typed location: got %v, want it kept", derefString(d.Location))
+	}
+
+	sent := "Columbia Wall"
+	update(user, id, DiveChanges{Location: &sent, Position: &Position{Latitude: &latitude, Longitude: &longitude}})
+	if d, _ = s.GetDive(ctx, user, id); derefString(d.Location) != sent {
+		t.Errorf("location sent with the position: got %v, want %q", derefString(d.Location), sent)
+	}
+
+	// From the point: moving it moves the location (Cozumel, then Bonaire)
+	update(user, id, DiveChanges{Location: new(string)})
+	update(user, id, DiveChanges{Position: &Position{Latitude: &latitude, Longitude: &longitude}})
+	bonaireLatitude, bonaireLongitude := 12.15, -68.27
+	bonaire := Position{Latitude: &bonaireLatitude, Longitude: &bonaireLongitude}
+	update(user, id, DiveChanges{Position: &bonaire})
+	if d, _ = s.GetDive(ctx, user, id); bonaire.area() == nil || derefString(d.Location) != *bonaire.area() {
+		t.Errorf("after moving the point: got %v, want %v", derefString(d.Location), derefString(bonaire.area()))
+	}
+
+	// Another user's dive, or an ID that isn't a UUID: not found
+	for _, c := range []struct{ user, dive string }{{other, id}, {user, "nope"}} {
+		if err := update(c.user, c.dive, DiveChanges{Position: &Position{}}); !errors.Is(err, ErrDiveNotFound) {
+			t.Errorf("user %s, dive %s: got %v, want ErrDiveNotFound", c.user, c.dive, err)
+		}
+	}
+}

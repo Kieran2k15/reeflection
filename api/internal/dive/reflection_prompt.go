@@ -29,6 +29,16 @@ func describeDive(dive Dive) string {
 		fmt.Fprintf(&text, "Coldest water: %.1f °C\n", *dive.MinTempC)
 	}
 
+	// The site's name, ex. "Palancar Reef"
+	if dive.SiteName != nil {
+		fmt.Fprintf(&text, "Dive site: %s\n", *dive.SiteName)
+	}
+
+	// Manual dive position set by the user
+	if dive.Position != nil {
+		fmt.Fprintf(&text, "Position (set by the diver, approximate): %.4f, %.4f\n", *dive.Position.Latitude, *dive.Position.Longitude)
+	}
+
 	// GPS coordinates
 	if dive.StartLatitude != nil && dive.StartLongitude != nil {
 		fmt.Fprintf(&text, "Start Location: %.4f, %.4f\n", *dive.StartLatitude, *dive.StartLongitude)
