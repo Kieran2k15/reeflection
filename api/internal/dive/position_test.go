@@ -38,7 +38,6 @@ func TestSetAndClearPosition(t *testing.T) {
 	store, r := testServer(true)
 	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
 	dive := &store.dives[0]
-	dive.Location = nil
 	fileLatitude := dive.StartLatitude
 
 	// Cozumel, which the places data knows
@@ -143,14 +142,18 @@ func TestBatchPosition(t *testing.T) {
 	}
 }
 
-// A location filled in from the point moves with it, and goes when it's cleared.
-// A location the user typed stays, and so does one sent with the position
+// The location follows the diver's position when they haven't typed one: it wins over the file's,
+// moves with the point, and goes back to the file's when the point is cleared. A typed location always wins
 func TestLocationFollowsPosition(t *testing.T) {
 
 	store, r := testServer(true)
 	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
 	dive := &store.dives[0]
-	dive.Location = nil
+
+	// The file's location, ex. from its GPS
+	fileLocation := "Phang Nga, Thailand"
+	dive.fileLocation = &fileLocation
+	dive.showLocation()
 
 	// Cozumel, then Bonaire: places knows both
 	cozumel, bonaire := places.Area(20.42, -86.92), places.Area(12.15, -68.27)
@@ -159,28 +162,40 @@ func TestLocationFollowsPosition(t *testing.T) {
 	}
 
 	testPosition(r, dive.ID, `{"latitude":20.42,"longitude":-86.92}`)
+	if derefString(dive.Location) != cozumel {
+		t.Errorf("after setting the point: got %v, want %q", derefString(dive.Location), cozumel)
+	}
+
 	testPosition(r, dive.ID, `{"latitude":12.15,"longitude":-68.27}`)
 	if derefString(dive.Location) != bonaire {
 		t.Errorf("after moving the point: got %v, want %q", derefString(dive.Location), bonaire)
 	}
 
 	testPosition(r, dive.ID, `{}`)
-	if dive.Location != nil {
-		t.Errorf("after clearing the point: got %v, want no location", derefString(dive.Location))
+	if derefString(dive.Location) != fileLocation {
+		t.Errorf("after clearing the point: got %v, want the file's %q", derefString(dive.Location), fileLocation)
 	}
 
 	// Typed by the user: the point doesn't change it
-	req := httptest.NewRequest(http.MethodPatch, "/dive/dives/"+dive.ID, strings.NewReader(`{"location":"Palancar"}`))
-	req.Header.Set("Content-Type", "application/json")
-	r.ServeHTTP(httptest.NewRecorder(), req)
+	testLocation := func(location string) {
+		req := httptest.NewRequest(http.MethodPatch, "/dive/dives/"+dive.ID, strings.NewReader(`{"location":"`+location+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	testLocation("Palancar")
 	testPosition(r, dive.ID, `{"latitude":20.42,"longitude":-86.92}`)
-	testPosition(r, dive.ID, `{}`)
 	if derefString(dive.Location) != "Palancar" {
-		t.Errorf("typed location: got %v, want it kept", derefString(dive.Location))
+		t.Errorf("typed location with a point: got %v, want it kept", derefString(dive.Location))
+	}
+
+	// Typed location cleared: back to the point's
+	testLocation("")
+	if derefString(dive.Location) != cozumel {
+		t.Errorf("typed location cleared: got %v, want %q", derefString(dive.Location), cozumel)
 	}
 
 	// Sent with the position: that location wins
-	req = httptest.NewRequest(http.MethodPatch, "/dive/dives/"+dive.ID, strings.NewReader(`{"location":"Columbia Wall","position":{"latitude":12.15,"longitude":-68.27}}`))
+	req := httptest.NewRequest(http.MethodPatch, "/dive/dives/"+dive.ID, strings.NewReader(`{"location":"Columbia Wall","position":{"latitude":12.15,"longitude":-68.27}}`))
 	req.Header.Set("Content-Type", "application/json")
 	r.ServeHTTP(httptest.NewRecorder(), req)
 	if derefString(dive.Location) != "Columbia Wall" {

@@ -28,7 +28,8 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 	// The same insert runs for every dive in the file
 	insertQuery := `INSERT INTO dives (user_id, file_key, file_dive_index, filename, format,
 	                    start_time_utc, utc_offset_seconds, start_time_local, duration_seconds,
-	                    max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, end_longitude, site_name, location,
+	                    max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, 
+						end_longitude, site_name, location_file,
 	                    water_type, water_density, surface_interval_seconds)
 	                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 	                ON CONFLICT (user_id, file_key, file_dive_index) DO NOTHING
@@ -282,23 +283,16 @@ func (s *PostgresStore) BatchUpdateDives(ctx context.Context, userID string, div
 	query := `UPDATE dives SET
 	              exclude_from_stats = COALESCE($3, exclude_from_stats),
 	              site_name = CASE WHEN $4 THEN NULLIF($5, '') ELSE site_name END,
-	              location = CASE
-	                  WHEN $6 THEN NULLIF($7, '')
-	                  WHEN $12 AND (location IS NULL OR location_from_manual_position) THEN $15
-	                  ELSE location END,
-	              location_from_manual_position = CASE
-	                  WHEN $6 THEN false
-	                  WHEN $12 AND (location IS NULL OR location_from_manual_position) THEN $15 IS NOT NULL
-	                  ELSE location_from_manual_position END,
+	              location = CASE WHEN $6 THEN NULLIF($7, '') ELSE location END,
 	              dive_notes = CASE WHEN $8 THEN NULLIF($9, '') ELSE dive_notes END,
 	              trip_id = CASE WHEN $10 THEN NULLIF($11, '')::uuid ELSE trip_id END,
 	              trip_assigned = trip_assigned OR $10,
 	              manual_latitude = CASE WHEN $12 THEN $13 ELSE manual_latitude END,
-	              manual_longitude = CASE WHEN $12 THEN $14 ELSE manual_longitude END
+	              manual_longitude = CASE WHEN $12 THEN $14 ELSE manual_longitude END,
+	              location_manual = CASE WHEN $12 THEN $15 ELSE location_manual END
 	          WHERE id = ANY($1) AND user_id = $2 AND deleted_at IS NULL`
 
-	// The diver's position: a point, or nil to clear it. Its area ($15) becomes the location if the dive has none,
-	// or if its location came from the point before. A location sent with it (or typed before) wins
+	// The diver's position: a point and its area, or nils to clear it
 	var latitude, longitude *float64
 	var area *string
 	if changes.Position != nil {

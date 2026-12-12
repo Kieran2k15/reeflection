@@ -1002,7 +1002,7 @@ func TestPostgresTrips(t *testing.T) {
 }
 
 // The diver's positions in Postgres: saved apart from the file's GPS, kept by re-processing, cleared back to the file's.
-// A location from the point follows it; a typed one stays
+// The location shown is the typed one, or the point's area, or the file's
 func TestPostgresDivePosition(t *testing.T) {
 	ctx := context.Background()
 	s := testPostgres(t)
@@ -1038,7 +1038,9 @@ func TestPostgresDivePosition(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Re-processing the file keeps it
+	// Re-processing the file keeps it, and the point's area wins over the file's location
+	fileLocation := "Phang Nga, Thailand"
+	dives[0].Location = &fileLocation
 	if _, err := s.UpdateDives(ctx, user, fileKey, dives); err != nil {
 		t.Fatal(err)
 	}
@@ -1050,16 +1052,16 @@ func TestPostgresDivePosition(t *testing.T) {
 		t.Errorf("the file's GPS changed: got %v, %v", deref(d.StartLatitude), deref(d.EndLatitude))
 	}
 	if derefString(d.Location) != *area {
-		t.Errorf("location: got %v, want %q (the dive had none)", derefString(d.Location), *area)
+		t.Errorf("location: got %v, want the point's %q", derefString(d.Location), *area)
 	}
 
-	// Cleared: no position of its own, and the location that came from it goes too
+	// Cleared: no position of its own, and the file's location again
 	if err := update(user, id, DiveChanges{Position: &Position{}}); err != nil {
 		t.Fatal(err)
 	}
 	d, _ = s.GetDive(ctx, user, id)
-	if d.Position != nil || d.Location != nil {
-		t.Errorf("after clearing: got %s, %v; want no position or location", positionText(d.Position), derefString(d.Location))
+	if d.Position != nil || derefString(d.Location) != fileLocation {
+		t.Errorf("after clearing: got %s, %v; want no position, %q", positionText(d.Position), derefString(d.Location), fileLocation)
 	}
 
 	// A location typed by the user stays when the point moves or goes, and one sent with a position wins over its area
@@ -1087,6 +1089,16 @@ func TestPostgresDivePosition(t *testing.T) {
 	update(user, id, DiveChanges{Position: &bonaire})
 	if d, _ = s.GetDive(ctx, user, id); bonaire.area() == nil || derefString(d.Location) != *bonaire.area() {
 		t.Errorf("after moving the point: got %v, want %v", derefString(d.Location), derefString(bonaire.area()))
+	}
+
+	// A location saved before location_file existed looks typed. Re-processing un-types it when it's the file's,
+	// so the point wins again
+	update(user, id, DiveChanges{Location: &fileLocation})
+	if _, err := s.UpdateDives(ctx, user, fileKey, dives); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ = s.GetDive(ctx, user, id); derefString(d.Location) != *bonaire.area() {
+		t.Errorf("after re-processing: got %v, want the point's %v", derefString(d.Location), derefString(bonaire.area()))
 	}
 
 	// Another user's dive, or an ID that isn't a UUID: not found

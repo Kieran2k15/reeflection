@@ -82,7 +82,9 @@ const (
 	placesQuery = `SELECT
 		count(DISTINCT lower(trim(substring(location from '[^,]*$')))),
 		count(DISTINCT lower(trim(location))) FILTER (WHERE location LIKE '%,%')
-		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND location IS NOT NULL`
+		FROM (SELECT ` + shownLocation + ` AS location FROM dives
+		      WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats) shown
+		WHERE location IS NOT NULL`
 
 	// Fetch trips with at least one counted dive
 	tripsQuery = `SELECT count(DISTINCT trip_id)

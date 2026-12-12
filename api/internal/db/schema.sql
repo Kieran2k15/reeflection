@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS dives (
     end_latitude              double precision,                                                 -- GPS fix where the dive ended, NULL if not known
     end_longitude             double precision,
     site_name                 text,                                                             -- from the file or the user, ex. "Palancar Reef"
-    location                  text,                                                             -- from the file, the GPS lookup or the user, ex. "Quintana Roo, Mexico"
+    location                  text,                                                             -- typed by the user, ex. "Quintana Roo, Mexico". Wins over location_manual and location_file
     water_type                text,                                                             -- the dive computer's setting: fresh, salt, en13319 or custom
     water_density             double precision,                                                 -- kg/m³, the number behind the water setting
     surface_interval_seconds  int,                                                              -- since the previous dive, from the dive computer
@@ -189,14 +189,10 @@ CREATE TABLE IF NOT EXISTS dive_reflections (
 
 CREATE INDEX IF NOT EXISTS dives_trip ON dives (trip_id);
 
--- Where the diver says the dive was, ex. when the computer got no GPS fix. NULL if they haven't said.
--- Kept apart from the file's start and end, so re-processing keeps it and it can be undone
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS manual_latitude double precision;
 ALTER TABLE dives ADD COLUMN IF NOT EXISTS manual_longitude double precision;
-
--- The location was filled in from that position, so it moves with it (and goes when it's cleared).
--- A location typed by the user, or from the file, stays put
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS location_from_manual_position boolean NOT NULL DEFAULT false;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS location_manual text;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS location_file text;
 
 -- Fast list of dives
 CREATE INDEX IF NOT EXISTS dives_user_start ON dives (user_id, start_time_local DESC);
