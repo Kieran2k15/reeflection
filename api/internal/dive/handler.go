@@ -320,11 +320,15 @@ func (h *Handler) deleteDive(c *gin.Context) {
 
 // The settings a user can change on a dive
 type DiveChanges struct {
-	ExcludeFromStats *bool   `json:"exclude_from_stats"`
-	SiteName         *string `json:"site_name"`
-	Location         *string `json:"location"`
-	DiveNotes        *string `json:"dive_notes"`
-	TripID           *string `json:"trip_id"`
+	ExcludeFromStats *bool     `json:"exclude_from_stats"`
+	SiteName         *string   `json:"site_name"`
+	Location         *string   `json:"location"`
+	DiveNotes        *string   `json:"dive_notes"`
+	TripID           *string   `json:"trip_id"`
+	Position         *Position `json:"position"`
+
+	// Filled in by checkDiveChanges. This isn't sent from client.
+	positionArea *string
 }
 
 // Checks and cleans the changes a user sent
@@ -332,7 +336,17 @@ func checkDiveChanges(changes *DiveChanges) string {
 
 	// Reject requests with nothing sent
 	if *changes == (DiveChanges{}) {
-		return "send at least one of exclude_from_stats, site_name, location, dive_notes, trip_id"
+		return "send at least one of exclude_from_stats, site_name, location, dive_notes, trip_id, position"
+	}
+
+	// User set a position manually, so get the area for it and append to the struct
+	if changes.Position != nil {
+
+		if problem := changes.Position.problem(); problem != "" {
+			return problem
+		}
+
+		changes.positionArea = changes.Position.area()
 	}
 
 	// Input sanitation on the location strings

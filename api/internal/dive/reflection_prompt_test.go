@@ -1,6 +1,9 @@
 package dive
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // A long dive is cut down to at most maxProfileRows (+ the last sample), keeping the start and end
 func TestProfileSamples(t *testing.T) {
@@ -20,5 +23,26 @@ func TestProfileSamples(t *testing.T) {
 	// A short dive is sent as it is
 	if short := profileSamples(samples[:10]); len(short) != 10 {
 		t.Errorf("short dive: got %d rows, want 10", len(short))
+	}
+}
+
+// The dive site and the position the diver set are in the text Claude gets
+func TestDescribeDivePlace(t *testing.T) {
+
+	site, latitude, longitude := "Christmas Point", 8.6533, 97.6452
+	text := describeDive(Dive{SiteName: &site, Position: &Position{Latitude: &latitude, Longitude: &longitude}})
+
+	for _, want := range []string{"Dive site: Christmas Point\n", "Position (set by the diver, approximate): 8.6533, 97.6452\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+
+	// Without them, no empty lines for them
+	bare := describeDive(Dive{})
+	for _, unwanted := range []string{"Dive site:", "Position"} {
+		if strings.Contains(bare, unwanted) {
+			t.Errorf("got %q for a dive without it:\n%s", unwanted, bare)
+		}
 	}
 }

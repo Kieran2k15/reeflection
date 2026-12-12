@@ -57,6 +57,10 @@ type fakeDive struct {
 	userID, fileKey string
 	index           int
 	deleted         bool // soft-deleted, like deleted_at in Postgres
+
+	// The location was filled in from the diver's position, like location_from_manual_position
+	locationFromManualPosition bool
+
 	Dive
 }
 
@@ -246,9 +250,23 @@ func (f *fakeStore) BatchUpdateDives(ctx context.Context, userID string, diveIDs
 				}
 				if changes.Location != nil {
 					f.dives[i].Location = name(changes.Location)
+					f.dives[i].locationFromManualPosition = false
 				}
 				if changes.DiveNotes != nil {
 					f.dives[i].DiveNotes = name(changes.DiveNotes)
+				}
+				if changes.Position != nil {
+					f.dives[i].Position = nil
+					if !changes.Position.clears() {
+						position := *changes.Position
+						f.dives[i].Position = &position
+					}
+
+					// The point's area becomes the location if there's none, or if it came from the point before
+					if changes.Location == nil && (f.dives[i].Location == nil || f.dives[i].locationFromManualPosition) {
+						f.dives[i].Location = changes.positionArea
+						f.dives[i].locationFromManualPosition = f.dives[i].Location != nil
+					}
 				}
 				updated++
 			}
