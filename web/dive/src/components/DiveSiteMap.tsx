@@ -105,6 +105,8 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
           setZoom(Math.round(e.detail.zoom))
           setSelected(null)
         }}
+        // A click on the map, away from the pins, closes the dive list
+        onClick={() => setSelected(null)}
         colorScheme={ColorScheme.FOLLOW_SYSTEM}
         gestureHandling="cooperative"
         disableDefaultUI

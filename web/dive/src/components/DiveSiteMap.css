@@ -31,3 +31,9 @@
 .dive-map-info a {
   color: #0b62c4;
 }
+
+/* Google's close button (×) on the dive list follows the dark theme, so it's light on the list's white box and can't be seen.
+   gm-ui-hover-effect is Google's own class name, so check this if the button disappears again after a Maps update */
+.dive-map .gm-ui-hover-effect > span {
+  background-color: #1f2328 !important;
+}
