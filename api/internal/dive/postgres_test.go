@@ -1091,14 +1091,25 @@ func TestPostgresDivePosition(t *testing.T) {
 		t.Errorf("after moving the point: got %v, want %v", derefString(d.Location), derefString(bonaire.area()))
 	}
 
-	// A location saved before location_file existed looks typed. Re-processing un-types it when it's the file's,
-	// so the point wins again
+	// Typed now, the same as the file's location: re-processing keeps it
 	update(user, id, DiveChanges{Location: &fileLocation})
 	if _, err := s.UpdateDives(ctx, user, fileKey, dives); err != nil {
 		t.Fatal(err)
 	}
+	if d, _ = s.GetDive(ctx, user, id); derefString(d.Location) != fileLocation {
+		t.Errorf("typed location after re-processing: got %v, want %q kept", derefString(d.Location), fileLocation)
+	}
+
+	// Saved before location_file existed: the file's location sits in location, where it looks typed.
+	// The first re-process moves it out, so the point wins again
+	if _, err := s.pool.Exec(ctx, `UPDATE dives SET location_file = NULL WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateDives(ctx, user, fileKey, dives); err != nil {
+		t.Fatal(err)
+	}
 	if d, _ = s.GetDive(ctx, user, id); derefString(d.Location) != *bonaire.area() {
-		t.Errorf("after re-processing: got %v, want the point's %v", derefString(d.Location), derefString(bonaire.area()))
+		t.Errorf("old dive after re-processing: got %v, want the point's %v", derefString(d.Location), derefString(bonaire.area()))
 	}
 
 	// Another user's dive, or an ID that isn't a UUID: not found

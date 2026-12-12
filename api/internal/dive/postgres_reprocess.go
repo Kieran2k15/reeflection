@@ -52,10 +52,13 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 	// Undoes everything if we return before Commit. Does nothing after Commit.
 	defer tx.Rollback(ctx)
 
-	// The same queries run for every dive in the file
+	// The same queries run for every dive in the file.
+	// A dive saved before location_file existed has the file's location in location, where it looks typed:
+	// the first re-process moves it out. After that, a typed location is never touched
 	updateQuery := `UPDATE dives SET start_time_utc = $4, utc_offset_seconds = $5, start_time_local = $6, duration_seconds = $7,
 	                    max_depth_m = $8, min_temp_c = $9, start_latitude = $10, start_longitude = $11, end_latitude = $12, end_longitude = $13,
-	                    site_name = COALESCE(site_name, $14), location = NULLIF(location, $15), location_file = $15,
+	                    site_name = COALESCE(site_name, $14),
+	                    location = CASE WHEN location_file IS NULL THEN NULLIF(location, $15) ELSE location END, location_file = $15,
 	                    water_type = $16, water_density = $17, surface_interval_seconds = $18
 	                WHERE user_id = $1 AND file_key = $2 AND file_dive_index = $3
 	                RETURNING id`

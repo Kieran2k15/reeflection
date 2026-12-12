@@ -386,11 +386,12 @@ func (f *fakeStore) UpdateDives(ctx context.Context, userID, fileKey string, div
 				dive.ID, dive.Format, dive.Filename, dive.Position = saved.ID, saved.Format, saved.Filename, saved.Position
 				saved.Dive = dive
 
-				// The file's location is refreshed. A location equal to it wasn't typed, like NULLIF in Postgres
-				saved.fileLocation = dive.Location
-				if saved.typedLocation != nil && dive.Location != nil && *saved.typedLocation == *dive.Location {
+				// The file's location is refreshed. On a dive saved before there was one, a location equal to it
+				// wasn't typed, like PostgresStore.UpdateDives
+				if saved.fileLocation == nil && saved.typedLocation != nil && dive.Location != nil && *saved.typedLocation == *dive.Location {
 					saved.typedLocation = nil
 				}
+				saved.fileLocation = dive.Location
 				saved.showLocation()
 				updated++
 			}
