@@ -40,8 +40,8 @@ export default function DiveSettings({ dive, onChange }: {
       const updated = await getDive(dive.id)
       if (updated) onChange(updated)
       setOpen(false)
-    } catch (err) {
-      setError(`Re-processed, but couldn't load the changes: ${(err as Error).message}. Reload the page to see them`)
+    } catch {
+      setError('Re-processed. Reload the page to see the changes')
     } finally {
       setReprocessing(false)
     }
@@ -87,10 +87,7 @@ export default function DiveSettings({ dive, onChange }: {
               disabled={saving || reprocessing}
               onChange={(e) => handleExclude(e.target.checked)}
             />
-            <span>
-              Exclude from stats
-              <span className="menu-hint">Leaves this dive out of the Summary totals and records, ex. a pool session</span>
-            </span>
+            <span>Exclude from stats</span>
           </label>
 
           {/* Reads the dive's file again with the latest parser and analysis.

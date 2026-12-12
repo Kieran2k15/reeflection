@@ -11,7 +11,7 @@ describe('coordinates', () => {
   })
 
   test("refuses what isn't two numbers on the map", () => {
-    for (const text of ['', '8.65', '8.65, 97.64, 3', 'north, east', '91, 0', '0, -181']) {
+    for (const text of ['', '8.65', '8.6533,', ',97.6452', '8.65, 97.64, 3', 'north, east', '91, 0', '0, -181']) {
       expect(parseCoordinates(text)).toBeNull()
     }
   })

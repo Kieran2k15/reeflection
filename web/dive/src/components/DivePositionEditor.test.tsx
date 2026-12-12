@@ -56,7 +56,7 @@ describe('DivePositionEditor', () => {
     const { user } = renderEditor(NO_GPS)
     await user.type(screen.getByRole('textbox', { name: 'Latitude, longitude' }), 'somewhere near Similan')
     await user.click(screen.getByRole('button', { name: 'Save position' }))
-    expect(screen.getByText(/Enter a latitude and longitude/)).toBeInTheDocument()
+    expect(screen.getByText('Enter coordinates like 8.6533, 97.6452')).toBeInTheDocument()
     expect(setDivePosition).not.toHaveBeenCalled()
   })
 
@@ -78,7 +78,6 @@ describe('DivePositionEditor', () => {
   test("set by the diver, on a dive with GPS: goes back to the computer's position", async () => {
     const dive = makeDive({ id: 'd1', start_latitude: 8.7, start_longitude: 97.7, position: { latitude: 8.6533, longitude: 97.6452 } })
     const { user } = renderEditor(dive)
-    expect(screen.getByText(/Set by you/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: "Use the dive computer's position" }))
     expect(setDivePosition).toHaveBeenCalledWith('d1', null)
@@ -118,6 +117,6 @@ describe('DivePositionEditor', () => {
     vi.mocked(getDive).mockRejectedValue(new Error('server down'))
     const { user } = renderEditor(NO_GPS)
     await user.type(screen.getByRole('textbox', { name: 'Latitude, longitude' }), '8.6533, 97.6452{Enter}')
-    expect(await screen.findByText(/Saved, but couldn't load the dive again: server down/)).toBeInTheDocument()
+    expect(await screen.findByText('Saved. Reload the page to see the changes')).toBeInTheDocument()
   })
 })

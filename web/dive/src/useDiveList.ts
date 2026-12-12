@@ -28,6 +28,9 @@ export function useDiveList(tripId = ''): {
   // The trip the list is for now, so an action from the trip before can't reload this one
   const currentTrip = useRef(tripId)
 
+  // Counts the name saves for each dive, so only the newest one's read-back is shown
+  const nameSaves = useRef(new Map<string, number>())
+
   // Load the dives again when going to a different trip
   useEffect(() => {
 
@@ -64,6 +67,9 @@ export function useDiveList(tripId = ''): {
 
   // Saves a site name or location typed into the table, then shows it in the row
   async function saveName(dive: Dive, changes: DiveChanges): Promise<void> {
+    const save = (nameSaves.current.get(dive.id) ?? 0) + 1
+    nameSaves.current.set(dive.id, save)
+
     await updateDive(dive.id, changes)
     const trimmed = (value: string | undefined, before: string | null) => (value === undefined ? before : value.trim() || null)
     setDives((list) => list?.map((d) => d.id !== dive.id ? d : {
@@ -73,10 +79,11 @@ export function useDiveList(tripId = ''): {
     }) ?? null)
 
     // Then read it back: a cleared location falls back to the position's or the file's, which only the API knows.
-    // If that fails, the guess above stays until the list is reloaded
+    // Only for the newest save of this dive, so a slow read-back can't undo a later change.
+    // If it fails, the guess above stays until the list is reloaded
     getDive(dive.id)
       .then((updated) => {
-        if (!updated) return
+        if (!updated || nameSaves.current.get(dive.id) !== save) return
         setDives((list) => list?.map((d) => d.id !== dive.id ? d : { ...d, site_name: updated.site_name, location: updated.location }) ?? null)
       })
       .catch(() => {})

@@ -45,7 +45,7 @@ describe('DiveSettings', () => {
     const { onChange, user } = await openSettings()
 
     await user.click(screen.getByRole('button', { name: 'Re-process this dive' }))
-    expect(await screen.findByText("Re-processed, but couldn't load the changes: server down. Reload the page to see them")).toBeInTheDocument()
+    expect(await screen.findByText('Re-processed. Reload the page to see the changes')).toBeInTheDocument()
     expect(screen.queryByText(/Couldn't re-process/)).not.toBeInTheDocument()
     expect(onChange).not.toHaveBeenCalled()
   })

@@ -78,10 +78,10 @@ describe('NewTripDialog', () => {
     expect(onCreated).not.toHaveBeenCalled()
   })
 
-  test('hides dives already in a trip until asked', async () => {
+  test('hides dives already in a trip until unchecked', async () => {
     const { user } = await renderDialog()
     expect(screen.queryByText('Dive 6')).not.toBeInTheDocument()
-    await user.click(screen.getByLabelText('Show dives already in a trip'))
+    await user.click(screen.getByLabelText('Hide dives already in a trip'))
     expect(screen.getByText('Dive 6')).toBeInTheDocument()
   })
 

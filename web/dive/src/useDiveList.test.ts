@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { getDive, listDives } from './api'
+import { getDive, listDives, type Dive } from './api'
 import { makeDive } from './test/fixtures'
 import { useDiveList } from './useDiveList'
 
@@ -23,6 +23,22 @@ describe('useDiveList', () => {
 
     await act(() => result.current.saveName(result.current.dives![0], { location: '' }))
     await waitFor(() => expect(result.current.dives?.[0].location).toBe('Phang Nga, Thailand'))
+  })
+
+  // Two quick edits: the first save's read-back comes back last, and doesn't undo the second
+  test("a slow read-back from an earlier save doesn't undo a later one", async () => {
+    vi.mocked(listDives).mockResolvedValueOnce([makeDive({ id: 'd1', location: null })])
+    let answerFirst: (dive: Dive) => void = () => {}
+    vi.mocked(getDive)
+      .mockImplementationOnce(() => new Promise((resolve) => { answerFirst = resolve }))
+      .mockResolvedValueOnce(makeDive({ id: 'd1', location: 'Bonaire' }))
+    const { result } = renderHook(() => useDiveList())
+    await waitFor(() => expect(result.current.dives).toHaveLength(1))
+
+    await act(() => result.current.saveName(result.current.dives![0], { location: 'Cozumel' }))
+    await act(() => result.current.saveName(result.current.dives![0], { location: 'Bonaire' }))
+    await act(async () => answerFirst(makeDive({ id: 'd1', location: 'Cozumel' })))
+    expect(result.current.dives?.[0].location).toBe('Bonaire')
   })
 
   // The save worked, so a failed read back keeps the location as typed

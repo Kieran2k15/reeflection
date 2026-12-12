@@ -51,8 +51,8 @@ export default function DivePositionEditor({ dive, mapsKey, nearby, onChange }: 
         const shown = divePosition(updated)
         setText(shown ? formatCoordinates(shown) : '')
       }
-    } catch (err) {
-      setError(`Saved, but couldn't load the dive again: ${(err as Error).message}. Reload the page to see it`)
+    } catch {
+      setError('Saved. Reload the page to see the changes')
     } finally {
       setSaving(false)
     }
@@ -61,7 +61,7 @@ export default function DivePositionEditor({ dive, mapsKey, nearby, onChange }: 
   // Save button: the typed coordinates, or why they can't be saved
   function saveTyped(): void {
     if (!typed) {
-      setError('Enter a latitude and longitude, ex. 8.6533, 97.6452')
+      setError('Enter coordinates like 8.6533, 97.6452')
       return
     }
     save(typed)
@@ -72,13 +72,14 @@ export default function DivePositionEditor({ dive, mapsKey, nearby, onChange }: 
   return (
     <div className="position-editor">
 
-      {/* Where the position shown comes from */}
-      <p className="muted">
-        {setByDiver && 'Set by you. '}
-        {setByDiver && computer && "The dive computer's GPS is kept, and used again if you remove yours."}
-        {!setByDiver && computer && `From the dive computer's GPS: ${formatCoordinates(computer)}`}
-        {!setByDiver && !computer && "The dive computer didn't record a position. Click the map, or enter coordinates."}
-      </p>
+      {/* Where the position shown comes from, when it isn't the diver's own */}
+      {!setByDiver && (
+        <p className="muted">
+          {computer
+            ? `From the dive computer's GPS: ${formatCoordinates(computer)}`
+            : "The dive computer didn't record a position. Click the map, or enter coordinates."}
+        </p>
+      )}
 
       {/* Click to place the dive. The computer's position stays on the map for reference */}
       {/* Starts again on each saved position, ex. after "Same spot as" or removing yours */}
@@ -111,7 +112,7 @@ export default function DivePositionEditor({ dive, mapsKey, nearby, onChange }: 
               saveTyped()
             }
           }}
-          placeholder="ex. 8.6533, 97.6452"
+          placeholder="8.6533, 97.6452"
           aria-label="Latitude, longitude"
           disabled={saving}
         />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { getDive, listDives, updateDive, type Dive, type DiveChanges } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
@@ -25,6 +25,9 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   // undefined = loading, null = not found
   const [dive, setDive] = useState<Dive | null | undefined>(undefined)
   const [error, setError] = useState('')
+
+  // Counts the name saves, so only the newest one's read-back is shown
+  const latestNameSave = useRef(0)
 
   // Every dive, newest first: their IDs for the older and newer links, and a nearby dive's spot on the Details tab.
   // Loaded once, not for every dive
@@ -86,14 +89,22 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   // Saves a site name or location typed into the header, then shows it
   async function saveName(changes: DiveChanges) {
     if (!dive) return
-    await updateDive(dive.id, changes)
+    const diveId = dive.id
+    const save = ++latestNameSave.current
+
+    await updateDive(diveId, changes)
     const trimmed = (value: string | undefined, before: string | null) => (value === undefined ? before : value.trim() || null)
-    const id = dive.id
-    setDive((d) => (d && d.id === id ? { ...d, site_name: trimmed(changes.site_name, d.site_name), location: trimmed(changes.location, d.location) } : d))
+    setDive((d) => (d && d.id === diveId ? { ...d, site_name: trimmed(changes.site_name, d.site_name), location: trimmed(changes.location, d.location) } : d))
 
     // Then read it back: a cleared location falls back to the position's or the file's, which only the API knows.
-    // If that fails, the guess above stays until the page is reloaded
-    getDive(dive.id).then((updated) => { if (updated) showUpdated(updated) }).catch(() => {})
+    // Only the names, and only for the newest save, so a slow read-back can't undo a later change.
+    // If it fails, the guess above stays until the page is reloaded
+    getDive(diveId)
+      .then((updated) => {
+        if (!updated || save !== latestNameSave.current) return
+        setDive((d) => (d && d.id === diveId ? { ...d, site_name: updated.site_name, location: updated.location } : d))
+      })
+      .catch(() => {})
   }
 
   // Shows a dive read again after a change (Details tab, re-processing). If the page has moved on to another dive
@@ -168,12 +179,11 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
 
       {/* Overview: what the dive computer recorded. Details: what to add or correct by hand. Read-only sessions just see the overview */}
       {!readOnly && (
-        <div className="tabs" role="tablist" aria-label="Dive page">
+        <div className="tabs" role="group" aria-label="Dive page">
           {(['overview', 'details'] as const).map((name) => (
             <button
               key={name}
-              role="tab"
-              aria-selected={tab === name}
+              aria-pressed={tab === name}
               className={tab === name ? 'tab active' : 'tab'}
               onClick={() => setSearchParams(name === 'overview' ? {} : { tab: name }, { replace: true })}
             >
@@ -202,7 +212,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
             </div>
 
             {/* Only show if there us sample data */}
-            {samples.length > 1 ? <DiveProfileChart samples={samples} highlights={diveHighlights(dive)} events={diveEvents(dive)} metrics={metrics} /> : <p className="muted">This log has no samples recorded.</p>}
+            {samples.length > 1 ? <DiveProfileChart samples={samples} highlights={diveHighlights(dive)} events={diveEvents(dive)} metrics={metrics} /> : <p className="muted">No depth data recorded.</p>}
           </section>
 
           <div className="dive-columns">

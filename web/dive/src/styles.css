@@ -268,7 +268,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .menu-check { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
 .menu-check:hover { background: var(--bg-subtle); }
 .menu-check input { margin-top: 3px; }
-.menu-hint { display: block; color: var(--muted); font-size: 13px; }
 .menu-status.error { color: var(--error); }
 
 /* Text you can edit in place (InlineEdit): the pencil shows on hover, or always on touch screens */

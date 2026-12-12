@@ -10,8 +10,9 @@ export function formatCoordinates(position: LatLng): string {
 // null if it isn't two numbers, or they're off the map
 export function parseCoordinates(text: string): LatLng | null {
 
+  // Two parts, neither empty: "8.6533," would otherwise read as 8.6533, 0
   const parts = text.trim().split(/[\s,]+/)
-  if (parts.length !== 2) return null
+  if (parts.length !== 2 || parts.includes('')) return null
 
   const [lat, lng] = parts.map(Number)
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
