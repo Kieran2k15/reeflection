@@ -432,6 +432,14 @@ export async function reprocessDives(): Promise<ReprocessResult> {
   return res.json()
 }
 
+// Reads the file one dive came from again with the latest parser, and updates its dives (any others from that file too)
+// POST /dive/dives/:id/reprocess
+export async function reprocessDive(id: string): Promise<ReprocessResult> {
+  const res = await apiFetch(`/dive/dives/${encodeURIComponent(id)}/reprocess`, { method: 'POST' })
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
 // Throws if the API didn't sign us out (the cookie would still work)
 export async function signOut() {
   const res = await apiFetch('/auth/logout', { method: 'POST' })

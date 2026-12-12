@@ -48,6 +48,7 @@ type DiveStore interface {
 	GetLatestDive(ctx context.Context, userID string) (Dive, error)
 	DeleteDives(ctx context.Context, userID string, diveIDs []string) (deletedCount int, emptiedFiles []string, err error)
 	RestoreDives(ctx context.Context, userID, fileKey string) error
+	GetDiveFile(ctx context.Context, userID, diveID string) (StoredFile, error)
 	ListFiles(ctx context.Context, userID string) ([]StoredFile, error)
 	UpdateDives(ctx context.Context, userID, fileKey string, dives []Dive) (updated int, err error)
 
@@ -104,7 +105,8 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.PATCH("/dives/:id", auth.RequireWritable(), h.updateDive)
 	rg.DELETE("/dives/:id", auth.RequireWritable(), h.deleteDive)
 	rg.POST("/dives/delete", auth.RequireWritable(), h.deleteDives)
-	rg.POST("/dives/reprocess", auth.RequireWritable(), h.reprocess)
+	rg.POST("/dives/reprocess", auth.RequireWritable(), h.reprocessDives)
+	rg.POST("/dives/:id/reprocess", auth.RequireWritable(), h.reprocessDive)
 	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
 
 	// Reflection
