@@ -327,6 +327,16 @@ func (f *fakeStore) GetFile(ctx context.Context, key string) ([]byte, error) {
 	return data, nil
 }
 
+// Like PostgresStore.GetDiveFile: the file one of the user's (not deleted) dives came from
+func (f *fakeStore) GetDiveFile(ctx context.Context, userID, diveID string) (StoredFile, error) {
+	for _, fd := range f.dives {
+		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
+			return StoredFile{Key: fd.fileKey, Filename: fd.Filename, Format: fd.Format}, nil
+		}
+	}
+	return StoredFile{}, ErrDiveNotFound
+}
+
 // Like PostgresStore.ListFiles: one entry per file key the user has dives from
 func (f *fakeStore) ListFiles(ctx context.Context, userID string) ([]StoredFile, error) {
 	files := []StoredFile{}

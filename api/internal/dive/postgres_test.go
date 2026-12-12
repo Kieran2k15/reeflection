@@ -376,6 +376,19 @@ func TestPostgresUpdateDives(t *testing.T) {
 		t.Fatalf("files: got %+v", files)
 	}
 
+	// One dive's file, for re-processing just that dive
+	if file, err := s.GetDiveFile(ctx, user, list[1].ID); err != nil || file != files[0] {
+		t.Fatalf("dive's file: got %+v, %v; want %+v", file, err, files[0])
+	}
+
+	// The deleted dive, another user's view of it, or an ID that isn't a UUID: not found
+	other := testPostgresUser(t, s)
+	for _, c := range []struct{ user, dive string }{{user, list[0].ID}, {other, list[1].ID}, {user, "nope"}} {
+		if _, err := s.GetDiveFile(ctx, c.user, c.dive); !errors.Is(err, ErrDiveNotFound) {
+			t.Errorf("user %s, dive %s: got %v, want ErrDiveNotFound", c.user, c.dive, err)
+		}
+	}
+
 	// The parser now finds a start and end location, a site, and one sample fewer on the first dive
 	siteName := "SS Thistlegorm"
 	dives[0].SiteName = &siteName

@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // The user's uploaded files, one per S3 key, including files whose dives are all deleted but still stored
@@ -119,4 +120,33 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 	}
 
 	return updated, nil
+}
+
+// The file one of the user's dives came from
+// ErrDiveNotFound if there's no such dive
+func (s *PostgresStore) GetDiveFile(ctx context.Context, userID, diveID string) (StoredFile, error) {
+
+	query := `SELECT file_key, filename, format FROM dives WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`
+
+	var file StoredFile
+	var format string
+
+	err := s.pool.QueryRow(
+		ctx,
+		query,
+		diveID,
+		userID).Scan(&file.Key, &file.Filename, &format)
+
+	// No such dive, or the ID isn't even a valid UUID (Postgres error 22P02)
+	var pgErr *pgconn.PgError
+	if errors.Is(err, pgx.ErrNoRows) || (errors.As(err, &pgErr) && pgErr.Code == "22P02") {
+		return StoredFile{}, ErrDiveNotFound
+	}
+
+	if err != nil {
+		return StoredFile{}, fmt.Errorf("get dive file: %w", err)
+	}
+
+	file.Format = Format(format)
+	return file, nil
 }

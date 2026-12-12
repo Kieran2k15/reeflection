@@ -1,9 +1,10 @@
 import { useRef, useState, type ReactElement } from 'react'
-import { updateDive, type Dive } from '../api'
+import { getDive, reprocessDive, updateDive, type Dive } from '../api'
 import { useDismiss } from '../useDismiss'
 
-// Settings for one dive: a gear button on the dive page, with a dropdown under it
-// onChange: gets the dive back with the new settings once they're saved
+// Settings for one dive: a gear button on the dive page, with a dropdown under it.
+// Exclude from stats, and Re-process (reads the dive's file again, ex. after the analysis learns something new)
+// onChange: gets the dive back with the new settings once they're saved, or re-read after re-processing
 export default function DiveSettings({ dive, onChange }: {
   dive: Dive
   onChange: (dive: Dive) => void
@@ -16,6 +17,27 @@ export default function DiveSettings({ dive, onChange }: {
   // The dropdown and its button, to tell clicks inside it from clicks elsewhere
   const menuRef = useRef<HTMLDivElement>(null)
   useDismiss(menuRef, open, () => setOpen(false))
+
+  // Re-processing is running
+  const [reprocessing, setReprocessing] = useState(false)
+
+  // Reads the dive's file again, then the dive itself, so the page shows the new highlights and events
+  async function handleReprocess(): Promise<void> {
+
+    setReprocessing(true)
+    setError('')
+
+    try {
+      await reprocessDive(dive.id)
+      const updated = await getDive(dive.id)
+      if (updated) onChange(updated)
+      setOpen(false)
+    } catch (err) {
+      setError(`Couldn't re-process: ${(err as Error).message}`)
+    } finally {
+      setReprocessing(false)
+    }
+  }
 
   // Saves the checkbox, and only shows it as changed once the API has it
   async function handleExclude(exclude: boolean) {
@@ -54,7 +76,7 @@ export default function DiveSettings({ dive, onChange }: {
             <input
               type="checkbox"
               checked={dive.exclude_from_stats}
-              disabled={saving}
+              disabled={saving || reprocessing}
               onChange={(e) => handleExclude(e.target.checked)}
             />
             <span>
@@ -62,6 +84,11 @@ export default function DiveSettings({ dive, onChange }: {
               <span className="menu-hint">Leaves this dive out of the Summary totals and records, ex. a pool session</span>
             </span>
           </label>
+
+          {/* Reads the dive's file again with the latest parser and analysis */}
+          <button className="menu-item" role="menuitem" onClick={handleReprocess} disabled={reprocessing || saving}>
+            {reprocessing ? 'Re-processing...' : 'Re-process this dive'}
+          </button>
 
           {error && <div className="menu-status error">{error}</div>}
         </div>
