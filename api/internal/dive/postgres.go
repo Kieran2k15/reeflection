@@ -12,6 +12,9 @@ import (
 // Returned by DiveStore.GetDive when the user has no dive with that ID
 var ErrDiveNotFound = errors.New("dive not found")
 
+// Returned by DiveStore.GetDiveFile for a dive entered by hand, which has no file
+var ErrNoFile = errors.New("dive has no file")
+
 // Returned by DiveStore.GetTrip when the user has no trip with that ID
 var ErrTripNotFound = errors.New("trip not found")
 

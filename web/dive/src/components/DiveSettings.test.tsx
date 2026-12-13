@@ -27,6 +27,13 @@ async function openSettings() {
 
 describe('DiveSettings', () => {
 
+  test('no Re-process for a dive entered by hand, which has no file', async () => {
+    render(<DiveSettings dive={makeDive({ id: 'd2', format: 'manual' })} onChange={vi.fn()} />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Dive settings' }))
+    expect(screen.getByText('Exclude from stats')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Re-process this dive' })).not.toBeInTheDocument()
+  })
+
   // ex. a dive saved before the analysis learned about the computer's ascent alerts
   test('Re-process reads the dive again and shows it', async () => {
     const updated = { ...DIVE, highlights: [{ kind: 'ascent' as const, level: 'critical' as const, start_s: 1808, end_s: 1833, start_depth_m: 14.3, end_depth_m: 11.2 }] }

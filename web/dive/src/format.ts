@@ -110,6 +110,8 @@ export function formatSource(format: string) {
       return 'Garmin FIT'
     case 'uddf':
       return 'Shearwater UDDF'
+    case 'manual':
+      return 'Entered manually'
     default:
       return format.toUpperCase()
   }

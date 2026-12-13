@@ -88,6 +88,18 @@ func (f *fakeStore) SaveFile(ctx context.Context, key string, body []byte, conte
 	return nil
 }
 
+// Like PostgresStore.CreateDive: a dive with no file. Its location is a typed one, and its position's area is kept
+func (f *fakeStore) CreateDive(ctx context.Context, userID string, dive Dive) (string, error) {
+	dive.ID = fmt.Sprintf("dive-%d", len(f.dives)+1)
+	saved := fakeDive{userID: userID, index: -1, typedLocation: dive.Location, Dive: dive}
+	if dive.Position != nil {
+		saved.manualLocation = dive.Position.area()
+	}
+	saved.showLocation()
+	f.dives = append(f.dives, saved)
+	return dive.ID, nil
+}
+
 func (f *fakeStore) SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error {
 	for i, d := range dives {
 
@@ -303,15 +315,31 @@ func (f *fakeStore) GetLatestDive(ctx context.Context, userID string) (Dive, err
 func (f *fakeStore) DeleteDives(ctx context.Context, userID string, diveIDs []string) (int, []string, error) {
 	deleted := 0
 	touched := map[string]bool{}
+	manual := map[string]bool{}
 	for _, id := range diveIDs {
 		for i, fd := range f.dives {
 			if fd.userID == userID && fd.ID == id && !fd.deleted {
+				deleted++
+
+				// Entered by hand: no file, so it's removed straight away, like PostgresStore.DeleteDives
+				if fd.index < 0 {
+					manual[fd.ID] = true
+					continue
+				}
+
 				f.dives[i].deleted = true
 				touched[fd.fileKey] = true
-				deleted++
 			}
 		}
 	}
+
+	kept := f.dives[:0]
+	for _, d := range f.dives {
+		if d.userID != userID || !manual[d.ID] {
+			kept = append(kept, d)
+		}
+	}
+	f.dives = kept
 
 	var emptied []string
 	for key := range touched {
@@ -357,18 +385,21 @@ func (f *fakeStore) GetFile(ctx context.Context, key string) ([]byte, error) {
 func (f *fakeStore) GetDiveFile(ctx context.Context, userID, diveID string) (StoredFile, error) {
 	for _, fd := range f.dives {
 		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
+			if fd.index < 0 {
+				return StoredFile{}, ErrNoFile // entered by hand
+			}
 			return StoredFile{Key: fd.fileKey, Filename: fd.Filename, Format: fd.Format}, nil
 		}
 	}
 	return StoredFile{}, ErrDiveNotFound
 }
 
-// Like PostgresStore.ListFiles: one entry per file key the user has dives from
+// Like PostgresStore.ListFiles: one entry per file key the user has dives from. Dives entered by hand have none
 func (f *fakeStore) ListFiles(ctx context.Context, userID string) ([]StoredFile, error) {
 	files := []StoredFile{}
 	seen := map[string]bool{}
 	for _, fd := range f.dives {
-		if fd.userID == userID && !seen[fd.fileKey] {
+		if fd.userID == userID && fd.index >= 0 && !seen[fd.fileKey] {
 			seen[fd.fileKey] = true
 			files = append(files, StoredFile{Key: fd.fileKey, Filename: fd.Filename, Format: fd.Format})
 		}

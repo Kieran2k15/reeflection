@@ -54,7 +54,7 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
     return (
       <div className="empty">
         <p>No dives yet</p>
-        {!user.read_only && <Link className="button" to="/upload">Upload a dive log</Link>}
+        {!user.read_only && <Link className="button" to="/add">Add dives</Link>}
       </div>
     )
   }

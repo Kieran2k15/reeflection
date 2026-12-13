@@ -35,7 +35,7 @@ describe('DivePositionEditor', () => {
 
   test('typed coordinates are saved, then the dive is read again', async () => {
     const { onChange, user } = renderEditor(NO_GPS)
-    expect(screen.getByText(/didn't record a position/)).toBeInTheDocument()
+    expect(screen.getByText('No position yet. Click the map to add one.')).toBeInTheDocument()
 
     await user.type(screen.getByRole('textbox', { name: 'Latitude, longitude' }), '8.6533, 97.6452{Enter}')
     expect(setDivePosition).toHaveBeenCalledWith('d1', { lat: 8.6533, lng: 97.6452 })

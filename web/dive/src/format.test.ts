@@ -154,6 +154,7 @@ describe('formatSource', () => {
   test.each([
     ['fit', 'Garmin FIT'],
     ['uddf', 'Shearwater UDDF'],
+    ['manual', 'Entered manually'],
     ['xml', 'XML'],
   ])('%s → %s', (format, want) => {
     expect(formatSource(format)).toBe(want)

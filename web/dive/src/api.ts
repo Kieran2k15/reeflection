@@ -250,6 +250,32 @@ export type DiveChanges = {
   position?: { latitude?: number, longitude?: number } // {} clears the diver's position (setDivePosition)
 }
 
+// A dive entered by hand. start_time_local, duration_seconds and max_depth_m are required
+// POST /dive/dives/create
+export type NewDive = {
+  start_time_local: string // the diver's local time, ex. "2026-12-11T11:49:00"
+  duration_seconds: number
+  max_depth_m: number
+  min_temp_c?: number
+  water_type?: 'salt' | 'fresh'
+  site_name?: string
+  location?: string
+  dive_notes?: string
+  position?: { latitude: number, longitude: number }
+}
+
+// Adds a dive entered by hand. Returns the new dive's ID
+export async function createDive(dive: NewDive): Promise<string> {
+  const res = await apiFetch('/dive/dives/create', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dive),
+  })
+  if (!res.ok) throw await failure(res)
+  const body: { id: string } = await res.json()
+  return body.id
+}
+
 // Changes a dive
 export async function updateDive(id: string, changes: DiveChanges): Promise<void> {
   const res = await apiFetch(`/dive/dives/${encodeURIComponent(id)}`, {

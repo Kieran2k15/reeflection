@@ -90,11 +90,13 @@ export default function DiveSettings({ dive, onChange }: {
             <span>Exclude from stats</span>
           </label>
 
-          {/* Reads the dive's file again with the latest parser and analysis.
+          {/* Reads the dive's file again with the latest parser and analysis. Not for a dive entered by hand, which has no file.
               A plain button: the dropdown also has a checkbox, so it isn't a menu for screen readers */}
-          <button className="menu-item" onClick={handleReprocess} disabled={reprocessing || saving}>
-            {reprocessing ? 'Re-processing...' : 'Re-process this dive'}
-          </button>
+          {dive.format !== 'manual' && (
+            <button className="menu-item" onClick={handleReprocess} disabled={reprocessing || saving}>
+              {reprocessing ? 'Re-processing...' : 'Re-process this dive'}
+            </button>
+          )}
 
           {error && <div className="menu-status error">{error}</div>}
         </div>

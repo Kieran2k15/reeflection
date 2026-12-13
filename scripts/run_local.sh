@@ -184,4 +184,7 @@ step "Starting API on http://localhost:8080, frontends: $FRONTEND_URLS, dive buc
 
 cd api
 
+# Catches mistakes the compiler lets through (ex. a wrong Printf verb) before starting. Exits here if it finds any
+go vet ./...
+
 go run ./cmd/server

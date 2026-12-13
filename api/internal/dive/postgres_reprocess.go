@@ -15,7 +15,7 @@ import (
 func (s *PostgresStore) ListFiles(ctx context.Context, userID string) ([]StoredFile, error) {
 
 	query := `SELECT DISTINCT ON (file_key) file_key, filename, format
-	          FROM dives WHERE user_id = $1
+	          FROM dives WHERE user_id = $1 AND file_key IS NOT NULL
 	          ORDER BY file_key`
 
 	rows, err := s.pool.Query(ctx, query, userID)
@@ -132,13 +132,14 @@ func (s *PostgresStore) GetDiveFile(ctx context.Context, userID, diveID string) 
 	query := `SELECT file_key, filename, format FROM dives WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`
 
 	var file StoredFile
+	var key *string // NULL for a dive entered by hand
 	var format string
 
 	err := s.pool.QueryRow(
 		ctx,
 		query,
 		diveID,
-		userID).Scan(&file.Key, &file.Filename, &format)
+		userID).Scan(&key, &file.Filename, &format)
 
 	// No such dive, or the ID isn't even a valid UUID (Postgres error 22P02)
 	var pgErr *pgconn.PgError
@@ -150,6 +151,11 @@ func (s *PostgresStore) GetDiveFile(ctx context.Context, userID, diveID string) 
 		return StoredFile{}, fmt.Errorf("get dive file: %w", err)
 	}
 
+	if key == nil {
+		return StoredFile{}, ErrNoFile
+	}
+
+	file.Key = *key
 	file.Format = Format(format)
 	return file, nil
 }

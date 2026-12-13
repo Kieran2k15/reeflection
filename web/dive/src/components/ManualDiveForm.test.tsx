@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { createDive, type LatLng } from '../api'
+import ManualDiveForm from './ManualDiveForm'
+
+vi.mock('../api', () => ({ createDive: vi.fn() }))
+
+// The Google map, as a button that picks a point
+vi.mock('./PositionPickerMap', () => ({
+  default: ({ onPick }: { onPick: (position: LatLng) => void }) => (
+    <button type="button" onClick={() => onPick({ lat: 8.65331, lng: 97.64519 })}>Pick on the map</button>
+  ),
+}))
+
+beforeEach(() => {
+  vi.mocked(createDive).mockReset().mockResolvedValue('d9')
+})
+
+function renderForm() {
+  render(
+    <MemoryRouter initialEntries={['/add?tab=manual']}>
+      <Routes>
+        <Route path="/add" element={<ManualDiveForm mapsKey="key" />} />
+        <Route path="/dives/:id" element={<p>Dive page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  return userEvent.setup()
+}
+
+describe('ManualDiveForm', () => {
+
+  test("adds the dive, then opens its page", async () => {
+    const user = renderForm()
+    await user.type(screen.getByLabelText('Date'), '2026-12-11')
+    await user.type(screen.getByLabelText('Time in'), '11:49')
+    await user.type(screen.getByLabelText('Max depth (m)'), '24.7')
+    await user.type(screen.getByLabelText('Dive time (min)'), '56')
+    await user.type(screen.getByLabelText('Site name'), 'Koh Bon')
+    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+
+    expect(createDive).toHaveBeenCalledWith({
+      start_time_local: '2026-12-11T11:49:00', duration_seconds: 3360, max_depth_m: 24.7, water_type: 'salt', site_name: 'Koh Bon',
+    })
+    expect(await screen.findByText('Dive page')).toBeInTheDocument()
+  })
+
+  test('a point picked on the map, and fresh water, are sent with the dive', async () => {
+    const user = renderForm()
+    await user.type(screen.getByLabelText('Date'), '2026-12-11')
+    await user.type(screen.getByLabelText('Time in'), '11:49')
+    await user.type(screen.getByLabelText('Max depth (m)'), '24.7')
+    await user.type(screen.getByLabelText('Dive time (min)'), '56')
+    await user.click(screen.getByRole('button', { name: 'Pick on the map' }))
+    await user.selectOptions(screen.getByLabelText('Water type'), 'Fresh')
+    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    expect(createDive).toHaveBeenCalledWith(expect.objectContaining({ position: { latitude: 8.6533, longitude: 97.6452 }, water_type: 'fresh' }))
+  })
+
+  test('a pin can be removed again before saving', async () => {
+    const user = renderForm()
+    await user.type(screen.getByLabelText('Date'), '2026-12-11')
+    await user.type(screen.getByLabelText('Time in'), '11:49')
+    await user.type(screen.getByLabelText('Max depth (m)'), '24.7')
+    await user.type(screen.getByLabelText('Dive time (min)'), '56')
+    expect(screen.queryByRole('button', { name: 'Remove pin' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Pick on the map' }))
+    await user.click(screen.getByRole('button', { name: 'Remove pin' }))
+    expect(screen.queryByRole('button', { name: 'Remove pin' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    expect(createDive).toHaveBeenCalledWith(expect.not.objectContaining({ position: expect.anything() }))
+  })
+
+  // Two presses before the first answer comes back: one dive
+  test('a double-click adds the dive once', async () => {
+    vi.mocked(createDive).mockReturnValue(new Promise(() => {}))
+    const user = renderForm()
+    await user.type(screen.getByLabelText('Date'), '2026-12-11')
+    await user.type(screen.getByLabelText('Time in'), '11:49')
+    await user.type(screen.getByLabelText('Max depth (m)'), '24.7')
+    await user.type(screen.getByLabelText('Dive time (min)'), '56')
+
+    const form = screen.getByRole('button', { name: 'Add dive' }).closest('form')!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(createDive).toHaveBeenCalledTimes(1)
+  })
+
+  test("says what's missing, and sends nothing", async () => {
+    const user = renderForm()
+    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the date and time of the dive')
+    expect(screen.getByLabelText('Max depth (m)')).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByLabelText('Site name')).not.toHaveAttribute('aria-required')
+    expect(createDive).not.toHaveBeenCalled()
+  })
+
+  test("shows the API's answer when it refuses the dive, and stays on the form", async () => {
+    vi.mocked(createDive).mockRejectedValue(new Error('invalid dive: max_depth_m must be more than 0 and at most 350'))
+    const user = renderForm()
+    await user.type(screen.getByLabelText('Date'), '2026-12-11')
+    await user.type(screen.getByLabelText('Time in'), '11:49')
+    await user.type(screen.getByLabelText('Max depth (m)'), '400')
+    await user.type(screen.getByLabelText('Dive time (min)'), '56')
+    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't add the dive: invalid dive: max_depth_m must be more than 0 and at most 350")
+    expect(screen.getByRole('button', { name: 'Add dive' })).toBeEnabled()
+  })
+})

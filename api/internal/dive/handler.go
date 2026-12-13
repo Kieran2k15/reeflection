@@ -13,6 +13,7 @@ import (
 	"log"
 	"mime/multipart"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -22,7 +23,7 @@ import (
 const (
 	maxRequestBytes = 100 << 20 // 100 MB per upload request
 	maxFileBytes    = 20 << 20  // 20 MB per file
-	maxUpdateBytes  = 64 << 10  // 64 KB per edit (PATCH /dive/dives and /dive/dives/:id, POST and PATCH /dive/trips)
+	maxUpdateBytes  = 64 << 10  // 64 KB per edit (PATCH /dive/dives and /dive/dives/:id, POST /dive/dives/create, POST and PATCH /dive/trips)
 )
 
 const maxDeleteIDs = 1000
@@ -33,6 +34,31 @@ type FileStore interface {
 	DeleteFile(ctx context.Context, key string) error
 }
 
+// The settings a user can change on a dive
+type DiveChanges struct {
+	ExcludeFromStats *bool     `json:"exclude_from_stats"`
+	SiteName         *string   `json:"site_name"`
+	Location         *string   `json:"location"`
+	DiveNotes        *string   `json:"dive_notes"`
+	TripID           *string   `json:"trip_id"`
+	Position         *Position `json:"position"`
+
+	// Filled in by checkDiveChanges. This isn't sent from client.
+	positionArea *string
+}
+
+type NewDive struct {
+	StartTimeLocal  *LocalTime `json:"start_time_local"`
+	DurationSeconds *int       `json:"duration_seconds"`
+	MaxDepthM       *float64   `json:"max_depth_m"`
+	MinTempC        *float64   `json:"min_temp_c"`
+	WaterType       *string    `json:"water_type"` // "salt" or "fresh"
+	SiteName        *string    `json:"site_name"`
+	Location        *string    `json:"location"`
+	DiveNotes       *string    `json:"dive_notes"`
+	Position        *Position  `json:"position"`
+}
+
 // Returned by FileStore.SaveFile when a file with that key is already saved
 var ErrFileExists = errors.New("file already exists")
 
@@ -40,6 +66,7 @@ var ErrFileExists = errors.New("file already exists")
 type DiveStore interface {
 
 	// Dives
+	CreateDive(ctx context.Context, userID string, dive Dive) (string, error) // returns the new dive's ID
 	SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error
 	ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) // tripID "" for all dives
 	GetDive(ctx context.Context, userID, diveID string) (Dive, error)
@@ -108,6 +135,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.POST("/dives/reprocess", auth.RequireWritable(), h.reprocessDives)
 	rg.POST("/dives/:id/reprocess", auth.RequireWritable(), h.reprocessDive)
 	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
+	rg.POST("/dives/create", auth.RequireWritable(), h.createDive)
 
 	// Reflection
 	rg.GET("/dives/:id/reflection", h.getReflection)
@@ -318,19 +346,6 @@ func (h *Handler) deleteDive(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// The settings a user can change on a dive
-type DiveChanges struct {
-	ExcludeFromStats *bool     `json:"exclude_from_stats"`
-	SiteName         *string   `json:"site_name"`
-	Location         *string   `json:"location"`
-	DiveNotes        *string   `json:"dive_notes"`
-	TripID           *string   `json:"trip_id"`
-	Position         *Position `json:"position"`
-
-	// Filled in by checkDiveChanges. This isn't sent from client.
-	positionArea *string
-}
-
 // Checks and cleans the changes a user sent
 func checkDiveChanges(changes *DiveChanges) string {
 
@@ -359,6 +374,129 @@ func checkDiveChanges(changes *DiveChanges) string {
 	}
 
 	return ""
+}
+
+// ENDPOINT: POST /dive/dives/create
+// Adds a dive entered by hand. start_time_local, duration_seconds and max_depth_m are required, the rest optional.
+// Returns the new dive's ID
+func (h *Handler) createDive(c *gin.Context) {
+
+	var newDive NewDive
+
+	// Reject requests with unknown fields, and bodies over 64 KB (plenty for a dive and its notes)
+	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, maxUpdateBytes))
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&newDive); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	dive, err := h.diveForNewDive(newDive)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("invalid dive: %s", err.Error())})
+		return
+	}
+
+	id, err := h.diveStore.CreateDive(c.Request.Context(), auth.Owner(c), dive)
+	if err != nil {
+		log.Printf("ERROR dive creating a dive failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create dive"})
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"id": id})
+}
+
+// Limits on a dive entered by hand, wide enough for any real dive
+const (
+	maxNewDiveSeconds = 24 * 60 * 60 // a day
+	maxNewDiveDepthM  = 350.0        // deeper than the scuba depth record (332 m)
+	minNewDiveTempC   = -5.0         // salt water freezes around -2 °C
+	maxNewDiveTempC   = 45.0         // hot springs
+)
+
+// The earliest a dive entered by hand can be, to catch typos like the year 0201. Scuba as we know it started in the 1940s
+var minNewDiveStart = time.Date(1940, 1, 1, 0, 0, 0, 0, time.UTC)
+
+// Checks a dive entered by hand and makes a Dive from it. Names and notes are cleaned, and empty ones left out
+func (h *Handler) diveForNewDive(newDive NewDive) (Dive, error) {
+
+	// Check for nil required fields
+	if newDive.StartTimeLocal == nil || newDive.DurationSeconds == nil || newDive.MaxDepthM == nil {
+		return Dive{}, errors.New("send start_time_local, duration_seconds and max_depth_m")
+	}
+
+	// Start time
+	if newDive.StartTimeLocal.After(time.Now().UTC().Add(24 * time.Hour)) {
+		return Dive{}, errors.New("start_time_local is in the future")
+	}
+
+	if newDive.StartTimeLocal.Before(minNewDiveStart) {
+		return Dive{}, errors.New("start_time_local is before 1940")
+	}
+
+	// Duration
+	if *newDive.DurationSeconds <= 0 || *newDive.DurationSeconds > maxNewDiveSeconds {
+		return Dive{}, errors.New("duration_seconds must be more than 0 and at most a day")
+	}
+
+	// Max Depth
+	if *newDive.MaxDepthM <= 0 || *newDive.MaxDepthM > maxNewDiveDepthM {
+		return Dive{}, fmt.Errorf("max_depth_m must be more than 0 and at most %.0f", maxNewDiveDepthM)
+	}
+
+	// Min Temperature
+	if newDive.MinTempC != nil && (*newDive.MinTempC < minNewDiveTempC || *newDive.MinTempC > maxNewDiveTempC) {
+		return Dive{}, fmt.Errorf("min_temp_c must be between %.0f and %.0f", minNewDiveTempC, maxNewDiveTempC)
+	}
+
+	// The water, as a diver would pick it. Dive computers also have en13319 and custom, set from their density
+	if newDive.WaterType != nil && *newDive.WaterType != "salt" && *newDive.WaterType != "fresh" {
+		return Dive{}, errors.New(`water_type must be "salt" or "fresh"`)
+	}
+
+	// Names and notes, cleaned the same way as when they're changed
+	if !cleanSentName(newDive.SiteName) || !cleanSentName(newDive.Location) {
+		return Dive{}, fmt.Errorf("names can be at most %d characters", maxDiveNameLength)
+	}
+
+	if !cleanDiveNotes(newDive.DiveNotes) {
+		return Dive{}, fmt.Errorf("dive notes can be at most %d characters", maxDiveNotesLength)
+	}
+
+	// Position
+	if newDive.Position != nil {
+
+		if problem := newDive.Position.problem(); problem != "" {
+			return Dive{}, errors.New(problem)
+		}
+
+		if newDive.Position.clears() {
+			newDive.Position = nil
+		}
+	}
+
+	return Dive{
+		StartTimeLocal:  *newDive.StartTimeLocal,
+		DurationSeconds: *newDive.DurationSeconds,
+		MaxDepthM:       *newDive.MaxDepthM,
+		MinTempC:        newDive.MinTempC,
+		WaterType:       newDive.WaterType,
+		SiteName:        nilIfEmpty(newDive.SiteName),
+		Location:        nilIfEmpty(newDive.Location),
+		DiveNotes:       nilIfEmpty(newDive.DiveNotes),
+		Position:        newDive.Position,
+		Format:          FormatManual,
+	}, nil
+}
+
+// nil for a missing or empty string, so an empty name is stored as no name
+func nilIfEmpty(s *string) *string {
+	if s == nil || *s == "" {
+		return nil
+	}
+	return s
 }
 
 // ENDPOINT: PATCH /dive/dives/:id

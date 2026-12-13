@@ -367,6 +367,23 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .footer a { color: inherit; text-decoration: underline; }
 .page-head { display: flex; flex-direction: column; gap: 4px; }
 .page-head p { margin: 0; }
+.upload-note { margin: 0; }
+
+/* Manual dive form (ManualDiveForm.tsx): rows of labelled fields, the notes full width */
+.manual-dive-form { display: flex; flex-direction: column; gap: 16px; }
+.manual-dive-form .button { align-self: flex-start; }
+.manual-dive-form .error { margin: 0; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 16px; }
+.form-field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+.form-field .text-input { color: var(--text); padding: 6px 8px; }
+.form-field textarea { resize: vertical; font-family: inherit; }
+.manual-dive-map .position-picker-map { height: 240px; }
+.manual-dive-map-frame { position: relative; }
+.manual-dive-map-remove { position: absolute; top: 8px; right: 8px; z-index: 1; }
+.form-field .required::after { content: ' *'; color: var(--error); }
+.form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: stretch; }
+.form-pair .form-field textarea { flex: 1; min-height: 120px; }
+@media (max-width: 640px) { .form-pair { grid-template-columns: 1fr; } }
 
 /* Page title with a button on the right, e.g. Dives + Select */
 .page-head-row { flex-direction: row; align-items: center; justify-content: space-between; min-height: 36px; }
