@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { AdvancedMarker, APIProvider, ColorScheme, InfoWindow, Map, Pin, useMap } from '@vis.gl/react-google-maps'
 import type { Dive } from '../api'
 import { formatDate, formatDepth } from '../format'
@@ -93,6 +93,9 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
 
   const [selected, setSelected] = useState<Site | null>(null)
 
+  // The page the map is on, passed to each dive's page so its back link returns here (ex. a trip)
+  const { pathname } = useLocation()
+
   // Filter for dives with coordinates
   const located = dives.filter((d) => divePosition(d) !== null)
 
@@ -144,7 +147,7 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
           </AdvancedMarker>
         ))}
 
-        {/* Several dives: one pin per site, with the number of dives there. Grey when every dive there was placed by the diver */}
+        {/* Several dives: one pin per site, with the number of dives there */}
         {!singleDive && sites.map((site) => (
           <AdvancedMarker
             key={site.key}
@@ -152,9 +155,7 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
             title={`${site.dives.length} ${site.dives.length === 1 ? 'dive' : 'dives'}`}
             onClick={() => setSelected(site)}
           >
-            {site.dives.every(positionSetByDiver)
-              ? <Pin {...SET_BY_DIVER_PIN} glyph={String(site.dives.length)} />
-              : <Pin glyph={String(site.dives.length)} glyphColor="#fff" />}
+            <Pin glyph={String(site.dives.length)} glyphColor="#fff" />
           </AdvancedMarker>
         ))}
 
@@ -164,7 +165,7 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
             <ul className="dive-map-info">
               {selected.dives.map((d) => (
                 <li key={d.id}>
-                  <Link to={`/dives/${d.id}`}>{formatDate(d.start_time_local)}</Link> · {formatDepth(d.max_depth_m)}
+                  <Link to={`/dives/${d.id}`} state={{ from: pathname }}>{formatDate(d.start_time_local)}</Link> · {formatDepth(d.max_depth_m)}
                 </li>
               ))}
             </ul>

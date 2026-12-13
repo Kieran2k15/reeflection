@@ -1,9 +1,10 @@
 import { useState, type ReactElement } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { type Dive, type DiveChanges, type DiveFlag } from '../api'
 import { formatDate, formatDepth, formatDuration, formatTemp, formatTime } from '../format'
 import InlineEdit from './InlineEdit'
 import FlagIcon from './FlagIcon'
+import { divePosition } from './DiveSiteMap'
 import NotesButton from './NotesButton'
 import { highlightNote, FLAG_RANK, worstFlag } from '../highlights'
 
@@ -43,6 +44,9 @@ export default function DiveTable({ dives, selected, readOnly, onToggleOne, onTo
   onSaveName: (dive: Dive, changes: DiveChanges) => Promise<void>
   tripNames?: Map<string, string> // By trip ID, to link each dive's trip under its site. Left out on a trip's own page
 }): ReactElement {
+
+  // The page the table is on, passed to each dive's page so its back link returns here (ex. a trip)
+  const { pathname } = useLocation()
 
   // Which column the table is sorted by. Newest first to start with, the order the API sends
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'date', dir: 'desc' })
@@ -108,8 +112,9 @@ export default function DiveTable({ dives, selected, readOnly, onToggleOne, onTo
               <td className="site-cell">
                 <InlineEdit value={d.location} label="Edit location" placeholder="ex. Cozumel, Mexico" readOnly={readOnly}
                   onSave={(value) => onSaveName(d, { location: value })}>
-                  <Link to={`/dives/${d.id}`} className={d.location ? undefined : 'unnamed'}>{d.location ?? 'Unknown location'}</Link>
+                  <Link to={`/dives/${d.id}`} state={{ from: pathname }} className={d.location ? undefined : 'unnamed'}>{d.location ?? 'Unknown location'}</Link>
                 </InlineEdit>
+                {divePosition(d) && <GpsIcon />}
                 {d.dive_notes && <NotesButton notes={d.dive_notes} />}
                 {(d.site_name || !readOnly) && (
                   <div className="cell-sub">
@@ -192,5 +197,18 @@ function FlagsCell({ flags = [] }: { flags?: DiveFlag[] }): ReactElement {
         <FlagIcon key={flag.kind} kind={flag.kind} level={flag.level} title={highlightNote(flag)} />
       ))}
     </td>
+  )
+}
+
+// A small pin for a dive with a GPS position, from the dive computer or set by the diver
+function GpsIcon(): ReactElement {
+  return (
+    <span className="gps-icon" role="img" aria-label="Has GPS position" title="Has GPS position">
+      {/* Map pin, from Lucide's map-pin icon (ISC licence) */}
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
+        <circle cx="12" cy="10" r="3" />
+      </svg>
+    </span>
   )
 }
