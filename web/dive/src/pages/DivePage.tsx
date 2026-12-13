@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { getDive, listDives, updateDive, type Dive, type DiveChanges } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
 import DiveNav from '../components/DiveNav'
@@ -25,6 +25,12 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   // undefined = loading, null = not found
   const [dive, setDive] = useState<Dive | null | undefined>(undefined)
   const [error, setError] = useState('')
+
+  // Where the dive was opened from (the links on a trip's page say so), for the back link. Kept when moving
+  // to older and newer dives
+  const location = useLocation()
+  const from = (location.state as { from?: string } | null)?.from
+  const backToTrip = from?.startsWith('/trips/') ? from : null
 
   // Counts the name saves, so only the newest one's read-back is shown
   const latestNameSave = useRef(0)
@@ -137,8 +143,10 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
     <>
       {/* Back to the list, with older and newer dives on the right */}
       <div className="dive-page-nav">
-        <Link to="/dives" className="back">← All dives</Link>
-        <DiveNav diveId={dive.id} ids={diveIds} />
+        {backToTrip
+          ? <Link to={backToTrip} className="back">← Back to trip</Link>
+          : <Link to="/dives" className="back">← All dives</Link>}
+        <DiveNav diveId={dive.id} ids={diveIds} state={location.state} />
       </div>
 
       {/* Page header, date + dive's settings */}
