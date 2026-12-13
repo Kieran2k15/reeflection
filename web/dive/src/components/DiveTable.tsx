@@ -200,10 +200,10 @@ function FlagsCell({ flags = [] }: { flags?: DiveFlag[] }): ReactElement {
   )
 }
 
-// A small pin for a dive with a GPS position, from the dive computer or set by the diver
+// A small pin for a dive with a position: the dive computer's GPS, or one set by the diver
 function GpsIcon(): ReactElement {
   return (
-    <span className="gps-icon" role="img" aria-label="Has GPS position" title="Has GPS position">
+    <span className="gps-icon" role="img" aria-label="Has a position" title="Has a position">
       {/* Map pin, from Lucide's map-pin icon (ISC licence) */}
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />

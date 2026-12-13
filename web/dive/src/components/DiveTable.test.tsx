@@ -18,13 +18,13 @@ function renderTable(dives: Dive[]) {
 describe('DiveTable', () => {
 
   // A pin next to the location when the dive has a position: the dive computer's, or one the diver set
-  test('shows a pin for dives with a GPS position', () => {
+  test('shows a pin for dives with a position', () => {
     renderTable([
       makeDive({ id: 'd1', start_latitude: 20.42, start_longitude: -86.92 }),
       makeDive({ id: 'd2', position: { latitude: 8.65, longitude: 97.64 } }),
       makeDive({ id: 'd3' }),
     ])
-    expect(screen.getAllByRole('img', { name: 'Has GPS position' })).toHaveLength(2)
+    expect(screen.getAllByRole('img', { name: 'Has a position' })).toHaveLength(2)
   })
 
   // Opened from a trip's page, the dive's page knows to link back to the trip

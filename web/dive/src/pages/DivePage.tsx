@@ -210,18 +210,19 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
           {/* Dive stats summary block */}
           <DiveStats dive={dive} showSafetyStop />
 
-          {/* The dive chart */}
-          <section className="panel">
-            <div className="panel-head">
-              <h2>Dive profile</h2>
+          {/* The dive chart, when there's depth data to draw (not for a dive entered by hand) */}
+          {samples.length > 1 && (
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Dive profile</h2>
 
-              {/* On/off buttons for the extra lines */}
-              <MetricChips samples={samples} metrics={metrics} onChange={setMetrics} />
-            </div>
+                {/* On/off buttons for the extra lines */}
+                <MetricChips samples={samples} metrics={metrics} onChange={setMetrics} />
+              </div>
 
-            {/* Only show if there us sample data */}
-            {samples.length > 1 ? <DiveProfileChart samples={samples} highlights={diveHighlights(dive)} events={diveEvents(dive)} metrics={metrics} /> : <p className="muted">No depth data recorded.</p>}
-          </section>
+              <DiveProfileChart samples={samples} highlights={diveHighlights(dive)} events={diveEvents(dive)} metrics={metrics} />
+            </section>
+          )}
 
           <div className="dive-columns">
 
@@ -239,13 +240,13 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
               </section>
             )}
 
-            {/* No GPS: point to where it can be added */}
+            {/* No position yet (no GPS fix, or entered by hand): link to where it can be added */}
             {mapsKey && divePosition(dive) === null && !readOnly && (
               <section className="panel">
                 <h2>Dive site</h2>
                 <p className="muted">
-                  The dive computer didn't record a position.{' '}
-                  <button className="link-button" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>Add it on the Details tab</button>
+                  No position yet.{' '}
+                  <button className="link-button" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>Add one</button>
                 </p>
               </section>
             )}

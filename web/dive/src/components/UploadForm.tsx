@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { uploadFiles, type UploadResult } from '../api'
 import { formatSource } from '../format'
 
-export default function Upload() {
+// The Upload files tab of the Add dives page: drop or pick dive computer files, then what happened to each
+export default function UploadForm() {
 
   const [files, setFiles] = useState<File[]>([])
   const [results, setResults] = useState<UploadResult[] | null>(null)
@@ -32,13 +33,9 @@ export default function Upload() {
 
   return (
     <>
-      {/* Page Header */}
-      <div className="page-head">
-        <h1>Upload</h1>
-        <p className="muted">
-          Garmin <code>.fit</code> logs and Shearwater <code>.uddf</code> files are currently supported.
-        </p>
-      </div>
+      <p className="muted upload-note">
+        Garmin <code>.fit</code> logs and Shearwater <code>.uddf</code> files are currently supported.
+      </p>
 
       {/* Upload Pane */}
       <form className="panel upload-form" onSubmit={handleSubmit}>

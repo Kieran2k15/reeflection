@@ -44,6 +44,11 @@ func (h *Handler) reprocessDive(c *gin.Context) {
 		return
 	}
 
+	if errors.Is(err, ErrNoFile) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "this dive was entered by hand, so there's no file to re-process"})
+		return
+	}
+
 	if err != nil {
 		log.Printf("ERROR dive finding the file to reprocess failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not find the dive's file"})

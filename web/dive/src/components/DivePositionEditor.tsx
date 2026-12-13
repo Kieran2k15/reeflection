@@ -77,7 +77,7 @@ export default function DivePositionEditor({ dive, mapsKey, nearby, onChange }: 
         <p className="muted">
           {computer
             ? `From the dive computer's GPS: ${formatCoordinates(computer)}`
-            : "The dive computer didn't record a position. Click the map, or enter coordinates."}
+            : 'No position yet. Click the map to add one.'}
         </p>
       )}
 

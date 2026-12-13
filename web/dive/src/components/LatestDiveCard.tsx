@@ -56,10 +56,12 @@ export default function LatestDiveCard({ mapsKey }: { mapsKey: string }) {
         <Link to={path} className="button button-small latest-card-open">Open dive</Link>
       </div>
 
-      {/* The whole mini chart opens the dive too */}
-      <Link to={path} className="latest-card-chart" aria-label="Open the latest dive">
-        {samples.length > 1 ? <MiniProfile dive={dive} /> : <p className="muted">No depth data recorded.</p>}
-      </Link>
+      {/* The whole mini chart opens the dive too. None for a dive with no depth data, ex. one entered by hand */}
+      {samples.length > 1 && (
+        <Link to={path} className="latest-card-chart" aria-label="Open the latest dive">
+          <MiniProfile dive={dive} />
+        </Link>
+      )}
 
       {showMap && <DiveSiteMap dives={[dive]} mapsKey={mapsKey} className="dive-map-mini" />}
     </section>

@@ -11,7 +11,7 @@ import DiveList from './pages/DiveList'
 import DivePage from './pages/DivePage'
 import SignIn from './pages/SignIn'
 import Footer from './components/Footer'
-import Upload from './pages/Upload'
+import AddDive from './pages/AddDive'
 
 export default function App() {
 
@@ -101,10 +101,10 @@ export default function App() {
             <NavLink to="/stats">Stats</NavLink>
           </nav>
 
-          {/* Upload, then the account menu, on the right */}
+          {/* Add dives, then the account menu, on the right */}
           <div className="account">
             {signOutError && <span className="error">{signOutError}</span>}
-            {!readOnly && <Link to="/upload" className="button button-small">Upload</Link>}
+            {!readOnly && <Link to="/add" className="button button-small">Add dives</Link>}
             <UserMenu user={user} readOnly={readOnly} onSignOut={handleSignOut} />
           </div>
         </div>
@@ -121,7 +121,9 @@ export default function App() {
           <Route path="/trips/:id" element={<TripPage mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/dives" element={<DiveList mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/dives/:id" element={<DivePage mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
-          <Route path="/upload" element={readOnly ? <Navigate to="/summary" replace /> : <Upload />} />
+          <Route path="/add" element={readOnly ? <Navigate to="/summary" replace /> : <AddDive mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} />} />
+          {/* The old address, ex. a bookmark */}
+          <Route path="/upload" element={<Navigate to="/add" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

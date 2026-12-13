@@ -99,10 +99,10 @@ CREATE INDEX IF NOT EXISTS trips_user ON trips (user_id);
 CREATE TABLE IF NOT EXISTS dives (
     id                        uuid             PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id                   uuid             NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    file_key                  text             NOT NULL,                                        -- S3 key of the original file
-    file_dive_index           int              NOT NULL,                                        -- which dive in that file, from 0
+    file_key                  text,                                                             -- S3 key of the original file, NULL if entered by hand
+    file_dive_index           int,                                                              -- which dive in that file, from 0. NULL if entered by hand
     filename                  text             NOT NULL DEFAULT '',
-    format                    text             NOT NULL,                                        -- "fit" or "uddf"
+    format                    text             NOT NULL,                                        -- "fit", "uddf" or "manual"
     start_time_utc            timestamptz,                                                      -- UTC start, optinal, some logs don't have it
     utc_offset_seconds        int,                                                              -- local time minus UTC, NULL if not known
     start_time_local          timestamp        NOT NULL,                                        -- the dive computer's local clock time
@@ -113,8 +113,12 @@ CREATE TABLE IF NOT EXISTS dives (
     start_longitude           double precision,
     end_latitude              double precision,                                                 -- GPS fix where the dive ended, NULL if not known
     end_longitude             double precision,
+    manual_latitude           double precision,                                                 -- where the diver says it was, NULL if they haven't said
+    manual_longitude          double precision,
     site_name                 text,                                                             -- from the file or the user, ex. "Palancar Reef"
     location                  text,                                                             -- typed by the user, ex. "Quintana Roo, Mexico". Wins over location_manual and location_file
+    location_manual           text,                                                             -- the area around the diver's position, NULL if none
+    location_file             text,                                                             -- from the file: its own text, or the area around its GPS
     water_type                text,                                                             -- the dive computer's setting: fresh, salt, en13319 or custom
     water_density             double precision,                                                 -- kg/m³, the number behind the water setting
     surface_interval_seconds  int,                                                              -- since the previous dive, from the dive computer
@@ -189,10 +193,9 @@ CREATE TABLE IF NOT EXISTS dive_reflections (
 
 CREATE INDEX IF NOT EXISTS dives_trip ON dives (trip_id);
 
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS manual_latitude double precision;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS manual_longitude double precision;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS location_manual text;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS location_file text;
+-- Dives entered by hand have no file
+ALTER TABLE dives ALTER COLUMN file_key DROP NOT NULL;
+ALTER TABLE dives ALTER COLUMN file_dive_index DROP NOT NULL;
 
 -- Fast list of dives
 CREATE INDEX IF NOT EXISTS dives_user_start ON dives (user_id, start_time_local DESC);

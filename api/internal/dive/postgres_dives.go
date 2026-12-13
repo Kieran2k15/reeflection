@@ -12,6 +12,34 @@ import (
 
 // Manipulate dive store
 
+// Saves a dive entered by hand, and returns its new ID. It has no file: file_key and file_dive_index stay NULL.
+// A location sent with it was typed, so it goes in location, and the area around its position in location_manual
+func (s *PostgresStore) CreateDive(ctx context.Context, userID string, dive Dive) (string, error) {
+
+	// The diver's position and the area around it, if they set one
+	var latitude, longitude *float64
+	var area *string
+	if dive.Position != nil {
+		latitude, longitude, area = dive.Position.Latitude, dive.Position.Longitude, dive.Position.area()
+	}
+
+	query := `INSERT INTO dives (user_id, format, start_time_local, duration_seconds, max_depth_m, min_temp_c, water_type,
+	                             site_name, location, dive_notes, manual_latitude, manual_longitude, location_manual)
+	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+	          RETURNING id`
+
+	var id string
+	err := s.pool.QueryRow(ctx, query, userID, string(dive.Format), dive.StartTimeLocal.Time, dive.DurationSeconds,
+		dive.MaxDepthM, dive.MinTempC, dive.WaterType, dive.SiteName, dive.Location, dive.DiveNotes,
+		latitude, longitude, area).Scan(&id)
+
+	if err != nil {
+		return "", fmt.Errorf("insert dive: %w", err)
+	}
+
+	return id, nil
+}
+
 // Saves the dives read from one file. Dives already saved from that file are skipped,
 // so uploading the same file again doesn't create copies.
 func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error {
@@ -374,10 +402,21 @@ func (s *PostgresStore) DeleteDives(ctx context.Context, userID string, diveIDs 
 		return 0, nil, fmt.Errorf("lock files' dives: %w", err)
 	}
 
+	// Dives entered by hand have no file to bring them back from, so they're removed straight away
+	manualQuery := `DELETE FROM dives WHERE user_id = $1 AND id = ANY($2) AND file_key IS NULL AND deleted_at IS NULL`
+
+	tag, err := tx.Exec(ctx, manualQuery, userID, toDeleteIDs)
+
+	if err != nil {
+		return 0, nil, fmt.Errorf("remove dives entered by hand: %w", err)
+	}
+
+	manualDeleted := int(tag.RowsAffected())
+
 	// Just set deleted_at column, don't remove the rows
 	// Only dives that are still showing. Returns the file each one came from
 	hideQuery := `UPDATE dives SET deleted_at = now()
-	              WHERE user_id = $1 AND id = ANY($2) AND deleted_at IS NULL
+	              WHERE user_id = $1 AND id = ANY($2) AND deleted_at IS NULL AND file_key IS NOT NULL
 	              RETURNING file_key`
 
 	rows, err := tx.Query(ctx, hideQuery, userID, toDeleteIDs)
@@ -391,8 +430,12 @@ func (s *PostgresStore) DeleteDives(ctx context.Context, userID string, diveIDs 
 		return 0, nil, fmt.Errorf("hide dives: %w", err)
 	}
 
+	// No dives from files: only dives entered by hand, if any
 	if len(touchedFiles) == 0 {
-		return 0, nil, nil // nothing to delete; the deferred Rollback ends the transaction
+		if err := tx.Commit(ctx); err != nil {
+			return 0, nil, fmt.Errorf("commit: %w", err)
+		}
+		return manualDeleted, nil, nil
 	}
 
 	// CASE 1: Remove the rows for ALL associated rows of each file with no dives left showing
@@ -430,7 +473,7 @@ func (s *PostgresStore) DeleteDives(ctx context.Context, userID string, diveIDs 
 		}
 	}
 
-	return len(touchedFiles), emptiedFiles, nil
+	return len(touchedFiles) + manualDeleted, emptiedFiles, nil
 }
 
 // Restores previously-deleted dives that weren't actually removed from the database because
