@@ -36,8 +36,8 @@ describe('AddDivesDialog', () => {
     expect(screen.queryByText('Cape Kri')).not.toBeInTheDocument()
     expect(screen.queryByText('Barracuda Point')).not.toBeInTheDocument()
 
-    // Dives from other trips can be moved here, once asked for. This trip's own still aren't listed
-    await user.click(screen.getByLabelText('Show dives already in a trip'))
+    // Dives from other trips can be moved here, once unhidden. This trip's own still aren't listed
+    await user.click(screen.getByLabelText('Hide dives already in a trip'))
     expect(screen.getByText('Cape Kri')).toBeInTheDocument()
     expect(screen.queryByText('Barracuda Point')).not.toBeInTheDocument()
   })

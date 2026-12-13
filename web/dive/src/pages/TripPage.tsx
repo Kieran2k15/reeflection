@@ -75,7 +75,6 @@ export default function TripPage({ mapsKey, readOnly }: { mapsKey: string, readO
       {dives.length === 0 && trip && (
         <div className="empty">
           <p>No dives in this trip yet.</p>
-          {!readOnly && <p>Use + Add dives to pick some, or choose this trip on a dive's page.</p>}
         </div>
       )}
 

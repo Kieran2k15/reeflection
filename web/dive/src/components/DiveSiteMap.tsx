@@ -29,9 +29,13 @@ type Site = {
 }
 
 // Where to put a dive's pin
-// The start position, or the end if there was no GPS fix at the start
-// null when the dive has neither
+// The position the diver set, otherwise the start position, or the end if there was no GPS fix at the start
+// null when the dive has none of them
 export function divePosition(d: Dive): { lat: number; lng: number } | null {
+
+  if (d.position) {
+    return { lat: d.position.latitude, lng: d.position.longitude }
+  }
 
   if (d.start_latitude !== null && d.start_longitude !== null) {
     return { lat: d.start_latitude, lng: d.start_longitude }
@@ -44,14 +48,26 @@ export function divePosition(d: Dive): { lat: number; lng: number } | null {
   return null
 }
 
+// Whether the dive's position is the one the diver set, not the dive computer's GPS
+export function positionSetByDiver(d: Dive): boolean {
+  return d.position !== null
+}
+
+// Colours of a pin the diver placed, so it reads as approximate next to the computer's red ones
+export const SET_BY_DIVER_PIN = { background: '#64748b', borderColor: '#475569', glyphColor: '#fff' }
+
 // Pins for a single dive: entry and exit when there's a GPS fix at both.
-// With only one of them, it's just an approximate dive site
+// With only one of them, it's just an approximate dive site. The diver's own position replaces both
 type DivePoint = {
-  label: 'Entry' | 'Exit' | 'Dive site'
+  label: 'Entry' | 'Exit' | 'Dive site' | 'Set by you'
   position: { lat: number; lng: number }
 }
 
 function entryExitPoints(d: Dive): DivePoint[] {
+
+  if (positionSetByDiver(d)) {
+    return [{ label: 'Set by you', position: divePosition(d)! }]
+  }
 
   const hasStart = d.start_latitude !== null && d.start_longitude !== null
   const hasEnd = d.end_latitude !== null && d.end_longitude !== null
@@ -122,11 +138,13 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
               ? <Pin background="#1e8e3e" borderColor="#137333" glyph="In" glyphColor="#fff" />
               : point.label === 'Exit'
                 ? <Pin glyph="Out" glyphColor="#fff" />
-                : <Pin />}
+                : point.label === 'Set by you'
+                  ? <Pin {...SET_BY_DIVER_PIN} />
+                  : <Pin />}
           </AdvancedMarker>
         ))}
 
-        {/* Several dives: one pin per site, with the number of dives there */}
+        {/* Several dives: one pin per site, with the number of dives there. Grey when every dive there was placed by the diver */}
         {!singleDive && sites.map((site) => (
           <AdvancedMarker
             key={site.key}
@@ -134,7 +152,9 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
             title={`${site.dives.length} ${site.dives.length === 1 ? 'dive' : 'dives'}`}
             onClick={() => setSelected(site)}
           >
-            <Pin glyph={String(site.dives.length)} glyphColor="#fff" />
+            {site.dives.every(positionSetByDiver)
+              ? <Pin {...SET_BY_DIVER_PIN} glyph={String(site.dives.length)} />
+              : <Pin glyph={String(site.dives.length)} glyphColor="#fff" />}
           </AdvancedMarker>
         ))}
 

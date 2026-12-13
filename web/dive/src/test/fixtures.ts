@@ -28,6 +28,7 @@ export function makeDive(fields: Partial<Dive> & { id: string }): Dive {
     dive_notes: null,
     exclude_from_stats: false,
     trip_id: null,
+    position: null,
     ...fields,
   }
 }

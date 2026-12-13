@@ -57,7 +57,24 @@ type fakeDive struct {
 	userID, fileKey string
 	index           int
 	deleted         bool // soft-deleted, like deleted_at in Postgres
+
+	// The three locations, like Postgres: typed by the user, the area of the diver's position, and the file's.
+	// Dive.Location is the one shown, set by showLocation
+	typedLocation, manualLocation, fileLocation *string
+
 	Dive
+}
+
+// Sets the location shown, like shownLocation in Postgres
+func (fd *fakeDive) showLocation() {
+	switch {
+	case fd.typedLocation != nil:
+		fd.Location = fd.typedLocation
+	case fd.Position != nil:
+		fd.Location = fd.manualLocation
+	default:
+		fd.Location = fd.fileLocation
+	}
 }
 
 func (f *fakeStore) SaveFile(ctx context.Context, key string, body []byte, contentType string) error {
@@ -81,7 +98,7 @@ func (f *fakeStore) SaveDives(ctx context.Context, userID, fileKey, filename str
 
 		d.ID = fmt.Sprintf("dive-%d", len(f.dives)+1)
 		d.Format, d.Filename = format, filename
-		f.dives = append(f.dives, fakeDive{userID: userID, fileKey: fileKey, index: i, Dive: d})
+		f.dives = append(f.dives, fakeDive{userID: userID, fileKey: fileKey, index: i, fileLocation: d.Location, Dive: d})
 	}
 	return nil
 }
@@ -245,11 +262,20 @@ func (f *fakeStore) BatchUpdateDives(ctx context.Context, userID string, diveIDs
 					f.dives[i].SiteName = name(changes.SiteName)
 				}
 				if changes.Location != nil {
-					f.dives[i].Location = name(changes.Location)
+					f.dives[i].typedLocation = name(changes.Location)
 				}
 				if changes.DiveNotes != nil {
 					f.dives[i].DiveNotes = name(changes.DiveNotes)
 				}
+				if changes.Position != nil {
+					f.dives[i].Position = nil
+					if !changes.Position.clears() {
+						position := *changes.Position
+						f.dives[i].Position = &position
+					}
+					f.dives[i].manualLocation = changes.positionArea
+				}
+				f.dives[i].showLocation()
 				updated++
 			}
 		}
@@ -357,8 +383,16 @@ func (f *fakeStore) UpdateDives(ctx context.Context, userID, fileKey string, div
 		for i := range f.dives {
 			saved := &f.dives[i]
 			if saved.userID == userID && saved.fileKey == fileKey && saved.index == index {
-				dive.ID, dive.Format, dive.Filename = saved.ID, saved.Format, saved.Filename
+				dive.ID, dive.Format, dive.Filename, dive.Position = saved.ID, saved.Format, saved.Filename, saved.Position
 				saved.Dive = dive
+
+				// The file's location is refreshed. On a dive saved before there was one, a location equal to it
+				// wasn't typed, like PostgresStore.UpdateDives
+				if saved.fileLocation == nil && saved.typedLocation != nil && dive.Location != nil && *saved.typedLocation == *dive.Location {
+					saved.typedLocation = nil
+				}
+				saved.fileLocation = dive.Location
+				saved.showLocation()
 				updated++
 			}
 		}

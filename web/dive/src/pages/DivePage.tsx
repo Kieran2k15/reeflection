@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { getDive, listDives, updateDive, type Dive, type DiveChanges } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
 import DiveNav from '../components/DiveNav'
 import DiveNotes from '../components/DiveNotes'
 import DiveReflection from '../components/DiveReflection'
+import DiveDetails from '../components/DiveDetails'
 import DiveSettings from '../components/DiveSettings'
 import InlineEdit from '../components/InlineEdit'
 import NotFound from '../components/NotFound'
@@ -12,6 +13,7 @@ import DiveSiteMap, { divePosition } from '../components/DiveSiteMap'
 import DiveStats from '../components/DiveStats'
 import TripPicker from '../components/TripPicker'
 import { diveEvents, diveHighlights } from '../highlights'
+import { nearbyDiveWithPosition } from '../coordinates'
 import { formatDate, formatSource, formatTime } from '../format'
 
 // Displays /dives/:id content for a particular dive
@@ -24,14 +26,25 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   const [dive, setDive] = useState<Dive | null | undefined>(undefined)
   const [error, setError] = useState('')
 
-  // Every dive's ID, oldest first, for the older and newer links. Loaded once, not for every dive
-  const [diveIds, setDiveIds] = useState<string[] | null>(null)
+  // Counts the name saves, so only the newest one's read-back is shown
+  const latestNameSave = useRef(0)
+
+  // Every dive, newest first: their IDs for the older and newer links, and a nearby dive's spot on the Details tab.
+  // Loaded once, not for every dive
+  const [allDives, setAllDives] = useState<Dive[] | null>(null)
 
   useEffect(() => {
     listDives()
-      .then((dives) => setDiveIds(dives.map((d) => d.id).reverse()))
-      .catch(() => setDiveIds(null))
+      .then(setAllDives)
+      .catch(() => setAllDives(null))
   }, [])
+
+  // Oldest first
+  const diveIds = allDives?.map((d) => d.id).reverse() ?? null
+
+  // Which tab shows, in the address (?tab=details) so a link or reload keeps it. Overview by default
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') === 'details' && !readOnly ? 'details' : 'overview'
 
   // Toggle display of extra data in the dive profile chart
   const [metrics, setMetrics] = useStoredMetricsPreferences([])
@@ -76,9 +89,31 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   // Saves a site name or location typed into the header, then shows it
   async function saveName(changes: DiveChanges) {
     if (!dive) return
-    await updateDive(dive.id, changes)
+    const diveId = dive.id
+    const save = ++latestNameSave.current
+
+    await updateDive(diveId, changes)
     const trimmed = (value: string | undefined, before: string | null) => (value === undefined ? before : value.trim() || null)
-    setDive({ ...dive, site_name: trimmed(changes.site_name, dive.site_name), location: trimmed(changes.location, dive.location) })
+    setDive((d) => (d && d.id === diveId ? { ...d, site_name: trimmed(changes.site_name, d.site_name), location: trimmed(changes.location, d.location) } : d))
+
+    // Then read it back: a cleared location falls back to the position's or the file's, which only the API knows.
+    // Only the names, and only for the newest save, so a slow read-back can't undo a later change.
+    // If it fails, the guess above stays until the page is reloaded
+    getDive(diveId)
+      .then((updated) => {
+        if (!updated || save !== latestNameSave.current) return
+        setDive((d) => (d && d.id === diveId ? { ...d, site_name: updated.site_name, location: updated.location } : d))
+      })
+      .catch(() => {})
+  }
+
+  // Shows a dive read again after a change (Details tab, re-processing). If the page has moved on to another dive
+  // by the time it comes back, it's left alone
+  function showUpdated(updated: Dive): void {
+    setDive((d) => (d && d.id === updated.id ? updated : d))
+
+    // The list too, so the next dive's "Same spot as" knows about a position just set
+    setAllDives((list) => list?.map((d) => (d.id === updated.id ? { ...d, position: updated.position } : d)) ?? null)
   }
 
   // Moves the dive to another trip ("" for no trip), then shows it
@@ -139,41 +174,76 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
         </div>
 
         {/* Read-only sessions can't change settings */}
-        {!readOnly && <DiveSettings dive={dive} onChange={setDive} />}
+        {!readOnly && <DiveSettings dive={dive} onChange={showUpdated} />}
       </div>
 
-      {/* Dive stats summary block */}
-      <DiveStats dive={dive} showSafetyStop />
-
-      {/* The dive chart */}
-      <section className="panel">
-        <div className="panel-head">
-          <h2>Dive profile</h2>
-
-          {/* On/off buttons for the extra lines */}
-          <MetricChips samples={samples} metrics={metrics} onChange={setMetrics} />
+      {/* Overview: what the dive computer recorded. Details: what to add or correct by hand. Read-only sessions just see the overview */}
+      {!readOnly && (
+        <div className="tabs" role="group" aria-label="Dive page">
+          {(['overview', 'details'] as const).map((name) => (
+            <button
+              key={name}
+              aria-pressed={tab === name}
+              className={tab === name ? 'tab active' : 'tab'}
+              onClick={() => setSearchParams(name === 'overview' ? {} : { tab: name }, { replace: true })}
+            >
+              {name === 'overview' ? 'Overview' : 'Details'}
+            </button>
+          ))}
         </div>
+      )}
 
-        {/* Only show if there us sample data */}
-        {samples.length > 1 ? <DiveProfileChart samples={samples} highlights={diveHighlights(dive)} events={diveEvents(dive)} metrics={metrics} /> : <p className="muted">This log has no samples recorded.</p>}
-      </section>
+      {tab === 'details' && (
+        <DiveDetails dive={dive} mapsKey={mapsKey} nearby={allDives ? nearbyDiveWithPosition(dive, allDives) : null} onChange={showUpdated} />
+      )}
 
-      <div className="dive-columns">
+      {tab === 'overview' && (
+        <>
+          {/* Dive stats summary block */}
+          <DiveStats dive={dive} showSafetyStop />
 
-        {/* Reflection, with notes under it */}
-        <div className="dive-column">
-          <DiveReflection diveId={dive.id} readOnly={readOnly} />
-          <DiveNotes key={dive.id} notes={dive.dive_notes} readOnly={readOnly} onSave={saveNotes} />
-        </div>
-
-        {/* GPS coordinates for the dive on the map */}
-        {mapsKey && divePosition(dive) !== null && (
+          {/* The dive chart */}
           <section className="panel">
-            <h2>Dive site</h2>
-            <DiveSiteMap dives={[dive]} mapsKey={mapsKey} />
+            <div className="panel-head">
+              <h2>Dive profile</h2>
+
+              {/* On/off buttons for the extra lines */}
+              <MetricChips samples={samples} metrics={metrics} onChange={setMetrics} />
+            </div>
+
+            {/* Only show if there us sample data */}
+            {samples.length > 1 ? <DiveProfileChart samples={samples} highlights={diveHighlights(dive)} events={diveEvents(dive)} metrics={metrics} /> : <p className="muted">No depth data recorded.</p>}
           </section>
-        )}
-      </div>
+
+          <div className="dive-columns">
+
+            {/* Reflection, with notes under it */}
+            <div className="dive-column">
+              <DiveReflection diveId={dive.id} readOnly={readOnly} />
+              <DiveNotes key={dive.id} notes={dive.dive_notes} readOnly={readOnly} onSave={saveNotes} />
+            </div>
+
+            {/* GPS coordinates for the dive on the map */}
+            {mapsKey && divePosition(dive) !== null && (
+              <section className="panel">
+                <h2>Dive site</h2>
+                <DiveSiteMap dives={[dive]} mapsKey={mapsKey} />
+              </section>
+            )}
+
+            {/* No GPS: point to where it can be added */}
+            {mapsKey && divePosition(dive) === null && !readOnly && (
+              <section className="panel">
+                <h2>Dive site</h2>
+                <p className="muted">
+                  The dive computer didn't record a position.{' '}
+                  <button className="link-button" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>Add it on the Details tab</button>
+                </p>
+              </section>
+            )}
+          </div>
+        </>
+      )}
     </>
   )
 }

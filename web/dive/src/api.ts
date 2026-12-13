@@ -92,6 +92,7 @@ export type Dive = {
   dive_notes: string | null
   exclude_from_stats: boolean
   trip_id: string | null
+  position: { latitude: number, longitude: number } | null // where the diver says it was (Details tab), null if not set. Wins over the file's GPS
   samples?: Sample[]
   highlights?: DiveHighlight[] // single dive only
   events?: DiveEvent[] // single dive only
@@ -246,6 +247,7 @@ export type DiveChanges = {
   location?: string
   dive_notes?: string
   trip_id?: string
+  position?: { latitude?: number, longitude?: number } // {} clears the diver's position (setDivePosition)
 }
 
 // Changes a dive
@@ -430,6 +432,15 @@ export async function reprocessDives(): Promise<ReprocessResult> {
   const res = await apiFetch('/dive/dives/reprocess', { method: 'POST' })
   if (!res.ok) throw await failure(res)
   return res.json()
+}
+
+// A point on the map, in degrees
+export type LatLng = { lat: number, lng: number }
+
+// Sets where the dive was (the file's own GPS is kept), or with null clears it, going back to the file's GPS (or none).
+// A dive change: PATCH /dive/dives/:id {"position": {"latitude": …, "longitude": …}}, or {"position": {}} to clear it
+export async function setDivePosition(id: string, position: LatLng | null): Promise<void> {
+  await updateDive(id, { position: position ? { latitude: position.lat, longitude: position.lng } : {} })
 }
 
 // Reads the file one dive came from again with the latest parser, and updates its dives (any others from that file too)

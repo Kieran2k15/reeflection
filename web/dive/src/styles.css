@@ -268,7 +268,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .menu-check { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
 .menu-check:hover { background: var(--bg-subtle); }
 .menu-check input { margin-top: 3px; }
-.menu-hint { display: block; color: var(--muted); font-size: 13px; }
 .menu-status.error { color: var(--error); }
 
 /* Text you can edit in place (InlineEdit): the pencil shows on hover, or always on touch screens */
@@ -881,6 +880,21 @@ div.trip-card:has(.trip-card-link:hover) { border-color: var(--accent); }
 .trip-menu-note { margin: 6px 8px; font-size: 13px; }
 .list-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dive-trip { margin: 4px 0 0; }
+
+/* Tabs on a dive's page: Overview and Details */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+.tab { margin-bottom: -1px; padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.tab:hover { color: var(--text); }
+.tab.active { border-bottom-color: var(--accent); color: var(--text); font-weight: 500; }
+
+/* The Details tab: one panel per thing to add by hand (DiveDetails), starting with the dive's position */
+.dive-details { display: flex; flex-direction: column; gap: 20px; }
+.position-editor { display: flex; flex-direction: column; gap: 10px; }
+.position-editor p { margin: 0; }
+.position-editor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.position-editor-row:empty { display: none; }
+.position-editor-row .text-input { width: 180px; }
+.position-picker-map { height: 320px; }
 
 /* Text field, matching the inline edit field */
 .text-input {

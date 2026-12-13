@@ -12,8 +12,8 @@ export default function DiveChecklist({ dives, chosen, setChosen, disabled }: {
   disabled: boolean
 }): ReactElement {
 
-  // Also list the dives that are in a trip already
-  const [showAll, setShowAll] = useState(false)
+  // Leave out the dives that are in a trip already
+  const [hideInTrip, setHideInTrip] = useState(true)
 
   // The last dive clicked, where a shift-click range starts
   const anchor = useRef<string | null>(null)
@@ -23,7 +23,7 @@ export default function DiveChecklist({ dives, chosen, setChosen, disabled }: {
   const shiftHeld = useRef(false)
 
   // The dives listed: ones not in a trip, plus any already picked, or all of them
-  const shown = dives.filter((dive) => showAll || dive.trip_id === null || chosen.has(dive.id))
+  const shown = dives.filter((dive) => !hideInTrip || dive.trip_id === null || chosen.has(dive.id))
 
   // Checkbox per dive. Shift-click sets every dive between the last one clicked and this one, like this one
   function toggle(id: string): void {
@@ -53,8 +53,8 @@ export default function DiveChecklist({ dives, chosen, setChosen, disabled }: {
       <div className="dive-checklist-head">
         <span>{chosen.size} {chosen.size === 1 ? 'dive' : 'dives'} selected</span>
         <label className="muted">
-          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
-          {' '}Show dives already in a trip
+          <input type="checkbox" checked={hideInTrip} onChange={(e) => setHideInTrip(e.target.checked)} />
+          {' '}Hide dives already in a trip
         </label>
       </div>
 
@@ -66,7 +66,7 @@ export default function DiveChecklist({ dives, chosen, setChosen, disabled }: {
       )}
 
       {/* The dives to pick from, newest first */}
-      {shown.length === 0 && <p className="muted">No dives to add. Every dive is in a trip already.</p>}
+      {shown.length === 0 && <p className="muted">{hideInTrip ? 'No dives to add. Every dive is in a trip already.' : 'No dives to add.'}</p>}
       {shown.length > 0 && (
         <ul
           className="dive-checklist"

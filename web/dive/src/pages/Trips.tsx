@@ -44,7 +44,6 @@ export default function Trips({ readOnly }: { readOnly: boolean }): ReactElement
     <>
       <div className="page-head">
         <h1>Trips</h1>
-        {!readOnly && <p className="muted">Add a trip and pick its dives, or move dives into a trip from the Dives page.</p>}
       </div>
 
       <div className="trip-grid">
