@@ -48,8 +48,10 @@ export default function DiveDetailsEditor({ dive, onChange }: {
         setError(basics)
         return
       }
-      // Unchanged, keep the exact seconds (the form shows tenths of a minute)
-      if (fields.basics.duration === basicFieldsFrom(dive).duration) basics.duration_seconds = dive.duration_seconds
+      // Unchanged, keep the exact seconds (the form shows tenths of a minute, and the time without seconds)
+      const shown = basicFieldsFrom(dive)
+      if (fields.basics.duration === shown.duration) basics.duration_seconds = dive.duration_seconds
+      if (fields.basics.time === shown.time) basics.dive_time = dive.dive_time
       changes.basics = basics
     }
 

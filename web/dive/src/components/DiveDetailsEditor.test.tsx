@@ -102,6 +102,17 @@ describe('DiveDetailsEditor', () => {
     })
   })
 
+  test('an unchanged time keeps its seconds', async () => {
+    const { user } = renderEditor({ ...LOGBOOK, dive_time: '10:05:37' })
+    await user.click(screen.getByRole('button', { name: 'Edit dive' }))
+    expect(screen.getByLabelText('Time in')).toHaveValue('10:05')
+
+    await user.clear(screen.getByLabelText('Max depth (m)'))
+    await user.type(screen.getByLabelText('Max depth (m)'), '12.5')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(updateDive).toHaveBeenCalledWith('d2', expect.objectContaining({ basics: expect.objectContaining({ dive_time: '10:05:37' }) }))
+  })
+
   test("a scanned dive's water type is with the conditions, once, and saved with the basics", async () => {
     const { user } = renderEditor(LOGBOOK)
     await user.click(screen.getByRole('button', { name: 'Edit dive' }))
