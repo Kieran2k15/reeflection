@@ -79,10 +79,14 @@ function cylinder(details: DiveDetails): string | null {
   return joined([choiceLabel('cylinder_material', details.cylinder_material), size])
 }
 
-// "Nitrox, 32% oxygen", "Trimix 21/35", "Air"
+// "Nitrox, 32% oxygen", "Trimix 21/35", "Air". Trimix with its helium unknown (ex. scanned): "Trimix, 21% oxygen"
 function gas(details: DiveDetails): string | null {
-  if (details.gas === 'trimix' && details.oxygen_percent !== null) return `Trimix ${details.oxygen_percent}/${details.helium_percent ?? 0}`
-  if (details.gas === 'nitrox' && details.oxygen_percent !== null) return `Nitrox, ${details.oxygen_percent}% oxygen`
+  if (details.gas === 'trimix' && details.oxygen_percent !== null && details.helium_percent !== null) {
+    return `Trimix ${details.oxygen_percent}/${details.helium_percent}`
+  }
+  if ((details.gas === 'nitrox' || details.gas === 'trimix') && details.oxygen_percent !== null) {
+    return `${details.gas === 'trimix' ? 'Trimix' : 'Nitrox'}, ${details.oxygen_percent}% oxygen`
+  }
   return choiceLabel('gas', details.gas)
 }
 

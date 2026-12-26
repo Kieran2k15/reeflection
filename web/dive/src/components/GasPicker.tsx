@@ -74,10 +74,11 @@ export function pickedPreset(fields: GasFields): string {
   return fields.gas === 'air' ? 'air' : fields.gas
 }
 
-// The nitrogen left after the oxygen and helium, or null until the oxygen is a number
+// The nitrogen left after the oxygen and helium, or null until they're numbers. Trimix needs its helium
 function nitrogenPercent(fields: GasFields): number | null {
+  if (fields.oxygen_percent.trim() === '' || (fields.gas === 'trimix' && fields.helium_percent.trim() === '')) return null
   const oxygen = Number(fields.oxygen_percent.replace(',', '.'))
   const helium = fields.helium_percent.trim() === '' ? 0 : Number(fields.helium_percent.replace(',', '.'))
-  if (fields.oxygen_percent.trim() === '' || !Number.isFinite(oxygen) || !Number.isFinite(helium)) return null
+  if (!Number.isFinite(oxygen) || !Number.isFinite(helium)) return null
   return Math.round((100 - oxygen - helium) * 10) / 10
 }

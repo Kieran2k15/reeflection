@@ -37,7 +37,7 @@ For each dive, give:
 - how the weight felt, only when the diver says so (ex. "overweighted" is too_heavy, "needed more lead" is too_light,
   "weighting was good" is good)
 - the cylinder's material (steel, aluminium or other), the gas (air, nitrox, trimix or rebreather) and its oxygen
-  percent (ex. 32 for EAN32, 21 for air)
+  percent (ex. 32 for EAN32, 21 for air). For trimix, the helium percent too (ex. 18/45 is 18% oxygen and 45% helium)
 - the cylinder pressure at the start and at the end, in bar. Convert psi (1 psi = 0.0689 bar)
 - what kind of dive it was, every one that applies, from ticked boxes or the diver's words: reef, wall, wreck, cave,
   cavern, mine, ice, kelp, muck, blue_water, altitude (a lake or quarry well above sea level), pool, drift, night, deep,

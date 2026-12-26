@@ -31,6 +31,7 @@ describe('DiveDetailList', () => {
     [{ cylinder_material: 'aluminium' as const, cylinder_size: 80, cylinder_size_unit: 'cuft' as const }, ['Cylinder', 'Aluminium, 80 cu ft']],
     [{ weight_kg: 17.2, weighting: 'too_heavy' as const }, ['Weight', '17.2 kg, too heavy']],
     [{ gas: 'trimix' as const, oxygen_percent: 21, helium_percent: 35 }, ['Gas', 'Trimix 21/35']],
+    [{ gas: 'trimix' as const, oxygen_percent: 21 }, ['Gas', 'Trimix, 21% oxygen']],
   ])('%o', (details, row) => {
     expect(detailRows(makeDive({ id: 'd1', ...details }))).toEqual([row])
   })

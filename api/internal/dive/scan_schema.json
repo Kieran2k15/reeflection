@@ -39,6 +39,7 @@
           "cylinder_material": {"type": "string", "enum": ["", "steel", "aluminium", "other"], "description": "The cylinder's material"},
           "gas": {"type": "string", "enum": ["", "air", "nitrox", "trimix", "rebreather"], "description": "The gas breathed"},
           "oxygen_percent": {"type": "number", "description": "Oxygen in the gas, percent, ex. 32 for EAN32"},
+          "helium_percent": {"type": "number", "description": "Helium in the gas, percent, ex. 45 for trimix 18/45"},
           "start_pressure_bar": {"type": "number", "description": "Cylinder pressure at the start in bar"},
           "end_pressure_bar": {"type": "number", "description": "Cylinder pressure at the end in bar"},
           "dive_types": {"type": "array", "items": {"type": "string", "enum": ["reef", "wall", "wreck", "cave", "cavern", "mine", "ice", "kelp", "muck", "blue_water", "altitude", "pool", "drift", "night", "deep", "deco", "technical", "sidemount", "training", "photo", "scientific", "search_recovery", "spearfishing"]}, "description": "What kind of dive, any that apply"}
@@ -46,7 +47,7 @@
         "required": ["date", "time_in", "max_depth_m", "dive_time_minutes", "min_temp_c", "water_type", "site_name",
           "notes", "latitude", "longitude", "computer", "boat", "dive_center", "entry", "body_of_water",
           "air_temp_c", "surface_temp_c", "visibility", "visibility_m", "waves", "current", "surge", "suit", "hood",
-          "gloves", "boots", "vest", "weight_kg", "weighting", "cylinder_material", "gas", "oxygen_percent", "start_pressure_bar",
+          "gloves", "boots", "vest", "weight_kg", "weighting", "cylinder_material", "gas", "oxygen_percent", "helium_percent", "start_pressure_bar",
           "end_pressure_bar", "dive_types"],
         "additionalProperties": false
       }

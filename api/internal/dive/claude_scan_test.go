@@ -71,10 +71,10 @@ func TestClaudeScanLogbook(t *testing.T) {
 		{"date": "2026-12-11", "time_in": "11:49", "max_depth_m": 24.7, "dive_time_minutes": 56, "min_temp_c": 28,
 		 "water_type": "salt", "site_name": "Koh Bon", "notes": "Two mantas", "latitude": 8.6533, "longitude": 97.6452,
 		 "boat": "Spectre", "entry": "boat", "visibility_m": 24.4, "suit": "dry_suit", "hood": true, "vest": true, "weighting": "too_heavy", "dive_types": ["kelp", "rocks"],
-		 "computer": "", "air_temp_c": 0, "gloves": false, "boots": false, "waves": ""},
+		 "gas": "trimix", "oxygen_percent": 18, "helium_percent": 45, "computer": "", "air_temp_c": 0, "gloves": false, "boots": false, "waves": ""},
 		{"date": null, "time_in": null, "max_depth_m": 18, "dive_time_minutes": null, "min_temp_c": null,
 		 "water_type": "brackish", "site_name": null, "notes": null, "latitude": 120, "longitude": 97.6, "entry": "liveaboard",
-		 "weighting": ""}
+		 "weighting": "", "helium_percent": 0}
 	]}`))
 
 	dives, err := scanner.ScanLogbook(context.Background(), []byte("jpeg bytes"), "image/jpeg")
@@ -92,13 +92,14 @@ func TestClaudeScanLogbook(t *testing.T) {
 		first.Latitude == nil || *first.Latitude != 8.6533 || first.Longitude == nil || *first.Longitude != 97.6452 ||
 		derefString(first.Boat) != "Spectre" || derefString(first.Entry) != "boat" || first.VisibilityM == nil || *first.VisibilityM != 24.4 ||
 		derefString(first.Suit) != "dry_suit" || first.Hood == nil || !*first.Hood || first.Vest == nil || !*first.Vest || derefString(first.Weighting) != "too_heavy" ||
+		first.OxygenPercent == nil || *first.OxygenPercent != 18 || first.HeliumPercent == nil || *first.HeliumPercent != 45 ||
 		first.Computer != nil || first.AirTempC != nil || first.Gloves != nil || first.Waves != nil || strings.Join(first.DiveTypes, ",") != "kelp" {
 		t.Errorf("first dive: %+v", first)
 	}
 
 	second := dives[1]
 	if second.Date != nil || *second.MaxDepthM != 18 || second.WaterType != nil || second.Latitude != nil || second.Longitude != nil ||
-		second.Entry != nil || second.Boat != nil || second.Weighting != nil {
+		second.Entry != nil || second.Boat != nil || second.Weighting != nil || second.HeliumPercent != nil {
 		t.Errorf("second dive: %+v, want unread values, and the unknown water type and entry and the position off the map left out", second)
 	}
 }

@@ -23,6 +23,11 @@ describe('GasPicker', () => {
     expect(screen.getByText('Nitrogen 44%')).toBeInTheDocument()
   })
 
+  test('trimix with no helium yet shows no nitrogen', () => {
+    render(<GasPicker fields={{ gas: 'trimix', oxygen_percent: '21', helium_percent: '' }} onChange={vi.fn()} />)
+    expect(screen.queryByText(/Nitrogen/)).not.toBeInTheDocument()
+  })
+
   // Kept by a parent, like the forms do
   test('Nitrox (other %) stays picked while its percent is typed, ex. 32.5 (through 32, EAN32)', async () => {
     function Kept() {
