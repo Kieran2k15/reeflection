@@ -27,7 +27,7 @@ export default function ManualDiveForm({ mapsKey, initial = EMPTY_FIELDS, logboo
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  // Set as soon as Add dive is pressed: saving only disables the button after the next render,
+  // Set as soon as the button is pressed: saving only disables the button after the next render,
   // so a quick double-click could otherwise add the dive twice
   const submitting = useRef(false)
 
@@ -124,7 +124,8 @@ export default function ManualDiveForm({ mapsKey, initial = EMPTY_FIELDS, logboo
       )}
 
       <button className="button" type="submit" disabled={saving}>
-        {saving ? 'Adding...' : 'Add dive'}
+        {/* Scanned: the dive is there already, just being checked */}
+        {logbookScan ? (saving ? 'Saving...' : 'Save') : (saving ? 'Adding...' : 'Add dive')}
       </button>
 
       {error && <p className="error" role="alert">{error}</p>}

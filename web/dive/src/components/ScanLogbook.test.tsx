@@ -56,7 +56,7 @@ describe('ScanLogbook', () => {
     // The page shows small beside the form, to check against
     expect(screen.getByRole('img', { name: 'The logbook page read (opens full size)' })).toHaveAttribute('src', 'blob:page')
 
-    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(createDive).toHaveBeenCalledWith(expect.objectContaining({
       max_depth_m: 24.7, site_name: 'Koh Bon', logbook_scan_key: 'uploads/u1/logbook/p.jpg', logbook_scan_index: 0,
     }))
@@ -73,7 +73,7 @@ describe('ScanLogbook', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Edit details of Dive 2 · 2026-12-11 · Richelieu Rock' }))
     expect(screen.getByLabelText('Max depth (m)')).toHaveValue('18')
-    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(createDive).toHaveBeenLastCalledWith(expect.objectContaining({ logbook_scan_index: 1 }))
 
     // Back on the page's dives: the second saved, with a link to it, the first still to check and save
@@ -84,7 +84,7 @@ describe('ScanLogbook', () => {
     expect(screen.getByRole('button', { name: 'Edit details of Dive 1 · 2026-12-11 · Koh Bon' })).toBeInTheDocument()
     expect(screen.getAllByText('New')).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Edit details of Dive 1 · 2026-12-11 · Koh Bon' }))
-    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
 
     // Both saved: still on the list, both with links
     expect(createDive).toHaveBeenLastCalledWith(expect.objectContaining({ logbook_scan_index: 0 }))
@@ -102,7 +102,7 @@ describe('ScanLogbook', () => {
 
     // Saving the other one: both saved, still on the list
     await user.click(screen.getByRole('button', { name: 'Edit details of Dive 2 · 2026-12-11 · Richelieu Rock' }))
-    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('link', { name: 'Open Dive 2 · 2026-12-11 · Richelieu Rock in a new tab' })).toHaveAttribute('href', '/dives/d1')
   })
 
@@ -122,7 +122,7 @@ describe('ScanLogbook', () => {
     expect(within(screen.getByRole('group', { name: 'Entry' })).getByRole('button', { name: 'Boat' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByLabelText('Max depth (m)')).not.toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(createDive).toHaveBeenCalledWith(expect.objectContaining({ boat: 'Spectre', entry: 'boat', visibility_m: 24.4, suit: 'dry_suit' }))
   })
 
