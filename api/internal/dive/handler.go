@@ -32,6 +32,7 @@ type FileStore interface {
 	SaveFile(ctx context.Context, key string, body []byte, contentType string) error
 	GetFile(ctx context.Context, key string) ([]byte, error)
 	DeleteFile(ctx context.Context, key string) error
+	FileExists(ctx context.Context, key string) (bool, error)
 }
 
 // The settings a user can change on a dive
@@ -443,6 +444,23 @@ func (h *Handler) createDive(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("invalid dive: %s", err.Error())})
 		return
+	}
+
+	// The photo goes with the page's last saved dive, so a scan still open can be left with none
+	if photo != nil {
+
+		exists, err := h.fileStore.FileExists(c.Request.Context(), photo.Key)
+
+		if err != nil {
+			log.Printf("ERROR dive checking logbook photo %s failed: %v", photo.Key, err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create dive"})
+			return
+		}
+
+		if !exists {
+			c.JSON(http.StatusConflict, gin.H{"error": "this page's photo was removed when its last saved dive was deleted. Scan the page again to save this dive"})
+			return
+		}
 	}
 
 	id, err := h.diveStore.CreateDive(c.Request.Context(), auth.Owner(c), dive, photo)

@@ -486,6 +486,11 @@ func (f *fakeStore) DeleteFile(ctx context.Context, key string) error {
 	return nil
 }
 
+func (f *fakeStore) FileExists(ctx context.Context, key string) (bool, error) {
+	_, found := f.saved[key]
+	return found, nil
+}
+
 // testServer builds the dive routes with a fake store, and a fake
 // "signed-in" middleware that sets the same user the auth package would.
 func testServer(signedIn bool) (*fakeStore, *gin.Engine) {

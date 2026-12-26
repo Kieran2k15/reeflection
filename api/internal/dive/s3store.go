@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/smithy-go"
 )
@@ -46,6 +48,26 @@ func (s *S3Store) DeleteFile(ctx context.Context, key string) error {
 	})
 
 	return err
+}
+
+// Whether a file is there. Without s3:ListBucket, S3 answers a missing file with 403 rather than 404, so both mean no
+func (s *S3Store) FileExists(ctx context.Context, key string) (bool, error) {
+
+	_, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+
+	var responseErr *awshttp.ResponseError
+	if errors.As(err, &responseErr) && (responseErr.HTTPStatusCode() == http.StatusNotFound || responseErr.HTTPStatusCode() == http.StatusForbidden) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	return true, nil
 }
 
 func (s *S3Store) SaveFile(ctx context.Context, key string, body []byte, contentType string) error {

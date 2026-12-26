@@ -213,12 +213,30 @@ func TestScannedDives(t *testing.T) {
 		t.Errorf("re-process all: got %d, %+v; want no files", code, result)
 	}
 
-	// The last dive from the page goes, and its photo with it
+	// The page's only saved dive goes, and its photo with it. A scan still open can't save the page's
+	// other dive until the page is scanned again
 	if code := testDelete(r, "/dive/dives/"+created.ID); code != http.StatusNoContent {
 		t.Fatalf("delete: got %d", code)
 	}
 	if _, kept := store.saved[result.LogbookScanKey]; kept {
 		t.Error("the photo is still saved after its only dive was deleted")
+	}
+	if w := save(result.LogbookScanKey, "1"); w.Code != http.StatusConflict {
+		t.Errorf("save after the photo was deleted: got %d, want 409", w.Code)
+	}
+
+	testScanPhoto(r, testJPEG)
+	w = save(result.LogbookScanKey, "1")
+	var second struct {
+		ID string `json:"id"`
+	}
+	if w.Code != http.StatusCreated || json.Unmarshal(w.Body.Bytes(), &second) != nil {
+		t.Fatalf("save after scanning the page again: got %d: %s", w.Code, w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/dive/dives/"+second.ID+"/logbook-scan", nil))
+	if w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), testJPEG) {
+		t.Errorf("its photo: got %d", w.Code)
 	}
 }
 
