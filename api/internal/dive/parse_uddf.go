@@ -78,7 +78,8 @@ func parseUDDF(data []byte) ([]Dive, error) {
 		}
 
 		// Local time only: no UTC or offset (they could come from GPS later)
-		d := Dive{StartTimeLocal: start, DurationSeconds: int(ud.Duration)}
+		d := Dive{DurationSeconds: int(ud.Duration)}
+		d.DiveDate, d.DiveTime = splitLocal(start)
 
 		// Dive location
 		// UDDF just has a single coordinate, not a start and end like FIT does.
@@ -166,16 +167,15 @@ func pascalsToBar(pa float64) float64 {
 
 // Shearwater logs have an issue - they add a Z (UTC) that isn't true,
 // the time logged is local time
-func parseUDDFTime(s string) (LocalTime, error) {
+func parseUDDFTime(s string) (time.Time, error) {
 
 	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04"} {
 		if t, err := time.Parse(layout, s); err == nil {
-			clock := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.UTC)
-			return LocalTime{clock}, nil
+			return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.UTC), nil
 		}
 	}
 
-	return LocalTime{}, fmt.Errorf("bad dive date %q", s)
+	return time.Time{}, fmt.Errorf("bad dive date %q", s)
 }
 
 // Water density (kg/m³) to the same names Garmin uses: Shearwater's fresh, EN13319 and salt settings, or custom for anything else

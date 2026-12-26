@@ -165,7 +165,7 @@ export default function DiveSiteMap({ dives, mapsKey, className = '' }: {
             <ul className="dive-map-info">
               {selected.dives.map((d) => (
                 <li key={d.id}>
-                  <Link to={`/dives/${d.id}`} state={{ from: pathname }}>{formatDate(d.start_time_local)}</Link> · {formatDepth(d.max_depth_m)}
+                  <Link to={`/dives/${d.id}`} state={{ from: pathname }}>{formatDate(d.dive_date)}</Link> · {formatDepth(d.max_depth_m)}
                 </li>
               ))}
             </ul>

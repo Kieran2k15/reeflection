@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import { batchUpdateDives, deleteDives, type Dive } from '../api'
-import { formatDate, formatDepth, formatTime } from '../format'
+import { formatDepth, formatDiveWhen } from '../format'
 import ConfirmDialog from './ConfirmDialog'
 import TripPicker from './TripPicker'
 
@@ -124,7 +124,7 @@ export default function DiveSelectionActions({ dives, selected, onChanged, inTri
             {/* One dive: its date, time and depth. Several: just the count is in the title */}
             {toDelete.length === 1 && (
               <>
-                {formatDate(toDelete[0].start_time_local)} · {formatTime(toDelete[0].start_time_local)} · {formatDepth(toDelete[0].max_depth_m)}
+                {formatDiveWhen(toDelete[0])} · {formatDepth(toDelete[0].max_depth_m)}
                 <br />
               </>
             )}

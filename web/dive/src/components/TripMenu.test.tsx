@@ -6,7 +6,7 @@ import { makeTrip } from '../test/fixtures'
 import TripMenu from './TripMenu'
 
 const TRIPS = [
-  makeTrip({ id: 't-sipadan', name: 'Sipadan, Malaysia', first_dive: '2026-05-09T08:00:00', last_dive: '2026-05-11T08:00:00', dive_count: 3 }),
+  makeTrip({ id: 't-sipadan', name: 'Sipadan, Malaysia', first_dive: '2026-05-09', last_dive: '2026-05-11', dive_count: 3 }),
   makeTrip({ id: 't-redsea', name: 'Red Sea, Egypt', dive_count: 2 }),
   makeTrip({ id: 't-cozumel', name: 'Cozumel, Mexico', dive_count: 1 }),
 ]

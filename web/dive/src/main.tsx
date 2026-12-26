@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/react'
-import { StrictMode } from 'react'
+import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
+import { createBrowserRouter, RouterProvider, useRouteError } from 'react-router'
 import App from './App.tsx'
 import './styles.css'
 
@@ -17,6 +17,10 @@ if (import.meta.env.VITE_SENTRY_DSN) {
   })
 }
 
+// A data router, so pages can ask before leaving (useLeaveWarning). App has its own routes.
+// Its errorElement reports page crashes to Sentry, like the boundary below
+const router = createBrowserRouter([{ path: '*', element: <App />, errorElement: <PageCrash /> }])
+
 createRoot(document.getElementById('root')!, {
   // Errors no error boundary caught, and ones React recovered from by itself
   onUncaughtError: Sentry.reactErrorHandler(),
@@ -25,12 +29,17 @@ createRoot(document.getElementById('root')!, {
   <StrictMode>
     {/* Reports a crash while drawing the page, and shows this instead of a blank page */}
     <Sentry.ErrorBoundary fallback={<CrashMessage />}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </Sentry.ErrorBoundary>
   </StrictMode>,
 )
+
+// A crash the router caught: reported once, then the crash message
+function PageCrash() {
+  const error = useRouteError()
+  useEffect(() => { Sentry.captureException(error) }, [error])
+  return <CrashMessage />
+}
 
 function CrashMessage() {
   return (

@@ -71,7 +71,7 @@ func parseFIT(data []byte) ([]Dive, error) {
 
 	d.StartTimeUTC = &start
 	d.UTCOffsetS = fitUTCOffset(activity)
-	d.StartTimeLocal = localFromUTC(start, d.UTCOffsetS)
+	d.DiveDate, d.DiveTime = splitLocal(localFromUTC(start, d.UTCOffsetS))
 
 	d.StartLatitude, d.StartLongitude = fitStartPosition(activity)
 	d.EndLatitude, d.EndLongitude = fitEndPosition(activity)

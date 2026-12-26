@@ -155,6 +155,7 @@ describe('formatSource', () => {
     ['fit', 'Garmin FIT'],
     ['uddf', 'Shearwater UDDF'],
     ['manual', 'Entered manually'],
+    ['logbook', 'Scanned logbook'],
     ['xml', 'XML'],
   ])('%s → %s', (format, want) => {
     expect(formatSource(format)).toBe(want)
@@ -180,15 +181,15 @@ describe('formatDateRange', () => {
   const spaced = (text: string) => text.replace(/\s/g, ' ')
 
   test('one day', () => {
-    expect(spaced(formatDateRange('2026-09-24T08:00:00', '2026-09-24T16:00:00', 'en-US'))).toBe('Sep 24, 2026')
+    expect(spaced(formatDateRange('2026-09-24', '2026-09-24', 'en-US'))).toBe('Sep 24, 2026')
   })
   test('the same month says the month and year once', () => {
-    expect(spaced(formatDateRange('2026-09-24T08:00:00', '2026-09-25T10:00:00', 'en-US'))).toBe('Sep 24 – 25, 2026')
+    expect(spaced(formatDateRange('2026-09-24', '2026-09-25', 'en-US'))).toBe('Sep 24 – 25, 2026')
   })
   test('across months', () => {
-    expect(spaced(formatDateRange('2026-09-29T08:00:00', '2026-10-02T10:00:00', 'en-US'))).toBe('Sep 29 – Oct 2, 2026')
+    expect(spaced(formatDateRange('2026-09-29', '2026-10-02', 'en-US'))).toBe('Sep 29 – Oct 2, 2026')
   })
   test('across years', () => {
-    expect(spaced(formatDateRange('2025-12-28T08:00:00', '2026-01-03T10:00:00', 'en-US'))).toBe('Dec 28, 2025 – Jan 3, 2026')
+    expect(spaced(formatDateRange('2025-12-28', '2026-01-03', 'en-US'))).toBe('Dec 28, 2025 – Jan 3, 2026')
   })
 })

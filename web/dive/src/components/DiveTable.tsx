@@ -1,11 +1,12 @@
-import { useState, type ReactElement } from 'react'
+import { Fragment, useState, type ReactElement } from 'react'
 import { Link, useLocation } from 'react-router'
 import { type Dive, type DiveChanges, type DiveFlag } from '../api'
-import { formatDate, formatDepth, formatDuration, formatTemp, formatTime } from '../format'
+import { diveStart, formatDate, formatDepth, formatDiveTime, formatDuration, formatTemp, formatTime } from '../format'
 import InlineEdit from './InlineEdit'
 import FlagIcon from './FlagIcon'
 import { divePosition } from './DiveSiteMap'
 import NotesButton from './NotesButton'
+import SourceIcon from './SourceIcon'
 import { highlightNote, FLAG_RANK, worstFlag } from '../highlights'
 
 // The columns the table can be sorted by
@@ -24,8 +25,8 @@ const SORT_COLUMNS: Record<SortKey, {
 }> = {
   // By location, then site name. Dives without a location go last
   site: { label: 'Location', value: (d) => d.location ? `${d.location} ${d.site_name ?? ''}`.toLowerCase() : null, firstDir: 'asc' },
-  date: { label: 'Date', value: (d) => d.start_time_local, firstDir: 'desc' },
-  time: { label: 'Time', value: (d) => minutesPastMidnight(d.start_time_local), firstDir: 'asc' },
+  date: { label: 'Date', value: (d) => diveStart(d), firstDir: 'desc' },
+  time: { label: 'Time', value: (d) => d.dive_time, firstDir: 'asc' },
   depth: { label: 'Max depth', num: true, value: (d) => d.max_depth_m, firstDir: 'desc' },
   duration: { label: 'Duration', num: true, value: (d) => d.duration_seconds, firstDir: 'desc' },
   temp: { label: 'Min temp', num: true, value: (d) => d.min_temp_c, firstDir: 'asc' },
@@ -71,22 +72,24 @@ export default function DiveTable({ dives, selected, readOnly, onToggleOne, onTo
       <table className="table">
         <thead>
           <tr>
-            {/* Dive column headers */}
+            {/* Dive column headers, and the icons column after Location */}
             {(Object.keys(SORT_COLUMNS) as SortKey[]).map((key) => {
               const active = sort.key === key
               return (
-                <th
-                  key={key}
-                  className={SORT_COLUMNS[key].num ? 'num' : undefined}
-                  // Tells screen readers which column is sorted, and which way
-                  aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-                >
-                  <button className="sort-button" onClick={() => sortBy(key)}>
-                    {SORT_COLUMNS[key].label}
-                    {/* Always there (empty when not sorted), so the header text doesn't shift when it appears */}
-                    <span className="sort-arrow" aria-hidden="true">{active ? (sort.dir === 'asc' ? '↑' : '↓') : ''}</span>
-                  </button>
-                </th>
+                <Fragment key={key}>
+                  <th
+                    className={SORT_COLUMNS[key].num ? 'num' : undefined}
+                    // Tells screen readers which column is sorted, and which way
+                    aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  >
+                    <button className="sort-button" onClick={() => sortBy(key)}>
+                      {SORT_COLUMNS[key].label}
+                      {/* Always there (empty when not sorted), so the header text doesn't shift when it appears */}
+                      <span className="sort-arrow" aria-hidden="true">{active ? (sort.dir === 'asc' ? '↑' : '↓') : ''}</span>
+                    </button>
+                  </th>
+                  {key === 'site' && <th className="info-cell"><span className="sr-only">Source, position and notes</span></th>}
+                </Fragment>
               )
             })}
             {/* Dive selection column, for deleting or adding to a trip. Hidden for read-only sessions */}
@@ -114,8 +117,6 @@ export default function DiveTable({ dives, selected, readOnly, onToggleOne, onTo
                   onSave={(value) => onSaveName(d, { location: value })}>
                   <Link to={`/dives/${d.id}`} state={{ from: pathname }} className={d.location ? undefined : 'unnamed'}>{d.location ?? 'Unknown location'}</Link>
                 </InlineEdit>
-                {divePosition(d) && <GpsIcon />}
-                {d.dive_notes && <NotesButton notes={d.dive_notes} />}
                 {(d.site_name || !readOnly) && (
                   <div className="cell-sub">
                     <InlineEdit value={d.site_name} label="Edit site" placeholder="ex. Palancar Reef" readOnly={readOnly}
@@ -130,8 +131,16 @@ export default function DiveTable({ dives, selected, readOnly, onToggleOne, onTo
                   </div>
                 )}
               </td>
-              <td>{formatDate(d.start_time_local)}</td>
-              <td>{formatTime(d.start_time_local)}</td>
+
+              {/* Where it came from, then whether it has a position and notes */}
+              <td className="info-cell">
+                <SourceIcon format={d.format} />
+                {divePosition(d) && <GpsIcon />}
+                {d.dive_notes && <NotesButton notes={d.dive_notes} />}
+              </td>
+
+              <td>{formatDate(d.dive_date)}</td>
+              <td>{formatDiveTime(d)}</td>
               <td className="num">{formatDepth(d.max_depth_m)}</td>
               <td className="num">{formatDuration(d.duration_seconds)}</td>
               <td className="num">{formatTemp(d.min_temp_c)}</td>
@@ -140,7 +149,7 @@ export default function DiveTable({ dives, selected, readOnly, onToggleOne, onTo
                 <td className="row-select">
                   <input
                     type="checkbox"
-                    aria-label={`Select dive on ${formatDate(d.start_time_local)} at ${formatTime(d.start_time_local)}`}
+                    aria-label={`Select dive on ${formatDate(d.dive_date)}${d.dive_time === null ? '' : ` at ${formatTime(d.dive_time)}`}`}
                     checked={selected.has(d.id)}
                     onChange={() => onToggleOne(d.id)}
                   />
@@ -152,12 +161,6 @@ export default function DiveTable({ dives, selected, readOnly, onToggleOne, onTo
       </table>
     </div>
   )
-}
-
-// Minutes since midnight in the browser's time zone, e.g. 10:28 AM = 628. For sorting by time of day
-function minutesPastMidnight(iso: string): number {
-  const t = new Date(iso)
-  return t.getHours() * 60 + t.getMinutes()
 }
 
 // A sorted copy of dives

@@ -23,8 +23,8 @@ type Trip struct {
 	CoverID *string `json:"cover_id"`
 
 	// Generated on read, not stored in DB
-	FirstDive *LocalTime `json:"first_dive"`
-	LastDive  *LocalTime `json:"last_dive"`
+	FirstDive *LocalDate `json:"first_dive"`
+	LastDive  *LocalDate `json:"last_dive"`
 	DiveCount int        `json:"dive_count"`
 }
 

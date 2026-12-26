@@ -1,25 +1,42 @@
-import { useRef, useState, type ReactElement } from 'react'
-import { getDive, reprocessDive, updateDive, type Dive } from '../api'
-import { useDismiss } from '../useDismiss'
+import { useState, type ReactElement } from 'react'
+import { useNavigate } from 'react-router'
+import { deleteDive, getDive, reprocessDive, updateDive, type Dive } from '../api'
+import ConfirmDialog from './ConfirmDialog'
 
-// Settings for one dive: a gear button on the dive page, with a dropdown under it.
-// Exclude from stats, and Re-process (reads the dive's file again, ex. after the analysis learns something new)
+// The dive page's Settings tab: exclude from stats, re-process, delete
 // onChange: gets the dive back with the new settings once they're saved, or re-read after re-processing
 export default function DiveSettings({ dive, onChange }: {
   dive: Dive
   onChange: (dive: Dive) => void
 }): ReactElement {
 
-  const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  // The dropdown and its button, to tell clicks inside it from clicks elsewhere
-  const menuRef = useRef<HTMLDivElement>(null)
-  useDismiss(menuRef, open, () => setOpen(false))
-
   // Re-processing is running
   const [reprocessing, setReprocessing] = useState(false)
+
+  // Delete dive: the confirmation dialog, and whether the delete is running
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  const navigate = useNavigate()
+
+  // Delete, then the dives list (replacing this page, so Back doesn't return to it)
+  async function confirmDelete(): Promise<void> {
+
+    setDeleting(true)
+    setError('')
+
+    try {
+      await deleteDive(dive.id)
+      navigate('/dives', { replace: true })
+    } catch (err) {
+      setError(`Couldn't delete the dive: ${(err as Error).message}`)
+      setDeleting(false)
+      setConfirmingDelete(false)
+    }
+  }
 
   // Reads the dive's file again, then the dive itself, so the page shows the new highlights and events
   async function handleReprocess(): Promise<void> {
@@ -39,7 +56,6 @@ export default function DiveSettings({ dive, onChange }: {
     try {
       const updated = await getDive(dive.id)
       if (updated) onChange(updated)
-      setOpen(false)
     } catch {
       setError('Re-processed. Reload the page to see the changes')
     } finally {
@@ -48,7 +64,7 @@ export default function DiveSettings({ dive, onChange }: {
   }
 
   // Saves the checkbox, and only shows it as changed once the API has it
-  async function handleExclude(exclude: boolean) {
+  async function handleExclude(exclude: boolean): Promise<void> {
 
     setSaving(true)
     setError('')
@@ -64,53 +80,45 @@ export default function DiveSettings({ dive, onChange }: {
   }
 
   return (
+    <section className="panel dive-settings-tab">
 
-    <div className="dive-settings" ref={menuRef}>
+      <label className="menu-check">
+        <input
+          type="checkbox"
+          checked={dive.exclude_from_stats}
+          disabled={saving || reprocessing}
+          onChange={(e) => handleExclude(e.target.checked)}
+        />
+        <span>Exclude from stats</span>
+      </label>
 
-      <button
-        className="icon-button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-label="Dive settings"
-        title="Dive settings"
+      <div className="dive-settings-buttons">
+        {/* Manual and scanned dives have no file to read again */}
+        {dive.format !== 'manual' && dive.format !== 'logbook' && (
+          <button className="button button-secondary button-small" onClick={handleReprocess} disabled={reprocessing || saving}>
+            {reprocessing ? 'Re-processing...' : 'Re-process this dive'}
+          </button>
+        )}
+
+        {/* Asks to confirm first */}
+        <button className="button button-danger button-small" onClick={() => setConfirmingDelete(true)} disabled={saving || reprocessing}>
+          Delete dive
+        </button>
+      </div>
+
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <ConfirmDialog
+        open={confirmingDelete}
+        title="Delete this dive?"
+        confirmLabel="Delete"
+        danger
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmingDelete(false)}
       >
-        <GearIcon />
-      </button>
-
-      {open && (
-        <div className="menu">
-
-          <label className="menu-check">
-            <input
-              type="checkbox"
-              checked={dive.exclude_from_stats}
-              disabled={saving || reprocessing}
-              onChange={(e) => handleExclude(e.target.checked)}
-            />
-            <span>Exclude from stats</span>
-          </label>
-
-          {/* Reads the dive's file again with the latest parser and analysis. Not for a dive entered by hand, which has no file.
-              A plain button: the dropdown also has a checkbox, so it isn't a menu for screen readers */}
-          {dive.format !== 'manual' && (
-            <button className="menu-item" onClick={handleReprocess} disabled={reprocessing || saving}>
-              {reprocessing ? 'Re-processing...' : 'Re-process this dive'}
-            </button>
-          )}
-
-          {error && <div className="menu-status error">{error}</div>}
-        </div>
-      )}
-    </div>
-  )
-}
-
-// Gear outline, from Lucide's settings icon (ISC licence). Also used by TripSettings
-export function GearIcon(): ReactElement {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
+        <p className="muted">It's removed from your log and stats.</p>
+      </ConfirmDialog>
+    </section>
   )
 }

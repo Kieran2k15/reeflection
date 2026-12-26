@@ -34,6 +34,12 @@ func (h *Handler) batchUpdateDives(c *gin.Context) {
 		return
 	}
 
+	// Details and basics replace every value, which would make all the dives the same
+	if request.Changes.Details != nil || request.Changes.Basics != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "details and basics can only be changed one dive at a time"})
+		return
+	}
+
 	// Nothing to change, names or notes too long (checkDiveChanges)
 	if problem := checkDiveChanges(&request.Changes); problem != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": problem})

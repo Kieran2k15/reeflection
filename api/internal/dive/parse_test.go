@@ -46,10 +46,10 @@ func TestParseRealFiles(t *testing.T) {
 
 			d := dives[0]
 			t.Logf("start %v, %d s, max %.1f m, min temp %v °C, %d samples",
-				d.StartTimeLocal, d.DurationSeconds, d.MaxDepthM, deref(d.MinTempC), len(d.Samples))
+				testStart(d), d.DurationSeconds, d.MaxDepthM, deref(d.MinTempC), len(d.Samples))
 
-			if !tt.start.IsZero() && !d.StartTimeLocal.Equal(tt.start) {
-				t.Errorf("start %v, want %v", d.StartTimeLocal, tt.start)
+			if !tt.start.IsZero() && !testStart(d).Equal(tt.start) {
+				t.Errorf("start %v, want %v", testStart(d), tt.start)
 			}
 			if d.MaxDepthM < tt.minMaxDepthM || d.DurationSeconds <= 0 || len(d.Samples) < 10 {
 				t.Errorf("unexpected dive: %+v", d)
@@ -90,6 +90,22 @@ func derefString(v *string) any {
 }
 
 // For logging optional values
+// A date for tests
+func testDate(year int, month time.Month, day int) LocalDate {
+	return LocalDate{time.Date(year, month, day, 0, 0, 0, 0, time.UTC)}
+}
+
+// A time of day for tests
+func testClock(hour, minute int) *ClockTime {
+	c := ClockTime(time.Duration(hour)*time.Hour + time.Duration(minute)*time.Minute)
+	return &c
+}
+
+// A dive's local start, midnight if it has no time
+func testStart(d Dive) time.Time {
+	return joinLocal(d.DiveDate, d.DiveTime)
+}
+
 func deref(v *float64) any {
 	if v == nil {
 		return "none"

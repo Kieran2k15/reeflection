@@ -4,7 +4,7 @@ import { getLatestDive, type Dive } from '../api'
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from './DiveProfileChart'
 import DiveStats from './DiveStats'
 import { diveEvents, diveHighlights } from '../highlights'
-import { formatDate, formatSource, formatTime } from '../format'
+import { formatDiveWhen, formatSource } from '../format'
 
 // Latest dive panel, used on summary page and dive list page
 export default function LatestDivePanel() {
@@ -56,7 +56,7 @@ export default function LatestDivePanel() {
 
           {/* Subtitle for this particular dive. TODO: Use GPS coordinates if available to get position or dive site */}
           <p className="muted">
-            {formatDate(dive.start_time_local)} · {formatTime(dive.start_time_local)} · {formatSource(dive.format)}
+            {formatDiveWhen(dive)} · {formatSource(dive.format)}
           </p>
         </div>
 

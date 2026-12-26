@@ -15,15 +15,15 @@ import (
 const (
 	deepestDiveQuery = `SELECT id, max_depth_m FROM dives
 		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats
-		ORDER BY max_depth_m DESC, start_time_local DESC LIMIT 1`
+		ORDER BY max_depth_m DESC, ` + newestFirst + ` LIMIT 1`
 
 	longestDiveQuery = `SELECT id, duration_seconds FROM dives
 		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats
-		ORDER BY duration_seconds DESC, start_time_local DESC LIMIT 1`
+		ORDER BY duration_seconds DESC, ` + newestFirst + ` LIMIT 1`
 
 	coldestDiveQuery = `SELECT id, min_temp_c FROM dives
 		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND min_temp_c IS NOT NULL
-		ORDER BY min_temp_c ASC, start_time_local DESC LIMIT 1`
+		ORDER BY min_temp_c ASC, ` + newestFirst + ` LIMIT 1`
 
 	averageMaxDepthQuery = `SELECT COALESCE(avg(max_depth_m), 0) FROM dives
 		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
@@ -34,7 +34,7 @@ const (
 	// Uses each dive's coldest sample
 	warmestDiveQuery = `SELECT id, min_temp_c FROM dives
 		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND min_temp_c IS NOT NULL
-		ORDER BY min_temp_c DESC, start_time_local DESC LIMIT 1`
+		ORDER BY min_temp_c DESC, ` + newestFirst + ` LIMIT 1`
 
 	deepDivesCountQuery = `SELECT count(*) FILTER (WHERE max_depth_m >= $2)
 		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
@@ -44,12 +44,12 @@ const (
 		COALESCE(sum(duration_seconds), 0)
 		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
 
-	totalDivesYearQuery = `SELECT count(*) FILTER (WHERE start_time_local >= $2)
+	totalDivesYearQuery = `SELECT count(*) FILTER (WHERE dive_date >= $2)
 		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats`
 
-	divesByMonthQuery = `SELECT to_char(start_time_local, 'YYYY-MM'), count(*)
+	divesByMonthQuery = `SELECT to_char(dive_date, 'YYYY-MM'), count(*)
 		FROM dives WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats
-		AND start_time_local >= to_date($2, 'YYYY-MM')
+		AND dive_date >= to_date($2, 'YYYY-MM')
 		GROUP BY 1`
 
 	// The water setting on the dive computer
@@ -61,11 +61,11 @@ const (
 
 	shortestSurfaceIntervalQuery = `SELECT id, surface_interval_seconds FROM dives
 		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND surface_interval_seconds > 0
-		ORDER BY surface_interval_seconds ASC, start_time_local DESC LIMIT 1`
+		ORDER BY surface_interval_seconds ASC, ` + newestFirst + ` LIMIT 1`
 
 	longestSurfaceIntervalQuery = `SELECT id, surface_interval_seconds FROM dives
 		WHERE user_id = $1 AND deleted_at IS NULL AND NOT exclude_from_stats AND surface_interval_seconds > 0
-		ORDER BY surface_interval_seconds DESC, start_time_local DESC LIMIT 1`
+		ORDER BY surface_interval_seconds DESC, ` + newestFirst + ` LIMIT 1`
 
 	// Counts of dives by their highlights.
 	// A dive only has a safety stop highlight if it needed a stop

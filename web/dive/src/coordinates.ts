@@ -1,5 +1,6 @@
 import type { Dive, LatLng } from './api'
 import { divePosition } from './components/DiveSiteMap'
+import { diveStart } from './format'
 
 // "8.6533, 97.6452": four decimal places, about 10 m, plenty for a dive site
 export function formatCoordinates(position: LatLng): string {
@@ -26,7 +27,7 @@ export function parseCoordinates(text: string): LatLng | null {
 export function nearbyDiveWithPosition(dive: Dive, dives: Dive[]): Dive | null {
 
   const maxGapMs = 12 * 60 * 60 * 1000
-  const time = (d: Dive) => new Date(d.start_time_local).getTime()
+  const time = (d: Dive) => new Date(diveStart(d)).getTime()
 
   let closest: Dive | null = null
   for (const other of dives) {

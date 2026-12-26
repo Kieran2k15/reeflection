@@ -18,7 +18,7 @@ vi.mock('./PositionPickerMap', () => ({
   ),
 }))
 
-const NO_GPS = makeDive({ id: 'd1', start_time_local: '2026-12-11T13:00:00' })
+const NO_GPS = makeDive({ id: 'd1', dive_date: '2026-12-11', dive_time: '13:00:00' })
 
 beforeEach(() => {
   vi.mocked(setDivePosition).mockReset().mockResolvedValue(undefined)
@@ -62,14 +62,14 @@ describe('DivePositionEditor', () => {
 
   // ex. the dive before, on the same boat
   test("a nearby dive's spot is one click", async () => {
-    const before = makeDive({ id: 'd0', start_time_local: '2026-12-11T10:00:00', start_latitude: 8.66, start_longitude: 97.65 })
+    const before = makeDive({ id: 'd0', dive_date: '2026-12-11', dive_time: '10:00:00', start_latitude: 8.66, start_longitude: 97.65 })
     const { user } = renderEditor(NO_GPS, before)
     await user.click(screen.getByRole('button', { name: /^Same spot as/ }))
     expect(setDivePosition).toHaveBeenCalledWith('d1', { lat: 8.66, lng: 97.65 })
   })
 
   test("no Same spot button when the dive is already at that spot", () => {
-    const before = makeDive({ id: 'd0', start_time_local: '2026-12-11T10:00:00', start_latitude: 8.66, start_longitude: 97.65 })
+    const before = makeDive({ id: 'd0', dive_date: '2026-12-11', dive_time: '10:00:00', start_latitude: 8.66, start_longitude: 97.65 })
     renderEditor(makeDive({ id: 'd1', position: { latitude: 8.66, longitude: 97.65 } }), before)
     expect(screen.queryByRole('button', { name: /^Same spot as/ })).not.toBeInTheDocument()
   })
@@ -79,14 +79,14 @@ describe('DivePositionEditor', () => {
     const dive = makeDive({ id: 'd1', start_latitude: 8.7, start_longitude: 97.7, position: { latitude: 8.6533, longitude: 97.6452 } })
     const { user } = renderEditor(dive)
 
-    await user.click(screen.getByRole('button', { name: "Use the dive computer's position" }))
+    await user.click(screen.getByRole('button', { name: 'Remove pin' }))
     expect(setDivePosition).toHaveBeenCalledWith('d1', null)
   })
 
   test('set by the diver, on a dive without GPS: can be removed', async () => {
     const dive = makeDive({ id: 'd1', position: { latitude: 8.6533, longitude: 97.6452 } })
     const { user } = renderEditor(dive)
-    await user.click(screen.getByRole('button', { name: 'Remove position' }))
+    await user.click(screen.getByRole('button', { name: 'Remove pin' }))
     expect(setDivePosition).toHaveBeenCalledWith('d1', null)
   })
 

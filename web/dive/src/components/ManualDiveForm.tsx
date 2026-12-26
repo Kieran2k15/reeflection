@@ -1,17 +1,29 @@
 import { useRef, useState, type FormEvent, type ReactElement } from 'react'
 import { useNavigate } from 'react-router'
 import { createDive } from '../api'
-import { formatCoordinates, parseCoordinates } from '../coordinates'
-import { EMPTY_FIELDS, newDiveFromFields, type ManualDiveFields } from '../manualDive'
-import PositionPickerMap from './PositionPickerMap'
+import { parseCoordinates } from '../coordinates'
+import { detailsFromFields, EMPTY_FIELDS, newDiveFromFields, type BasicFields, type DetailFields, type ManualDiveFields } from '../manualDive'
+import BasicInputs from './BasicInputs'
+import DetailSections from './DetailSections'
+import Field from './FormField'
+import PositionPicker from './PositionPicker'
 
 // The Enter manually tab of the Add dives page: a dive typed in from a logbook or memory.
-// Saved, it opens the new dive's page
-export default function ManualDiveForm({ mapsKey }: { mapsKey: string }): ReactElement {
+// Also checks a scanned dive before saving (ScanLogbook). Opens the new dive when saved, unless onSaved is given
+export default function ManualDiveForm({ mapsKey, initial = EMPTY_FIELDS, logbookScan, details = false, onSaved }: {
+  mapsKey: string
+  initial?: ManualDiveFields // what to start with, ex. what was read from a logbook page
+  logbookScan?: { key: string, index: number } // the scan it was read from, and which dive on it
+  details?: boolean // a Details tab
+  onSaved?: (id: string) => void // instead of opening the new dive
+}): ReactElement {
+
+  // Which tab shows, with details
+  const [tab, setTab] = useState<'summary' | 'details'>('summary')
 
   const navigate = useNavigate()
 
-  const [fields, setFields] = useState<ManualDiveFields>(EMPTY_FIELDS)
+  const [fields, setFields] = useState<ManualDiveFields>(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -25,6 +37,18 @@ export default function ManualDiveForm({ mapsKey }: { mapsKey: string }): ReactE
     setError('')
   }
 
+  // Changes some of the basics (date, depth, ...), and clears the last error
+  function setBasics(changes: Partial<BasicFields>): void {
+    setFields((current) => ({ ...current, ...changes }))
+    setError('')
+  }
+
+  // Changes some of the details, and clears the last error
+  function setDetails(changes: Partial<DetailFields>): void {
+    setFields((current) => ({ ...current, details: { ...current.details, ...changes } }))
+    setError('')
+  }
+
   async function handleSubmit(event: FormEvent): Promise<void> {
 
     // Stops the browser doing a normal form submit (page reload)
@@ -34,14 +58,17 @@ export default function ManualDiveForm({ mapsKey }: { mapsKey: string }): ReactE
     const dive = newDiveFromFields(fields)
     if (typeof dive === 'string') {
       setError(dive)
+      // Switch to the tab with the problem
+      setTab(dive === detailsFromFields(fields.details) ? 'details' : 'summary')
       return
     }
 
     submitting.current = true
     setSaving(true)
     try {
-      const id = await createDive(dive)
-      navigate(`/dives/${id}`)
+      const id = await createDive(logbookScan ? { ...dive, logbook_scan_key: logbookScan.key, logbook_scan_index: logbookScan.index } : dive)
+      if (onSaved) onSaved(id)
+      else navigate(`/dives/${id}`)
     } catch (err) {
       setError(`Couldn't add the dive: ${(err as Error).message}`)
       setSaving(false)
@@ -52,68 +79,49 @@ export default function ManualDiveForm({ mapsKey }: { mapsKey: string }): ReactE
   return (
     <form className="panel manual-dive-form" onSubmit={handleSubmit} noValidate>
 
-      {/* When, how deep and how long: required (*) */}
-      <div className="form-grid">
-        <Field label="Date" required>
-          <input className="text-input" aria-required type="date" value={fields.date} onChange={(e) => set('date', e.target.value)} disabled={saving} />
-        </Field>
-        <Field label="Time in" required>
-          <input className="text-input" aria-required type="time" value={fields.time} onChange={(e) => set('time', e.target.value)} disabled={saving} />
-        </Field>
-        <Field label="Max depth (m)" required>
-          <input className="text-input" aria-required inputMode="decimal" value={fields.depth} onChange={(e) => set('depth', e.target.value)} disabled={saving} />
-        </Field>
-        <Field label="Dive time (min)" required>
-          <input className="text-input" aria-required inputMode="decimal" value={fields.duration} onChange={(e) => set('duration', e.target.value)} disabled={saving} />
-        </Field>
-      </div>
+      {details && (
+        <div className="tabs" role="group" aria-label="Parts of the dive">
+          <button type="button" aria-pressed={tab === 'summary'} className={tab === 'summary' ? 'tab active' : 'tab'} onClick={() => setTab('summary')}>Overview</button>
+          <button type="button" aria-pressed={tab === 'details'} className={tab === 'details' ? 'tab active' : 'tab'} onClick={() => setTab('details')}>Details</button>
+        </div>
+      )}
 
-      {/* Optional */}
-      <div className="form-grid">
-        {/* The normal keyboard: phones' decimal keypads have no minus key, and cold water can be below 0 °C */}
-        <Field label="Minimum water temperature (°C)">
-          <input className="text-input" value={fields.temperature} onChange={(e) => set('temperature', e.target.value)} disabled={saving} />
-        </Field>
-        <Field label="Water type">
-          <select className="text-input" value={fields.waterType} onChange={(e) => set('waterType', e.target.value === 'fresh' ? 'fresh' : 'salt')} disabled={saving}>
-            <option value="salt">Salt</option>
-            <option value="fresh">Fresh</option>
-          </select>
-        </Field>
-        <Field label="Site name">
-          <input className="text-input" value={fields.site} onChange={(e) => set('site', e.target.value)} placeholder="Palancar Reef" disabled={saving} />
-        </Field>
-      </div>
+      {/* Hidden, not removed, so the map doesn't reload */}
+      <div className="manual-dive-part" hidden={tab !== 'summary'}>
 
-      {/* Notes, with the map beside them */}
-      <div className="form-pair">
-        <Field label="Notes">
-          <textarea className="text-input" rows={4} value={fields.notes} onChange={(e) => set('notes', e.target.value)} disabled={saving} />
-        </Field>
+        {/* When, how deep and how long, then the temperature, the water and the site */}
+        <BasicInputs fields={fields} onChange={setBasics} disabled={saving} waterType={!details}>
+          <Field label="Site name">
+            <input className="text-input" value={fields.site} onChange={(e) => set('site', e.target.value)} placeholder="Palancar Reef" disabled={saving} />
+          </Field>
+        </BasicInputs>
 
-        {/* Click to place the dive. The API names its location from the point */}
-        {mapsKey && (
-          <div className="form-field manual-dive-map">
-            <span>Dive site position</span>
+        {/* Notes, with the map beside them */}
+        <div className="form-pair">
+          <Field label="Notes">
+            <textarea className="text-input" rows={8} value={fields.notes} onChange={(e) => set('notes', e.target.value)} disabled={saving} />
+          </Field>
 
-            {/* Remove pin sits over the map's corner, so it doesn't change the row's height when it appears */}
-            <div className="manual-dive-map-frame">
-              <PositionPickerMap
-                mapsKey={mapsKey}
-                picked={parseCoordinates(fields.coordinates)}
-                computer={null}
-                near={null}
-                onPick={(position) => set('coordinates', formatCoordinates(position))}
-              />
-              {fields.coordinates && (
-                <button type="button" className="button button-secondary button-small manual-dive-map-remove" onClick={() => set('coordinates', '')} disabled={saving}>
-                  Remove pin
-                </button>
-              )}
+          {/* Click the map or type coordinates */}
+          {mapsKey && (
+            <div className="form-field manual-dive-map">
+              <span>Dive site position</span>
+
+              <PositionPicker mapsKey={mapsKey} picked={parseCoordinates(fields.coordinates)} text={fields.coordinates}
+                onTextChange={(text) => set('coordinates', text)} computer={null} near={null}
+                onRemove={fields.coordinates ? () => set('coordinates', '') : undefined} disabled={saving} />
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+
+      {/* The details: all optional, in metric */}
+      {details && (
+        <div className="manual-dive-part" hidden={tab !== 'details'}>
+          <DetailSections fields={fields.details} onChange={setDetails} disabled={saving}
+            water={{ value: fields.waterType, onChange: (value) => setBasics({ waterType: value }) }} />
+        </div>
+      )}
 
       <button className="button" type="submit" disabled={saving}>
         {saving ? 'Adding...' : 'Add dive'}
@@ -121,16 +129,5 @@ export default function ManualDiveForm({ mapsKey }: { mapsKey: string }): ReactE
 
       {error && <p className="error" role="alert">{error}</p>}
     </form>
-  )
-}
-
-// A label above its input. Wrapping the input in the label ties them together for screen readers.
-// Required ones get a * from the CSS, so the label itself stays "Date" (the input says it's required)
-function Field({ label, required = false, children }: { label: string, required?: boolean, children: ReactElement }): ReactElement {
-  return (
-    <label className="form-field">
-      <span className={required ? 'required' : undefined}>{label}</span>
-      {children}
-    </label>
   )
 }

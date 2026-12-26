@@ -27,6 +27,25 @@ describe('DiveTable', () => {
     expect(screen.getAllByRole('img', { name: 'Has a position' })).toHaveLength(2)
   })
 
+  // A dive logged with only a date: no made-up time
+  test('a dive with no time shows a dash for it', () => {
+    renderTable([makeDive({ id: 'd1', dive_date: '2019-10-27', dive_time: null })])
+    expect(screen.getByRole('cell', { name: '—' })).toBeInTheDocument()
+  })
+
+  // Each dive says where it came from, in the icons column after Location
+  test('shows where each dive came from', () => {
+    renderTable([
+      makeDive({ id: 'd1', format: 'fit' }),
+      makeDive({ id: 'd2', format: 'manual' }),
+      makeDive({ id: 'd3', format: 'logbook' }),
+    ])
+    expect(screen.getByRole('img', { name: 'Garmin FIT' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Entered manually' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Scanned logbook' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Source, position and notes' })).toBeInTheDocument()
+  })
+
   // Opened from a trip's page, the dive's page knows to link back to the trip
   test("a dive's link says which page it was opened from", async () => {
     function OpenedFrom() {

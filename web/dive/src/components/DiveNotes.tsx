@@ -81,7 +81,7 @@ export default function DiveNotes({ notes, readOnly, onSave }: {
       </div>
       <textarea
         className="notes-input"
-        rows={4}
+        rows={8}
         value={draft}
         onChange={(e) => change(e.target.value)}
         onBlur={() => save(draft)}

@@ -4,7 +4,6 @@ package dive
 // and they all produce the same Dive struct.
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 	"time"
@@ -16,7 +15,8 @@ type Dive struct {
 	ID                     string          `json:"id"`
 	StartTimeUTC           *time.Time      `json:"start_time_utc"`
 	UTCOffsetS             *int            `json:"utc_offset_s"`
-	StartTimeLocal         LocalTime       `json:"start_time_local"`
+	DiveDate               LocalDate       `json:"dive_date"` // local
+	DiveTime               *ClockTime      `json:"dive_time"` // local, nil if not logged
 	DurationSeconds        int             `json:"duration_seconds"`
 	MaxDepthM              float64         `json:"max_depth_m"`
 	MinTempC               *float64        `json:"min_temp_c"`
@@ -35,40 +35,21 @@ type Dive struct {
 	SurfaceIntervalSeconds *int            `json:"surface_interval_s"` // since the end of the previous dive
 	TripID                 *string         `json:"trip_id"`            // nil if the dive isn't in a trip
 	Position               *Position       `json:"position"`           // manual position set by user
+	DiveDetails                            // details.go
 	Samples                []Sample        `json:"samples,omitempty"`
 	Highlights             []DiveHighlight `json:"highlights,omitempty"`
 	Events                 []DiveEvent     `json:"events,omitempty"`
 	Flags                  []DiveFlag      `json:"flags,omitempty"`
 }
 
-type LocalTime struct{ time.Time }
-
-const localTimeLayout = "2006-01-02T15:04:05"
-
-func (t LocalTime) MarshalJSON() ([]byte, error) {
-	return json.Marshal(t.Format(localTimeLayout))
-}
-
-func (t *LocalTime) UnmarshalJSON(b []byte) error {
-
-	var s string
-	if err := json.Unmarshal(b, &s); err != nil {
-		return err
-	}
-
-	parsed, err := time.Parse(localTimeLayout, s)
-	t.Time = parsed
-	return err
-}
-
 // Converts UTC time to local time by applying the timezone offset
-func localFromUTC(utc time.Time, offsetS *int) LocalTime {
+func localFromUTC(utc time.Time, offsetS *int) time.Time {
 
 	if offsetS == nil {
-		return LocalTime{utc.UTC()}
+		return utc.UTC()
 	}
 
-	return LocalTime{utc.UTC().Add(time.Duration(*offsetS) * time.Second)}
+	return utc.UTC().Add(time.Duration(*offsetS) * time.Second)
 }
 
 // Dive profile sample point

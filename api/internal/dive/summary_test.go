@@ -31,11 +31,11 @@ func (f *fakeStore) GetSummary(ctx context.Context, userID string) (DiveSummary,
 		summary.TotalDives++
 		summary.TotalSeconds += fd.DurationSeconds
 		depthSum += fd.MaxDepthM
-		byMonth[fd.StartTimeLocal.Format("2006-01")]++
+		byMonth[fd.DiveDate.Format("2006-01")]++
 		if fd.DurationSeconds > countedDiveSeconds {
 			summary.TotalCountedDives++
 		}
-		if !fd.StartTimeLocal.Before(yearStart) {
+		if !fd.DiveDate.Before(yearStart) {
 			summary.TotalYearDives++
 		}
 		if fd.MaxDepthM >= deepDiveM {

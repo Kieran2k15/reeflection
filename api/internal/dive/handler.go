@@ -36,6 +36,8 @@ type FileStore interface {
 
 // The settings a user can change on a dive
 type DiveChanges struct {
+
+	// Main dive data, can be changed individually
 	ExcludeFromStats *bool     `json:"exclude_from_stats"`
 	SiteName         *string   `json:"site_name"`
 	Location         *string   `json:"location"`
@@ -43,12 +45,19 @@ type DiveChanges struct {
 	TripID           *string   `json:"trip_id"`
 	Position         *Position `json:"position"`
 
+	// Main set of details for the dive
+	Details *DiveDetails `json:"details"`
+
+	// All basics at once
+	Basics *DiveBasics `json:"basics"`
+
 	// Filled in by checkDiveChanges. This isn't sent from client.
 	positionArea *string
 }
 
 type NewDive struct {
-	StartTimeLocal  *LocalTime `json:"start_time_local"`
+	DiveDate        *LocalDate `json:"dive_date"`
+	DiveTime        *ClockTime `json:"dive_time"` // nil if not logged
 	DurationSeconds *int       `json:"duration_seconds"`
 	MaxDepthM       *float64   `json:"max_depth_m"`
 	MinTempC        *float64   `json:"min_temp_c"`
@@ -57,6 +66,11 @@ type NewDive struct {
 	Location        *string    `json:"location"`
 	DiveNotes       *string    `json:"dive_notes"`
 	Position        *Position  `json:"position"`
+	DiveDetails                // optional (details.go)
+
+	// Scanned: the photo's key, and the dive's place on the page
+	LogbookScanKey   *string `json:"logbook_scan_key"`
+	LogbookScanIndex *int    `json:"logbook_scan_index"`
 }
 
 // Returned by FileStore.SaveFile when a file with that key is already saved
@@ -66,7 +80,7 @@ var ErrFileExists = errors.New("file already exists")
 type DiveStore interface {
 
 	// Dives
-	CreateDive(ctx context.Context, userID string, dive Dive) (string, error) // returns the new dive's ID
+	CreateDive(ctx context.Context, userID string, dive Dive, photo *LogbookScan) (string, error) // returns the new dive's ID. photo is nil if typed in
 	SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error
 	ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) // tripID "" for all dives
 	GetDive(ctx context.Context, userID, diveID string) (Dive, error)
@@ -76,6 +90,8 @@ type DiveStore interface {
 	DeleteDives(ctx context.Context, userID string, diveIDs []string) (deletedCount int, emptiedFiles []string, err error)
 	RestoreDives(ctx context.Context, userID, fileKey string) error
 	GetDiveFile(ctx context.Context, userID, diveID string) (StoredFile, error)
+	GetLogbookScan(ctx context.Context, userID, diveID string) (string, error)                // the logbook photo's key, ErrNoFile if not scanned
+	SavedFromLogbookScan(ctx context.Context, userID, scanKey string) (map[int]string, error) // dive IDs by place on the page
 	ListFiles(ctx context.Context, userID string) ([]StoredFile, error)
 	UpdateDives(ctx context.Context, userID, fileKey string, dives []Dive) (updated int, err error)
 
@@ -102,14 +118,22 @@ type Handler struct {
 	diveStore           DiveStore
 	googleMapsApiKey    string
 	reflectionGenerator ReflectionGenerator
+	logbookScanner      LogbookScanner
 }
 
 func New(fileStore FileStore,
 	diveStore DiveStore,
 	reflectionGenerator ReflectionGenerator,
+	logbookScanner LogbookScanner,
 	googleMapsApiKey string) *Handler {
 
-	return &Handler{fileStore: fileStore, diveStore: diveStore, reflectionGenerator: reflectionGenerator, googleMapsApiKey: googleMapsApiKey}
+	return &Handler{
+		fileStore:           fileStore,
+		diveStore:           diveStore,
+		reflectionGenerator: reflectionGenerator,
+		logbookScanner:      logbookScanner,
+		googleMapsApiKey:    googleMapsApiKey,
+	}
 }
 
 // Register the dive routes
@@ -128,6 +152,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.GET("/dives", h.listDives)
 	rg.GET("/dives/latest", h.getLatestDive)
 	rg.GET("/dives/:id", h.getDive)
+	rg.GET("/dives/:id/logbook-scan", h.getLogbookScan)
 	rg.PATCH("/dives", auth.RequireWritable(), h.batchUpdateDives)
 	rg.PATCH("/dives/:id", auth.RequireWritable(), h.updateDive)
 	rg.DELETE("/dives/:id", auth.RequireWritable(), h.deleteDive)
@@ -136,6 +161,7 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.POST("/dives/:id/reprocess", auth.RequireWritable(), h.reprocessDive)
 	rg.POST("/dives/upload", auth.RequireWritable(), h.upload)
 	rg.POST("/dives/create", auth.RequireWritable(), h.createDive)
+	rg.POST("/dives/scan", auth.RequireWritable(), h.scanLogbook)
 
 	// Reflection
 	rg.GET("/dives/:id/reflection", h.getReflection)
@@ -351,7 +377,21 @@ func checkDiveChanges(changes *DiveChanges) string {
 
 	// Reject requests with nothing sent
 	if *changes == (DiveChanges{}) {
-		return "send at least one of exclude_from_stats, site_name, location, dive_notes, trip_id, position"
+		return "send at least one of exclude_from_stats, site_name, location, dive_notes, trip_id, position, details, basics"
+	}
+
+	// The basics, checked like a new dive
+	if changes.Basics != nil {
+		if err := checkBasics(*changes.Basics); err != nil {
+			return err.Error()
+		}
+	}
+
+	// The details, checked and cleaned like a new dive
+	if changes.Details != nil {
+		if err := checkDetails(changes.Details); err != nil {
+			return err.Error()
+		}
 	}
 
 	// User set a position manually, so get the area for it and append to the struct
@@ -377,8 +417,8 @@ func checkDiveChanges(changes *DiveChanges) string {
 }
 
 // ENDPOINT: POST /dive/dives/create
-// Adds a dive entered by hand. start_time_local, duration_seconds and max_depth_m are required, the rest optional.
-// Returns the new dive's ID
+// Adds a dive entered by hand, or read from a logbook page (logbook_scan_key and logbook_scan_index from POST /dive/dives/scan).
+// dive_date, duration_seconds and max_depth_m are required, the rest optional. Returns the new dive's ID
 func (h *Handler) createDive(c *gin.Context) {
 
 	var newDive NewDive
@@ -398,7 +438,20 @@ func (h *Handler) createDive(c *gin.Context) {
 		return
 	}
 
-	id, err := h.diveStore.CreateDive(c.Request.Context(), auth.Owner(c), dive)
+	// The logbook page it was read from, if any
+	photo, err := logbookScanForNewDive(newDive, auth.Owner(c))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("invalid dive: %s", err.Error())})
+		return
+	}
+
+	id, err := h.diveStore.CreateDive(c.Request.Context(), auth.Owner(c), dive, photo)
+
+	if errors.Is(err, ErrDiveExists) {
+		c.JSON(http.StatusConflict, gin.H{"error": "that dive from the page is already saved"})
+		return
+	}
+
 	if err != nil {
 		log.Printf("ERROR dive creating a dive failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create dive"})
@@ -422,38 +475,17 @@ var minNewDiveStart = time.Date(1940, 1, 1, 0, 0, 0, 0, time.UTC)
 // Checks a dive entered by hand and makes a Dive from it. Names and notes are cleaned, and empty ones left out
 func (h *Handler) diveForNewDive(newDive NewDive) (Dive, error) {
 
-	// Check for nil required fields
-	if newDive.StartTimeLocal == nil || newDive.DurationSeconds == nil || newDive.MaxDepthM == nil {
-		return Dive{}, errors.New("send start_time_local, duration_seconds and max_depth_m")
-	}
+	// The basics (dive_basics.go)
+	basics := DiveBasics{
+		DiveDate:        newDive.DiveDate,
+		DiveTime:        newDive.DiveTime,
+		DurationSeconds: newDive.DurationSeconds,
+		MaxDepthM:       newDive.MaxDepthM,
+		MinTempC:        newDive.MinTempC,
+		WaterType:       newDive.WaterType}
 
-	// Start time
-	if newDive.StartTimeLocal.After(time.Now().UTC().Add(24 * time.Hour)) {
-		return Dive{}, errors.New("start_time_local is in the future")
-	}
-
-	if newDive.StartTimeLocal.Before(minNewDiveStart) {
-		return Dive{}, errors.New("start_time_local is before 1940")
-	}
-
-	// Duration
-	if *newDive.DurationSeconds <= 0 || *newDive.DurationSeconds > maxNewDiveSeconds {
-		return Dive{}, errors.New("duration_seconds must be more than 0 and at most a day")
-	}
-
-	// Max Depth
-	if *newDive.MaxDepthM <= 0 || *newDive.MaxDepthM > maxNewDiveDepthM {
-		return Dive{}, fmt.Errorf("max_depth_m must be more than 0 and at most %.0f", maxNewDiveDepthM)
-	}
-
-	// Min Temperature
-	if newDive.MinTempC != nil && (*newDive.MinTempC < minNewDiveTempC || *newDive.MinTempC > maxNewDiveTempC) {
-		return Dive{}, fmt.Errorf("min_temp_c must be between %.0f and %.0f", minNewDiveTempC, maxNewDiveTempC)
-	}
-
-	// The water, as a diver would pick it. Dive computers also have en13319 and custom, set from their density
-	if newDive.WaterType != nil && *newDive.WaterType != "salt" && *newDive.WaterType != "fresh" {
-		return Dive{}, errors.New(`water_type must be "salt" or "fresh"`)
+	if err := checkBasics(basics); err != nil {
+		return Dive{}, err
 	}
 
 	// Names and notes, cleaned the same way as when they're changed
@@ -463,6 +495,10 @@ func (h *Handler) diveForNewDive(newDive NewDive) (Dive, error) {
 
 	if !cleanDiveNotes(newDive.DiveNotes) {
 		return Dive{}, fmt.Errorf("dive notes can be at most %d characters", maxDiveNotesLength)
+	}
+
+	if err := checkDetails(&newDive.DiveDetails); err != nil {
+		return Dive{}, err
 	}
 
 	// Position
@@ -478,7 +514,8 @@ func (h *Handler) diveForNewDive(newDive NewDive) (Dive, error) {
 	}
 
 	return Dive{
-		StartTimeLocal:  *newDive.StartTimeLocal,
+		DiveDate:        *newDive.DiveDate,
+		DiveTime:        newDive.DiveTime,
 		DurationSeconds: *newDive.DurationSeconds,
 		MaxDepthM:       *newDive.MaxDepthM,
 		MinTempC:        newDive.MinTempC,
@@ -487,6 +524,7 @@ func (h *Handler) diveForNewDive(newDive NewDive) (Dive, error) {
 		Location:        nilIfEmpty(newDive.Location),
 		DiveNotes:       nilIfEmpty(newDive.DiveNotes),
 		Position:        newDive.Position,
+		DiveDetails:     newDive.DiveDetails,
 		Format:          FormatManual,
 	}, nil
 }
@@ -518,6 +556,27 @@ func (h *Handler) updateDive(c *gin.Context) {
 	if problem := checkDiveChanges(&changes); problem != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": problem})
 		return
+	}
+
+	// A dive computer dive's basics come from its file
+	if changes.Basics != nil {
+
+		dive, err := h.diveStore.GetDive(c.Request.Context(), auth.Owner(c), c.Param("id"))
+		if errors.Is(err, ErrDiveNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "dive not found"})
+			return
+		}
+
+		if err != nil {
+			log.Printf("ERROR dive reading a dive to change its basics failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not update dive"})
+			return
+		}
+
+		if !basicsEditable(dive.Format) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "only a dive entered by hand or scanned can have its date, time, depth, dive time, temperature or water changed"})
+			return
+		}
 	}
 
 	err := h.diveStore.UpdateDive(c.Request.Context(), auth.Owner(c), c.Param("id"), changes)

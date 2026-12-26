@@ -250,7 +250,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .menu-item-danger { color: var(--error); }
 .menu-status { padding: 4px 10px 8px; color: var(--muted); font-size: 13px; }
 
-/* Dive settings - a gear button, with the same dropdown as the account menu */
+/* A dive's Settings tab (DiveSettings.tsx) */
+.dive-settings-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.dive-settings-tab .menu-check { padding: 0; }
+.dive-settings-tab .menu-check:hover { background: none; }
+.dive-settings-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.dive-settings-tab .error { margin: 0; }
+
+/* A trip's settings (TripSettings.tsx): a gear button, with the same dropdown as the account menu */
 .dive-settings { position: relative; }
 .icon-button {
   display: inline-flex;
@@ -303,6 +310,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .table td.site-cell { white-space: normal; min-width: 12em; }
 .notes-button { display: inline-flex; vertical-align: middle; margin-left: 4px; }
 .gps-icon { display: inline-flex; vertical-align: middle; margin-left: 4px; padding: 3px; color: var(--muted); }
+
+/* Dives table icons column: source, position, notes */
+.table .info-cell { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+.info-cell > :first-child { margin-left: 0; }
+.source-icon { display: inline-flex; vertical-align: middle; padding: 3px; color: var(--muted); }
+
+/* Text only screen readers see, ex. the name of a column of icons */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .notes-icon {
   display: inline-flex;
   padding: 3px;
@@ -369,8 +384,59 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .page-head p { margin: 0; }
 .upload-note { margin: 0; }
 
+/* Scan logbook tab (ScanLogbook.tsx) */
+.scan-logbook { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.scan-logbook p { margin: 0; }
+.scan-dives { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.scan-dives li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.scan-dive-name { display: flex; align-items: center; gap: 12px; }
+.scan-thumb img { display: block; width: 40px; height: 52px; object-fit: cover; object-position: top; border: 1px solid var(--border); border-radius: 4px; }
+.scan-status { display: flex; align-items: center; gap: 12px; color: var(--muted); white-space: nowrap; }
+.scan-new {
+  margin-left: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--accent);
+  color: var(--accent); font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
+}
+.scan-problem { display: inline-flex; color: var(--warn); cursor: help; }
+.scan-back { align-self: flex-start; }
+.scan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Page preview, to check values against */
+.scan-preview { display: block; align-self: flex-start; margin-bottom: 12px; }
+.scan-preview img { display: block; width: 180px; max-height: 240px; object-fit: cover; object-position: top; border: 1px solid var(--border); border-radius: 6px; }
+
+/* The logbook page on a scanned dive's page (LogbookPhoto.tsx) */
+/* A thumbnail that opens full size. The panel fits it */
+.logbook-scan-panel { align-self: flex-start; width: fit-content; max-width: 100%; }
+.logbook-scan-link { position: relative; display: inline-block; margin-top: 12px; }
+.logbook-scan { display: block; max-width: 220px; max-height: 300px; border-radius: 6px; cursor: zoom-in; }
+.logbook-scan-expand {
+  position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center; color: #fff; background: rgba(0, 0, 0, 0.55);
+}
+.logbook-scan-link:hover .logbook-scan-expand, .logbook-scan-link:focus-visible .logbook-scan-expand { background: rgba(0, 0, 0, 0.8); }
+
 /* Manual dive form (ManualDiveForm.tsx): rows of labelled fields, the notes full width */
 .manual-dive-form { display: flex; flex-direction: column; gap: 16px; }
+.manual-dive-part { display: flex; flex-direction: column; gap: 16px; }
+.manual-dive-part[hidden] { display: none; }
+
+/* Details form sections */
+.detail-section { display: flex; flex-direction: column; gap: 12px; }
+.detail-section h3 { margin: 8px 0 0; font-size: 15px; }
+.choice-buttons { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+.choice-buttons legend { padding: 0; margin-bottom: 4px; }
+.choice-buttons-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice { padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.choice:hover { border-color: var(--accent); }
+.choice.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.choice-buttons:disabled .choice { opacity: 0.5; cursor: default; }
+.wore-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; color: var(--text); }
+.gas-percents { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 8px; }
+.gas-percents .text-input { width: 90px; }
+
+/* The dive page's details, and editing them (DiveDetailsEditor.tsx) */
+.details-editor { display: flex; flex-direction: column; gap: 12px; }
+.details-editor-buttons { display: flex; gap: 8px; }
 .manual-dive-form .button { align-self: flex-start; }
 .manual-dive-form .error { margin: 0; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 16px; }
@@ -378,8 +444,6 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .form-field .text-input { color: var(--text); padding: 6px 8px; }
 .form-field textarea { resize: vertical; font-family: inherit; }
 .manual-dive-map .position-picker-map { height: 240px; }
-.manual-dive-map-frame { position: relative; }
-.manual-dive-map-remove { position: absolute; top: 8px; right: 8px; z-index: 1; }
 .form-field .required::after { content: ' *'; color: var(--error); }
 .form-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: stretch; }
 .form-pair .form-field textarea { flex: 1; min-height: 120px; }
@@ -744,8 +808,6 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 }
 .signin-text { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; }
 .signin-brand { display: flex; align-items: center; gap: 12px; }
-.signin-headline { margin: 12px 0 0; font-size: 34px; line-height: 1.15; letter-spacing: -0.01em; }
-.signin-lede { margin: 0; font-size: 17px; line-height: 1.5; color: var(--muted); max-width: 30em; }
 .signin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
 .signin-demo { height: 40px; padding: 0 18px; font-size: 14px; font-weight: 500; }
 .signin .error { margin: 0; font-size: 14px; }
@@ -777,7 +839,6 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
   .stats { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
   .stats > div:nth-child(odd) { border-left: 0; }
   .stats > div:nth-child(n + 3) { border-top: 1px solid var(--border); }
-  .signin-headline { font-size: 28px; }
   .stat-section { padding: 14px; }
   .stat-tile { padding: 12px 14px; }
   .stat-tile dd { padding-right: 0; font-size: 21px; }
@@ -905,13 +966,27 @@ div.trip-card:has(.trip-card-link:hover) { border-color: var(--accent); }
 .tab:hover { color: var(--text); }
 .tab.active { border-bottom-color: var(--accent); color: var(--text); font-weight: 500; }
 
+/* Details as label and value pairs (DiveDetailList.tsx) */
+.detail-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px 24px; margin: 0; }
+.detail-list dt { font-size: 13px; color: var(--muted); }
+.detail-list dd { margin: 2px 0 0; }
+
 /* The Details tab: one panel per thing to add by hand (DiveDetails), starting with the dive's position */
-.dive-details { display: flex; flex-direction: column; gap: 20px; }
+.dive-details { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.dive-details-main { flex: 2 1 480px; min-width: 0; }
+.dive-details-position { flex: 1 1 300px; min-width: 0; }
+.dive-details-position .position-picker-map { height: 240px; }
 .position-editor { display: flex; flex-direction: column; gap: 10px; }
 .position-editor p { margin: 0; }
 .position-editor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .position-editor-row:empty { display: none; }
-.position-editor-row .text-input { width: 180px; }
+
+/* The map with Remove pin over its corner, then the coordinates (PositionPicker.tsx) */
+.position-picker { display: flex; flex-direction: column; gap: 10px; }
+.position-picker-frame { position: relative; }
+.position-picker-remove { position: absolute; top: 8px; right: 8px; z-index: 1; }
+.position-picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.position-picker-row .text-input { width: 180px; }
 .position-picker-map { height: 320px; }
 
 /* Text field, matching the inline edit field */
