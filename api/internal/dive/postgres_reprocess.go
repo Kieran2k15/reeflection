@@ -11,11 +11,12 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// The user's uploaded files, one per S3 key, including files whose dives are all deleted but still stored
+// The user's uploaded files, one per S3 key, including files whose dives are all deleted but still stored.
+// Not logbook photos: they're read once, when scanned
 func (s *PostgresStore) ListFiles(ctx context.Context, userID string) ([]StoredFile, error) {
 
 	query := `SELECT DISTINCT ON (file_key) file_key, filename, format
-	          FROM dives WHERE user_id = $1 AND file_key IS NOT NULL
+	          FROM dives WHERE user_id = $1 AND file_key IS NOT NULL AND format <> 'logbook'
 	          ORDER BY file_key`
 
 	rows, err := s.pool.Query(ctx, query, userID)
@@ -55,7 +56,7 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 	// The same queries run for every dive in the file.
 	// A dive saved before location_file existed has the file's location in location, where it looks typed:
 	// the first re-process moves it out. After that, a typed location is never touched
-	updateQuery := `UPDATE dives SET start_time_utc = $4, utc_offset_seconds = $5, start_time_local = $6, duration_seconds = $7,
+	updateQuery := `UPDATE dives SET start_time_utc = $4, utc_offset_seconds = $5, dive_date = $6, dive_time = $19, duration_seconds = $7,
 	                    max_depth_m = $8, min_temp_c = $9, start_latitude = $10, start_longitude = $11, end_latitude = $12, end_longitude = $13,
 	                    site_name = COALESCE(site_name, $14),
 	                    location = CASE WHEN location_file IS NULL THEN NULLIF(location, $15) ELSE location END, location_file = $15,
@@ -73,12 +74,12 @@ func (s *PostgresStore) UpdateDives(ctx context.Context, userID, fileKey string,
 		err := tx.QueryRow(ctx, updateQuery,
 			userID, fileKey, index,
 			dive.StartTimeUTC, dive.UTCOffsetS,
-			dive.StartTimeLocal.Time, dive.DurationSeconds,
+			dive.DiveDate.Time, dive.DurationSeconds,
 			dive.MaxDepthM, dive.MinTempC,
 			dive.StartLatitude, dive.StartLongitude,
 			dive.EndLatitude, dive.EndLongitude,
 			dive.SiteName, dive.Location,
-			dive.WaterType, dive.WaterDensity, dive.SurfaceIntervalSeconds).Scan(&diveID)
+			dive.WaterType, dive.WaterDensity, dive.SurfaceIntervalSeconds, dive.DiveTime).Scan(&diveID)
 
 		// No saved row for this dive
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -151,7 +152,8 @@ func (s *PostgresStore) GetDiveFile(ctx context.Context, userID, diveID string) 
 		return StoredFile{}, fmt.Errorf("get dive file: %w", err)
 	}
 
-	if key == nil {
+	// Manual and scanned dives have no file to read again
+	if key == nil || Format(format) == FormatLogbook {
 		return StoredFile{}, ErrNoFile
 	}
 

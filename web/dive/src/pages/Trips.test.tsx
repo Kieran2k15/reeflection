@@ -19,9 +19,9 @@ vi.mock('../api', () => ({
   setTripCover: vi.fn(),
 }))
 
-const SIPADAN = makeTrip({ id: 't-sipadan', name: 'Sipadan', first_dive: '2026-05-09T08:00:00', last_dive: '2026-05-11T08:00:00', dive_count: 3 })
-const COZUMEL = makeTrip({ id: 't-cozumel', name: 'Cozumel', first_dive: '2025-06-02T08:00:00', last_dive: '2025-06-09T08:00:00', dive_count: 2 })
-const BONAIRE = makeTrip({ id: 't-bonaire', name: 'Bonaire', first_dive: '2025-10-01T08:00:00', last_dive: '2025-10-01T08:00:00', dive_count: 1 })
+const SIPADAN = makeTrip({ id: 't-sipadan', name: 'Sipadan', first_dive: '2026-05-09', last_dive: '2026-05-11', dive_count: 3 })
+const COZUMEL = makeTrip({ id: 't-cozumel', name: 'Cozumel', first_dive: '2025-06-02', last_dive: '2025-06-09', dive_count: 2 })
+const BONAIRE = makeTrip({ id: 't-bonaire', name: 'Bonaire', first_dive: '2025-10-01', last_dive: '2025-10-01', dive_count: 1 })
 
 beforeEach(() => {
   vi.mocked(getTrips).mockReset()

@@ -76,6 +76,12 @@ func (h *Handler) createReflection(c *gin.Context) {
 		return
 	}
 
+	// Manual and scanned dives have no profile to reflect on
+	if dive.Format == FormatManual || dive.Format == FormatLogbook {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "this dive was entered by hand or scanned, so there's no dive profile to reflect on"})
+		return
+	}
+
 	// Generate a reflection for this dive
 	reflection, err := h.reflectionGenerator.Reflect(ctx, dive)
 	if err != nil {

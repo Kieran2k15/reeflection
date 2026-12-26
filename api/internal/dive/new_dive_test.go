@@ -13,25 +13,25 @@ import (
 func TestDiveForNewDive(t *testing.T) {
 
 	h := &Handler{}
-	start := LocalTime{time.Date(2026, 12, 11, 11, 49, 0, 0, time.UTC)}
+	date, clock := testDate(2026, 12, 11), testClock(11, 49)
 	duration, depth := 56*60, 24.7
 	text := func(s string) *string { return &s }
 	number := func(f float64) *float64 { return &f }
 
 	// A valid dive, changed by each case
 	valid := func() NewDive {
-		return NewDive{StartTimeLocal: &start, DurationSeconds: &duration, MaxDepthM: &depth}
+		return NewDive{DiveDate: &date, DiveTime: clock, DurationSeconds: &duration, MaxDepthM: &depth}
 	}
 
 	dive, err := h.diveForNewDive(NewDive{
-		StartTimeLocal: &start, DurationSeconds: &duration, MaxDepthM: &depth, MinTempC: number(28), WaterType: text("fresh"),
+		DiveDate: &date, DiveTime: clock, DurationSeconds: &duration, MaxDepthM: &depth, MinTempC: number(28), WaterType: text("fresh"),
 		SiteName: text("  Koh  Bon "), Location: text(""), DiveNotes: text("Manta!\r\nTwo of them"),
 		Position: &Position{Latitude: number(8.6533), Longitude: number(97.6452)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dive.Format != FormatManual || dive.DurationSeconds != duration || dive.MaxDepthM != depth || !dive.StartTimeLocal.Equal(start.Time) {
+	if dive.Format != FormatManual || dive.DurationSeconds != duration || dive.MaxDepthM != depth || !testStart(dive).Equal(time.Date(2026, 12, 11, 11, 49, 0, 0, time.UTC)) {
 		t.Errorf("got %+v", dive)
 	}
 	if derefString(dive.SiteName) != "Koh Bon" || dive.Location != nil || derefString(dive.DiveNotes) != "Manta!\nTwo of them" {
@@ -51,17 +51,24 @@ func TestDiveForNewDive(t *testing.T) {
 		t.Errorf("empty position: got %v, %v", dive.Position, err)
 	}
 
-	future := LocalTime{time.Now().UTC().Add(48 * time.Hour)}
-	typo := LocalTime{time.Date(201, 12, 11, 11, 49, 0, 0, time.UTC)}
+	// No time logged is fine
+	noTime := valid()
+	noTime.DiveTime = nil
+	if dive, err := h.diveForNewDive(noTime); err != nil || dive.DiveTime != nil {
+		t.Errorf("no time: got %v, %v", dive.DiveTime, err)
+	}
+
+	future := LocalDate{time.Now().UTC().AddDate(0, 0, 2).Truncate(24 * time.Hour)}
+	typo := testDate(201, 12, 11)
 	tooLong := maxNewDiveSeconds + 1
 	zero := 0
 
 	bad := map[string]func(*NewDive){
-		"no start time":   func(d *NewDive) { d.StartTimeLocal = nil },
+		"no date":         func(d *NewDive) { d.DiveDate = nil },
 		"no duration":     func(d *NewDive) { d.DurationSeconds = nil },
 		"no depth":        func(d *NewDive) { d.MaxDepthM = nil },
-		"in the future":   func(d *NewDive) { d.StartTimeLocal = &future },
-		"before 1940":     func(d *NewDive) { d.StartTimeLocal = &typo },
+		"in the future":   func(d *NewDive) { d.DiveDate = &future },
+		"before 1940":     func(d *NewDive) { d.DiveDate = &typo },
 		"zero duration":   func(d *NewDive) { d.DurationSeconds = &zero },
 		"over a day":      func(d *NewDive) { d.DurationSeconds = &tooLong },
 		"zero depth":      func(d *NewDive) { d.MaxDepthM = number(0) },
@@ -92,12 +99,12 @@ func testCreateDive(r http.Handler, body string) *httptest.ResponseRecorder {
 	return w
 }
 
-// A dive entered by hand is saved, and its ID comes back. Bad or unknown values are refused
+// A dive entered by hand is saved, and its ID comes back, but can't be reflected on. Bad or unknown values are refused
 func TestCreateDive(t *testing.T) {
 
 	store, r := testServer(true)
 
-	w := testCreateDive(r, `{"start_time_local":"2026-12-11T11:49:00","duration_seconds":3360,"max_depth_m":24.7,"location":"Phang Nga, Thailand"}`)
+	w := testCreateDive(r, `{"dive_date":"2026-12-11","dive_time":"11:49:00","duration_seconds":3360,"max_depth_m":24.7,"location":"Phang Nga, Thailand"}`)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("got %d, want 201: %s", w.Code, w.Body.String())
 	}
@@ -117,11 +124,17 @@ func TestCreateDive(t *testing.T) {
 		t.Errorf("got %+v", dive)
 	}
 
+	// No reflection: there's no profile to reflect on
+	if w := testReflectionRequest(r, http.MethodPost, created.ID); w.Code != http.StatusBadRequest {
+		t.Errorf("reflection: got %d, want 400", w.Code)
+	}
+
 	for name, body := range map[string]string{
 		"not JSON":      `nope`,
-		"unknown field": `{"start_time_local":"2026-12-11T11:49:00","duration_seconds":3360,"max_depth_m":24.7,"samples":[]}`,
-		"no depth":      `{"start_time_local":"2026-12-11T11:49:00","duration_seconds":3360}`,
-		"bad time":      `{"start_time_local":"yesterday","duration_seconds":3360,"max_depth_m":24.7}`,
+		"unknown field": `{"dive_date":"2026-12-11","dive_time":"11:49:00","duration_seconds":3360,"max_depth_m":24.7,"samples":[]}`,
+		"no depth":      `{"dive_date":"2026-12-11","dive_time":"11:49:00","duration_seconds":3360}`,
+		"bad date":      `{"dive_date":"yesterday","duration_seconds":3360,"max_depth_m":24.7}`,
+		"bad time":      `{"dive_date":"2026-12-11","dive_time":"11:49","duration_seconds":3360,"max_depth_m":24.7}`,
 	} {
 		if w := testCreateDive(r, body); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: got %d, want 400", name, w.Code)
@@ -136,7 +149,7 @@ func TestManualDiveDeleteAndReprocess(t *testing.T) {
 	store, r := testServer(true)
 	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
 
-	w := testCreateDive(r, `{"start_time_local":"2026-12-11T11:49:00","duration_seconds":3360,"max_depth_m":24.7}`)
+	w := testCreateDive(r, `{"dive_date":"2026-12-11","dive_time":"11:49:00","duration_seconds":3360,"max_depth_m":24.7}`)
 	var created struct {
 		ID string `json:"id"`
 	}

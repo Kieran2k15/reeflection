@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -12,9 +13,19 @@ import (
 
 // Manipulate dive store
 
-// Saves a dive entered by hand, and returns its new ID. It has no file: file_key and file_dive_index stay NULL.
+// Saves a dive entered by hand or scanned, and returns its new ID. Typed in, file_key and file_dive_index stay NULL.
+// Scanned, the photo is its file (deleted with its last dive)
 // A location sent with it was typed, so it goes in location, and the area around its position in location_manual
-func (s *PostgresStore) CreateDive(ctx context.Context, userID string, dive Dive) (string, error) {
+func (s *PostgresStore) CreateDive(ctx context.Context, userID string, dive Dive, photo *LogbookScan) (string, error) {
+
+	// The logbook page it was read from: the photo is its file
+	format := dive.Format
+
+	var fileKey *string
+	var fileIndex *int
+	if photo != nil {
+		format, fileKey, fileIndex = FormatLogbook, &photo.Key, &photo.Index
+	}
 
 	// The diver's position and the area around it, if they set one
 	var latitude, longitude *float64
@@ -23,15 +34,34 @@ func (s *PostgresStore) CreateDive(ctx context.Context, userID string, dive Dive
 		latitude, longitude, area = dive.Position.Latitude, dive.Position.Longitude, dive.Position.area()
 	}
 
-	query := `INSERT INTO dives (user_id, format, start_time_local, duration_seconds, max_depth_m, min_temp_c, water_type,
-	                             site_name, location, dive_notes, manual_latitude, manual_longitude, location_manual)
-	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+	// Once per page and place: a showing one returns no row (ErrDiveExists), a deleted one comes back
+	query := `INSERT INTO dives (user_id, format, dive_date, dive_time, duration_seconds, max_depth_m, min_temp_c, water_type,
+	                             site_name, location, dive_notes, manual_latitude, manual_longitude, location_manual,
+	                             file_key, file_dive_index, ` + detailColumns + `)
+	          VALUES (` + placeholders(1, 16+len(detailColumnList)) + `)
+	          ON CONFLICT (user_id, file_key, file_dive_index) DO UPDATE
+	          SET dive_date = EXCLUDED.dive_date, dive_time = EXCLUDED.dive_time, duration_seconds = EXCLUDED.duration_seconds,
+	              max_depth_m = EXCLUDED.max_depth_m, min_temp_c = EXCLUDED.min_temp_c, water_type = EXCLUDED.water_type,
+	              site_name = EXCLUDED.site_name, location = EXCLUDED.location, dive_notes = EXCLUDED.dive_notes,
+	              manual_latitude = EXCLUDED.manual_latitude, manual_longitude = EXCLUDED.manual_longitude,
+	              location_manual = EXCLUDED.location_manual,
+	              ` + detailExcluded() + `, deleted_at = NULL
+	          WHERE dives.deleted_at IS NOT NULL
 	          RETURNING id`
 
-	var id string
-	err := s.pool.QueryRow(ctx, query, userID, string(dive.Format), dive.StartTimeLocal.Time, dive.DurationSeconds,
+	// The dive's columns, then its details'
+	args := []any{userID, string(format), dive.DiveDate.Time, dive.DiveTime, dive.DurationSeconds,
 		dive.MaxDepthM, dive.MinTempC, dive.WaterType, dive.SiteName, dive.Location, dive.DiveNotes,
-		latitude, longitude, area).Scan(&id)
+		latitude, longitude, area, fileKey, fileIndex}
+
+	args = append(args, detailValues(&dive.DiveDetails)...)
+
+	var id string
+	err := s.pool.QueryRow(ctx, query, args...).Scan(&id)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrDiveExists
+	}
 
 	if err != nil {
 		return "", fmt.Errorf("insert dive: %w", err)
@@ -55,11 +85,11 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 
 	// The same insert runs for every dive in the file
 	insertQuery := `INSERT INTO dives (user_id, file_key, file_dive_index, filename, format,
-	                    start_time_utc, utc_offset_seconds, start_time_local, duration_seconds,
+	                    start_time_utc, utc_offset_seconds, dive_date, dive_time, duration_seconds,
 	                    max_depth_m, min_temp_c, start_latitude, start_longitude, end_latitude, 
 						end_longitude, site_name, location_file,
 	                    water_type, water_density, surface_interval_seconds)
-	                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+	                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
 	                ON CONFLICT (user_id, file_key, file_dive_index) DO NOTHING
 	                RETURNING id`
 
@@ -70,7 +100,7 @@ func (s *PostgresStore) SaveDives(ctx context.Context, userID, fileKey, filename
 		var diveID string
 		err := tx.QueryRow(ctx, insertQuery,
 			userID, fileKey, i, filename, string(format),
-			d.StartTimeUTC, d.UTCOffsetS, d.StartTimeLocal.Time,
+			d.StartTimeUTC, d.UTCOffsetS, d.DiveDate.Time, d.DiveTime,
 			d.DurationSeconds, d.MaxDepthM, d.MinTempC, d.StartLatitude,
 			d.StartLongitude, d.EndLatitude, d.EndLongitude, d.SiteName, d.Location,
 			d.WaterType, d.WaterDensity, d.SurfaceIntervalSeconds).Scan(&diveID)
@@ -114,7 +144,7 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID, tripID string) ([
 	// Fetch dives, ignore entries that have deleted_at set
 	query := `SELECT ` + diveColumns + ` FROM dives
 	          WHERE user_id = $1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR trip_id = $2)
-	          ORDER BY start_time_local DESC`
+	          ORDER BY ` + newestFirst
 
 	rows, err := s.pool.Query(ctx, query, userID, trip)
 
@@ -235,7 +265,7 @@ func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive,
 
 	// Same as GetDive, but picks the newest dive instead of by ID
 	query := `SELECT ` + diveColumns + ` FROM dives WHERE user_id = $1 AND deleted_at IS NULL
-	          ORDER BY start_time_local DESC LIMIT 1`
+	          ORDER BY ` + newestFirst + ` LIMIT 1`
 
 	row := s.pool.QueryRow(ctx, query, userID)
 
@@ -308,6 +338,10 @@ func (s *PostgresStore) BatchUpdateDives(ctx context.Context, userID string, div
 		return 0, nil
 	}
 
+	// The details when sent ($16, then each), then the basics when sent (their flag, then each)
+	basicsFlag := 17 + len(detailColumnList)
+	basicsColumns := []string{"dive_date", "dive_time", "duration_seconds", "max_depth_m", "min_temp_c", "water_type"}
+
 	query := `UPDATE dives SET
 	              exclude_from_stats = COALESCE($3, exclude_from_stats),
 	              site_name = CASE WHEN $4 THEN NULLIF($5, '') ELSE site_name END,
@@ -317,7 +351,8 @@ func (s *PostgresStore) BatchUpdateDives(ctx context.Context, userID string, div
 	              trip_assigned = trip_assigned OR $10,
 	              manual_latitude = CASE WHEN $12 THEN $13 ELSE manual_latitude END,
 	              manual_longitude = CASE WHEN $12 THEN $14 ELSE manual_longitude END,
-	              location_manual = CASE WHEN $12 THEN $15 ELSE location_manual END
+	              location_manual = CASE WHEN $12 THEN $15 ELSE location_manual END` +
+		caseSets(16, detailColumnList) + caseSets(basicsFlag, basicsColumns) + `
 	          WHERE id = ANY($1) AND user_id = $2 AND deleted_at IS NULL`
 
 	// The diver's position: a point and its area, or nils to clear it
@@ -327,7 +362,13 @@ func (s *PostgresStore) BatchUpdateDives(ctx context.Context, userID string, div
 		latitude, longitude, area = changes.Position.Latitude, changes.Position.Longitude, changes.positionArea
 	}
 
-	tag, err := s.pool.Exec(ctx, query,
+	// The details: all of them when sent, none left out
+	var details DiveDetails
+	if changes.Details != nil {
+		details = *changes.Details
+	}
+
+	args := []any{
 		validIDs,
 		userID,
 		changes.ExcludeFromStats,
@@ -336,7 +377,22 @@ func (s *PostgresStore) BatchUpdateDives(ctx context.Context, userID string, div
 		changes.DiveNotes != nil, changes.DiveNotes, // $8
 		changes.TripID != nil, changes.TripID, // $10
 		changes.Position != nil, latitude, longitude, area, // $12
-	)
+		changes.Details != nil, // $16, then each detail
+	}
+
+	args = append(args, detailValues(&details)...)
+
+	// The basics: all of them when sent (basicsFlag), in basicsColumns' order
+	var date *time.Time
+	var basics DiveBasics
+	if changes.Basics != nil {
+		basics = *changes.Basics
+		date = &basics.DiveDate.Time
+	}
+
+	args = append(args, changes.Basics != nil, date, basics.DiveTime, basics.DurationSeconds, basics.MaxDepthM, basics.MinTempC, basics.WaterType)
+
+	tag, err := s.pool.Exec(ctx, query, args...)
 
 	if err != nil {
 		return 0, fmt.Errorf("update dives: %w", err)

@@ -19,11 +19,11 @@ beforeEach(() => {
   vi.mocked(createDive).mockReset().mockResolvedValue('d9')
 })
 
-function renderForm() {
+function renderForm(details = false, mapsKey = 'key') {
   render(
     <MemoryRouter initialEntries={['/add?tab=manual']}>
       <Routes>
-        <Route path="/add" element={<ManualDiveForm mapsKey="key" />} />
+        <Route path="/add" element={<ManualDiveForm mapsKey={mapsKey} details={details} />} />
         <Route path="/dives/:id" element={<p>Dive page</p>} />
       </Routes>
     </MemoryRouter>,
@@ -43,9 +43,36 @@ describe('ManualDiveForm', () => {
     await user.click(screen.getByRole('button', { name: 'Add dive' }))
 
     expect(createDive).toHaveBeenCalledWith({
-      start_time_local: '2026-12-11T11:49:00', duration_seconds: 3360, max_depth_m: 24.7, water_type: 'salt', site_name: 'Koh Bon',
+      dive_date: '2026-12-11', dive_time: '11:49:00', duration_seconds: 3360, max_depth_m: 24.7, water_type: 'salt', site_name: 'Koh Bon',
     })
     expect(await screen.findByText('Dive page')).toBeInTheDocument()
+  })
+
+  // Saved from the Details tab with the date missing: back to the Summary tab, where the date is
+  test('a problem with the summary shows the Summary tab', async () => {
+    const user = renderForm(true)
+    await user.click(screen.getByRole('button', { name: 'Details' }))
+    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Date')).toBeVisible()
+    expect(createDive).not.toHaveBeenCalled()
+  })
+
+  test('salt or fresh: one is always picked, salt to start with', async () => {
+    const user = renderForm()
+    expect(screen.getByRole('button', { name: 'Salt' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Fresh' }))
+    await user.click(screen.getByRole('button', { name: 'Fresh' }))
+    expect(screen.getByRole('button', { name: 'Fresh' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  // Typed in by hand: one form, no tabs and no details (the dive can be changed later)
+  test('without details: no tabs', () => {
+    renderForm()
+    expect(screen.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Boat')).not.toBeInTheDocument()
   })
 
   test('a point picked on the map, and fresh water, are sent with the dive', async () => {
@@ -55,9 +82,35 @@ describe('ManualDiveForm', () => {
     await user.type(screen.getByLabelText('Max depth (m)'), '24.7')
     await user.type(screen.getByLabelText('Dive time (min)'), '56')
     await user.click(screen.getByRole('button', { name: 'Pick on the map' }))
-    await user.selectOptions(screen.getByLabelText('Water type'), 'Fresh')
+    await user.click(screen.getByRole('button', { name: 'Fresh' }))
     await user.click(screen.getByRole('button', { name: 'Add dive' }))
     expect(createDive).toHaveBeenCalledWith(expect.objectContaining({ position: { latitude: 8.6533, longitude: 97.6452 }, water_type: 'fresh' }))
+  })
+
+  test('coordinates can be typed instead, and ones that are not coordinates say so', async () => {
+    const user = renderForm()
+    await user.type(screen.getByLabelText('Date'), '2026-12-11')
+    await user.type(screen.getByLabelText('Max depth (m)'), '24.7')
+    await user.type(screen.getByLabelText('Dive time (min)'), '56')
+
+    await user.type(screen.getByRole('textbox', { name: 'Latitude, longitude' }), 'near Similan')
+    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    expect(await screen.findByText('Enter coordinates like 8.6533, 97.6452')).toBeInTheDocument()
+    expect(createDive).not.toHaveBeenCalled()
+
+    await user.clear(screen.getByRole('textbox', { name: 'Latitude, longitude' }))
+    await user.type(screen.getByRole('textbox', { name: 'Latitude, longitude' }), '8.6533, 97.6452')
+    await user.click(screen.getByRole('button', { name: 'Add dive' }))
+    expect(createDive).toHaveBeenCalledWith(expect.objectContaining({ position: { latitude: 8.6533, longitude: 97.6452 } }))
+  })
+
+  test('without a map, coordinates can still be typed and removed', async () => {
+    const user = renderForm(false, '')
+    expect(screen.queryByRole('button', { name: 'Pick on the map' })).not.toBeInTheDocument()
+
+    await user.type(screen.getByRole('textbox', { name: 'Latitude, longitude' }), '8.6533, 97.6452')
+    await user.click(screen.getByRole('button', { name: 'Remove pin' }))
+    expect(screen.getByRole('textbox', { name: 'Latitude, longitude' })).toHaveValue('')
   })
 
   test('a pin can be removed again before saving', async () => {
@@ -94,7 +147,7 @@ describe('ManualDiveForm', () => {
   test("says what's missing, and sends nothing", async () => {
     const user = renderForm()
     await user.click(screen.getByRole('button', { name: 'Add dive' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter the date and time of the dive')
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the date of the dive')
     expect(screen.getByLabelText('Max depth (m)')).toHaveAttribute('aria-required', 'true')
     expect(screen.getByLabelText('Site name')).not.toHaveAttribute('aria-required')
     expect(createDive).not.toHaveBeenCalled()

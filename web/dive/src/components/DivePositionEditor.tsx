@@ -1,9 +1,9 @@
 import { useState, type ReactElement } from 'react'
 import { getDive, setDivePosition, type Dive, type LatLng } from '../api'
 import { formatCoordinates, parseCoordinates } from '../coordinates'
-import { formatDate, formatTime } from '../format'
+import { formatDiveWhen } from '../format'
 import { divePosition, positionSetByDiver } from './DiveSiteMap'
-import PositionPickerMap from './PositionPickerMap'
+import PositionPicker from './PositionPicker'
 
 // Where the dive was: from the dive computer's GPS, or set here by clicking the map, typing coordinates,
 // or using a nearby dive's spot. The computer's position is kept, so removing yours goes back to it
@@ -81,58 +81,32 @@ export default function DivePositionEditor({ dive, mapsKey, nearby, onChange }: 
         </p>
       )}
 
-      {/* Click to place the dive. The computer's position stays on the map for reference */}
-      {/* Starts again on each saved position, ex. after "Same spot as" or removing yours */}
-      {mapsKey && (
-        <PositionPickerMap
-          key={`${dive.id} ${current ? formatCoordinates(current) : ''}`}
-          mapsKey={mapsKey}
-          picked={setByDiver || !unchanged ? typed : null}
-          computer={computer}
-          near={nearbyPosition}
-          onPick={(position) => {
-            setText(formatCoordinates(position))
-            setError('')
-          }}
-        />
-      )}
-
-      {/* The coordinates, typed or pasted (ex. from Google Maps), or filled in by clicking the map */}
-      <div className="position-editor-row">
-        <input
-          className="text-input"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value)
-            setError('')
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              saveTyped()
-            }
-          }}
-          placeholder="8.6533, 97.6452"
-          aria-label="Latitude, longitude"
-          disabled={saving}
-        />
+      {/* Remove pin goes back to the computer's position, or none */}
+      <PositionPicker
+        key={`${dive.id} ${current ? formatCoordinates(current) : ''}`}
+        mapsKey={mapsKey}
+        picked={setByDiver || !unchanged ? typed : null}
+        text={text}
+        onTextChange={(changed) => {
+          setText(changed)
+          setError('')
+        }}
+        onEnter={saveTyped}
+        computer={computer}
+        near={nearbyPosition}
+        onRemove={setByDiver ? () => save(null) : undefined}
+        disabled={saving}
+      >
         <button className="button button-small" onClick={saveTyped} disabled={saving || unchanged || text.trim() === ''}>
           {saving ? 'Saving...' : 'Save position'}
         </button>
-      </div>
+      </PositionPicker>
 
       <div className="position-editor-row">
         {/* The spot of a dive close in time, ex. the same boat a dive earlier. Not when the dive is there already */}
         {nearby && nearbyPosition && (current === null || formatCoordinates(nearbyPosition) !== formatCoordinates(current)) && (
           <button className="button button-secondary button-small" onClick={() => save(nearbyPosition)} disabled={saving}>
-            Same spot as {formatDate(nearby.start_time_local)} · {formatTime(nearby.start_time_local)}
-          </button>
-        )}
-
-        {/* Forget the diver's position: back to the computer's, or none */}
-        {setByDiver && (
-          <button className="button button-secondary button-small" onClick={() => save(null)} disabled={saving}>
-            {computer ? "Use the dive computer's position" : 'Remove position'}
+            Same spot as {formatDiveWhen(nearby)}
           </button>
         )}
       </div>

@@ -6,10 +6,11 @@ import "bytes"
 type Format string
 
 const (
-	FormatFIT        Format = "fit"    // Garmin
-	FormatUDDF       Format = "uddf"   // Shearwater
-	FormatSubsurface Format = "ssrf"   // Subsurface
-	FormatManual     Format = "manual" // Entered by hand
+	FormatFIT        Format = "fit"     // Garmin
+	FormatUDDF       Format = "uddf"    // Shearwater
+	FormatSubsurface Format = "ssrf"    // Subsurface
+	FormatManual     Format = "manual"  // Entered by hand
+	FormatLogbook    Format = "logbook" // Scanned logbook page
 	FormatUnknown    Format = "unknown"
 )
 

@@ -20,7 +20,12 @@ func describeDive(dive Dive) string {
 	var text strings.Builder
 
 	// Start time and max depth
-	fmt.Fprintf(&text, "Start (dive computer's local time): %s\n", dive.StartTimeLocal.Format("2006-01-02 15:04"))
+	start := dive.DiveDate.Format("2006-01-02")
+	if dive.DiveTime != nil {
+		start = joinLocal(dive.DiveDate, dive.DiveTime).Format("2006-01-02 15:04")
+	}
+
+	fmt.Fprintf(&text, "Start (dive computer's local time): %s\n", start)
 	fmt.Fprintf(&text, "Duration: %d min\n", dive.DurationSeconds/60)
 	fmt.Fprintf(&text, "Max depth: %.1f m\n", dive.MaxDepthM)
 

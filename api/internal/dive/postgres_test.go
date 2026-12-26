@@ -82,7 +82,7 @@ func TestPostgresSaveAndRead(t *testing.T) {
 	}
 
 	// The 14:00 dive is newer than the 10:00 one, so it comes first
-	if len(list) != 2 || list[0].StartTimeLocal.Hour() != 14 || list[1].StartTimeLocal.Hour() != 10 || list[0].StartTimeUTC != nil {
+	if len(list) != 2 || testStart(list[0]).Hour() != 14 || testStart(list[1]).Hour() != 10 || list[0].StartTimeUTC != nil {
 		t.Fatalf("got %+v", list)
 	}
 	if list[0].Samples != nil || list[0].Format != FormatUDDF || list[0].Filename != "two.uddf" {
@@ -331,16 +331,16 @@ func TestPostgresGetLatestDive(t *testing.T) {
 	}
 
 	latest, err := s.GetLatestDive(ctx, owner)
-	if err != nil || latest.StartTimeLocal.Hour() != 14 || len(latest.Samples) == 0 {
-		t.Fatalf("got %v at %v with %d samples, want the 14:00 dive with samples", err, latest.StartTimeLocal, len(latest.Samples))
+	if err != nil || testStart(latest).Hour() != 14 || len(latest.Samples) == 0 {
+		t.Fatalf("got %v at %v with %d samples, want the 14:00 dive with samples", err, testStart(latest), len(latest.Samples))
 	}
 
 	// Delete it: the 10:00 dive is the latest now
 	if _, _, err := s.DeleteDives(ctx, owner, []string{latest.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if d, err := s.GetLatestDive(ctx, owner); err != nil || d.StartTimeLocal.Hour() != 10 {
-		t.Fatalf("after delete: got %v at %v, want the 10:00 dive", err, d.StartTimeLocal)
+	if d, err := s.GetLatestDive(ctx, owner); err != nil || testStart(d).Hour() != 10 {
+		t.Fatalf("after delete: got %v at %v, want the 10:00 dive", err, testStart(d))
 	}
 }
 
@@ -409,7 +409,7 @@ func TestPostgresUpdateDives(t *testing.T) {
 
 	// Only the 10:00 dive is showing, with its location and the new samples
 	list, err = s.ListDives(ctx, user, "")
-	if err != nil || len(list) != 1 || list[0].StartTimeLocal.Hour() != 10 {
+	if err != nil || len(list) != 1 || testStart(list[0]).Hour() != 10 {
 		t.Fatalf("after update: got %v, %+v; want just the 10:00 dive (the other stays deleted)", err, list)
 	}
 	one, err := s.GetDive(ctx, user, list[0].ID)
@@ -564,7 +564,7 @@ func TestPostgresHighlights(t *testing.T) {
 
 	// An ok stop isn't a flag
 	if _, err := s.UpdateDives(ctx, user, "uploads/test/two.uddf", []Dive{{
-		StartTimeLocal: dives[0].StartTimeLocal, DurationSeconds: dives[0].DurationSeconds, MaxDepthM: dives[0].MaxDepthM,
+		DiveDate: dives[0].DiveDate, DiveTime: dives[0].DiveTime, DurationSeconds: dives[0].DurationSeconds, MaxDepthM: dives[0].MaxDepthM,
 		Samples:    dives[0].Samples,
 		Highlights: []DiveHighlight{{Kind: HighlightSafetyStop, Level: LevelOK, StartSeconds: 95, EndSeconds: 290, StartDepthM: 5.1, EndDepthM: 3.0}},
 	}}); err != nil {
@@ -720,8 +720,8 @@ func TestPostgresSummary(t *testing.T) {
 	dives[0].DurationSeconds = 25 * 60
 	dives[0].MaxDepthM = 32
 	dives[1].DurationSeconds = 15 * 60
-	dives[0].StartTimeLocal = LocalTime{time.Now().UTC().AddDate(-2, 0, 0)}
-	dives[1].StartTimeLocal = LocalTime{time.Now().UTC().AddDate(0, 0, -7)}
+	dives[0].DiveDate, dives[0].DiveTime = splitLocal(time.Now().UTC().AddDate(-2, 0, 0))
+	dives[1].DiveDate, dives[1].DiveTime = splitLocal(time.Now().UTC().AddDate(0, 0, -7))
 
 	// The first in salt water an hour after the previous dive, the second with no water setting, two days after its previous dive
 	salt, hour, twoDays := "salt", 3600, 2*24*3600
@@ -753,7 +753,7 @@ func TestPostgresSummary(t *testing.T) {
 	}
 
 	// Dives by month: 12 months, only last week's dive in them (the other is two years ago)
-	lastWeek := dives[1].StartTimeLocal.Format("2006-01")
+	lastWeek := dives[1].DiveDate.Format("2006-01")
 	total := 0
 	for _, m := range summary.DivesByMonth {
 		total += m.DiveCount

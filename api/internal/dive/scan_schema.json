@@ -1,0 +1,58 @@
+{
+  "type": "object",
+  "properties": {
+    "dives": {
+      "type": "array",
+      "description": "Every dive on the page, in the order written",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {"type": ["string", "null"], "description": "The dive's date as YYYY-MM-DD"},
+          "time_in": {"type": ["string", "null"], "description": "The time the dive started, 24-hour HH:MM"},
+          "max_depth_m": {"type": ["number", "null"], "description": "Maximum depth in metres"},
+          "dive_time_minutes": {"type": ["number", "null"], "description": "Bottom time or dive time in minutes"},
+          "min_temp_c": {"type": ["number", "null"], "description": "Lowest water temperature in °C"},
+          "water_type": {"type": ["string", "null"], "description": "\"salt\" or \"fresh\""},
+          "site_name": {"type": ["string", "null"], "description": "The dive site's name, ex. Palancar Reef"},
+          "notes": {"type": ["string", "null"], "description": "The diver's comments, then each other detail with no field of its own as a 'Label: value' line, ex. Buddy: Sam"},
+          "latitude": {"type": ["number", "null"], "description": "The dive site's approximate latitude in decimal degrees, from its name and place"},
+          "longitude": {"type": ["number", "null"], "description": "The dive site's approximate longitude in decimal degrees, from its name and place"},
+          "computer": {"type": "string", "description": "The dive computer used, ex. Zoop Nova"},
+          "boat": {"type": "string", "description": "The boat, ex. Spectre"},
+          "dive_center": {"type": "string", "description": "The dive centre or resort, ex. from its stamp"},
+          "entry": {"type": "string", "enum": ["", "boat", "shore", "other"], "description": "How the dive started"},
+          "body_of_water": {"type": "string", "enum": ["", "ocean", "lake", "quarry", "river", "other"], "description": "The kind of water"},
+          "air_temp_c": {"type": "number", "description": "Air temperature in °C"},
+          "surface_temp_c": {"type": "number", "description": "Water temperature at the surface in °C"},
+          "visibility": {"type": "string", "enum": ["", "high", "average", "low"], "description": "Visibility, as a rating"},
+          "visibility_m": {"type": "number", "description": "Visibility in metres"},
+          "waves": {"type": "string", "enum": ["", "none", "small", "medium", "large"], "description": "Waves at the surface"},
+          "current": {"type": "string", "enum": ["", "none", "light", "medium", "strong"], "description": "Current"},
+          "surge": {"type": "string", "enum": ["", "none", "light", "medium", "strong"], "description": "Surge"},
+          "suit": {"type": "string", "enum": ["", "3mm", "5mm", "7mm", "shorty", "semi_dry", "dry_suit", "rash_guard", "none"], "description": "Exposure suit"},
+          "hood": {"type": "boolean", "description": "A hood was worn"},
+          "gloves": {"type": "boolean", "description": "Gloves were worn"},
+          "boots": {"type": "boolean", "description": "Boots were worn"},
+          "vest": {"type": "boolean", "description": "A vest was worn under the suit, ex. sharkskin or neoprene"},
+          "weight_kg": {"type": "number", "description": "Weight (lead) carried in kg"},
+          "weighting": {"type": "string", "enum": ["", "too_light", "good", "too_heavy"], "description": "How the weight felt, if the diver says"},
+          "cylinder_material": {"type": "string", "enum": ["", "steel", "aluminium", "other"], "description": "The cylinder's material"},
+          "gas": {"type": "string", "enum": ["", "air", "nitrox", "trimix", "rebreather"], "description": "The gas breathed"},
+          "oxygen_percent": {"type": "number", "description": "Oxygen in the gas, percent, ex. 32 for EAN32"},
+          "helium_percent": {"type": "number", "description": "Helium in the gas, percent, ex. 45 for trimix 18/45"},
+          "start_pressure_bar": {"type": "number", "description": "Cylinder pressure at the start in bar"},
+          "end_pressure_bar": {"type": "number", "description": "Cylinder pressure at the end in bar"},
+          "dive_types": {"type": "array", "items": {"type": "string", "enum": ["reef", "wall", "wreck", "cave", "cavern", "mine", "ice", "kelp", "muck", "blue_water", "altitude", "pool", "drift", "night", "deep", "deco", "technical", "sidemount", "training", "photo", "scientific", "search_recovery", "spearfishing"]}, "description": "What kind of dive, any that apply"}
+        },
+        "required": ["date", "time_in", "max_depth_m", "dive_time_minutes", "min_temp_c", "water_type", "site_name",
+          "notes", "latitude", "longitude", "computer", "boat", "dive_center", "entry", "body_of_water",
+          "air_temp_c", "surface_temp_c", "visibility", "visibility_m", "waves", "current", "surge", "suit", "hood",
+          "gloves", "boots", "vest", "weight_kg", "weighting", "cylinder_material", "gas", "oxygen_percent", "helium_percent", "start_pressure_bar",
+          "end_pressure_bar", "dive_types"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["dives"],
+  "additionalProperties": false
+}

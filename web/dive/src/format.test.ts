@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
+  newestFirst,
   durationParts,
   firstName,
   formatDateRange,
@@ -155,6 +156,7 @@ describe('formatSource', () => {
     ['fit', 'Garmin FIT'],
     ['uddf', 'Shearwater UDDF'],
     ['manual', 'Entered manually'],
+    ['logbook', 'Scanned logbook'],
     ['xml', 'XML'],
   ])('%s → %s', (format, want) => {
     expect(formatSource(format)).toBe(want)
@@ -180,15 +182,28 @@ describe('formatDateRange', () => {
   const spaced = (text: string) => text.replace(/\s/g, ' ')
 
   test('one day', () => {
-    expect(spaced(formatDateRange('2026-09-24T08:00:00', '2026-09-24T16:00:00', 'en-US'))).toBe('Sep 24, 2026')
+    expect(spaced(formatDateRange('2026-09-24', '2026-09-24', 'en-US'))).toBe('Sep 24, 2026')
   })
   test('the same month says the month and year once', () => {
-    expect(spaced(formatDateRange('2026-09-24T08:00:00', '2026-09-25T10:00:00', 'en-US'))).toBe('Sep 24 – 25, 2026')
+    expect(spaced(formatDateRange('2026-09-24', '2026-09-25', 'en-US'))).toBe('Sep 24 – 25, 2026')
   })
   test('across months', () => {
-    expect(spaced(formatDateRange('2026-09-29T08:00:00', '2026-10-02T10:00:00', 'en-US'))).toBe('Sep 29 – Oct 2, 2026')
+    expect(spaced(formatDateRange('2026-09-29', '2026-10-02', 'en-US'))).toBe('Sep 29 – Oct 2, 2026')
   })
   test('across years', () => {
-    expect(spaced(formatDateRange('2025-12-28T08:00:00', '2026-01-03T10:00:00', 'en-US'))).toBe('Dec 28, 2025 – Jan 3, 2026')
+    expect(spaced(formatDateRange('2025-12-28', '2026-01-03', 'en-US'))).toBe('Dec 28, 2025 – Jan 3, 2026')
+  })
+})
+
+describe('newestFirst', () => {
+  test('by date, then time, a dive with no time last on its day', () => {
+    const dives = [
+      { id: 'a', dive_date: '2026-12-10', dive_time: '09:00:00' },
+      { id: 'b', dive_date: '2026-12-11', dive_time: null },
+      { id: 'c', dive_date: '2026-12-11', dive_time: '14:30:00' },
+      { id: 'd', dive_date: '2026-12-11', dive_time: '11:49:00' },
+      { id: 'e', dive_date: '2026-12-12', dive_time: '08:00:00' },
+    ]
+    expect(dives.sort(newestFirst).map((d) => d.id)).toEqual(['e', 'c', 'd', 'b', 'a'])
   })
 })

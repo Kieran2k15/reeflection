@@ -27,6 +27,8 @@ type fakeStore struct {
 
 	trips    []fakeTrip
 	pictures []fakePicture
+
+	scanner *fakeScanner // reads logbook photos (scan_test.go). nil like a server without an API key
 }
 
 type fakeTrip struct {
@@ -88,10 +90,27 @@ func (f *fakeStore) SaveFile(ctx context.Context, key string, body []byte, conte
 	return nil
 }
 
-// Like PostgresStore.CreateDive: a dive with no file. Its location is a typed one, and its position's area is kept
-func (f *fakeStore) CreateDive(ctx context.Context, userID string, dive Dive) (string, error) {
+// Like PostgresStore.CreateDive: a dive with no file, or read from a logbook photo (its file). Its location is a typed one,
+// and its position's area is kept
+func (f *fakeStore) CreateDive(ctx context.Context, userID string, dive Dive, photo *LogbookScan) (string, error) {
+	saved := fakeDive{userID: userID, index: -1, typedLocation: dive.Location}
+	if photo != nil {
+		for i := range f.dives {
+			if existing := &f.dives[i]; existing.userID == userID && existing.fileKey == photo.Key && existing.index == photo.Index {
+				if !existing.deleted {
+					return "", ErrDiveExists
+				}
+				// Deleted but kept: brought back with the new values
+				id := existing.ID
+				existing.Dive, existing.deleted = dive, false
+				existing.ID, existing.Format = id, FormatLogbook
+				return id, nil
+			}
+		}
+		saved.fileKey, saved.index, dive.Format = photo.Key, photo.Index, FormatLogbook
+	}
 	dive.ID = fmt.Sprintf("dive-%d", len(f.dives)+1)
-	saved := fakeDive{userID: userID, index: -1, typedLocation: dive.Location, Dive: dive}
+	saved.Dive = dive
 	if dive.Position != nil {
 		saved.manualLocation = dive.Position.area()
 	}
@@ -279,6 +298,13 @@ func (f *fakeStore) BatchUpdateDives(ctx context.Context, userID string, diveIDs
 				if changes.DiveNotes != nil {
 					f.dives[i].DiveNotes = name(changes.DiveNotes)
 				}
+				if changes.Details != nil {
+					f.dives[i].DiveDetails = *changes.Details
+				}
+				if basics := changes.Basics; basics != nil {
+					f.dives[i].DiveDate, f.dives[i].DiveTime, f.dives[i].DurationSeconds = *basics.DiveDate, basics.DiveTime, *basics.DurationSeconds
+					f.dives[i].MaxDepthM, f.dives[i].MinTempC, f.dives[i].WaterType = *basics.MaxDepthM, basics.MinTempC, basics.WaterType
+				}
 				if changes.Position != nil {
 					f.dives[i].Position = nil
 					if !changes.Position.clears() {
@@ -300,7 +326,7 @@ func (f *fakeStore) GetLatestDive(ctx context.Context, userID string) (Dive, err
 	var latest *Dive
 	for i := range f.dives {
 		fd := &f.dives[i]
-		if fd.userID == userID && !fd.deleted && (latest == nil || fd.StartTimeLocal.After(latest.StartTimeLocal.Time)) {
+		if fd.userID == userID && !fd.deleted && (latest == nil || testStart(fd.Dive).After(testStart(*latest))) {
 			latest = &fd.Dive
 		}
 	}
@@ -385,8 +411,8 @@ func (f *fakeStore) GetFile(ctx context.Context, key string) ([]byte, error) {
 func (f *fakeStore) GetDiveFile(ctx context.Context, userID, diveID string) (StoredFile, error) {
 	for _, fd := range f.dives {
 		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
-			if fd.index < 0 {
-				return StoredFile{}, ErrNoFile // entered by hand
+			if fd.index < 0 || fd.Format == FormatLogbook {
+				return StoredFile{}, ErrNoFile // entered by hand, or scanned
 			}
 			return StoredFile{Key: fd.fileKey, Filename: fd.Filename, Format: fd.Format}, nil
 		}
@@ -394,12 +420,36 @@ func (f *fakeStore) GetDiveFile(ctx context.Context, userID, diveID string) (Sto
 	return StoredFile{}, ErrDiveNotFound
 }
 
+// Like PostgresStore.GetLogbookScan: the logbook photo of one of the user's (not deleted) scanned dives
+func (f *fakeStore) GetLogbookScan(ctx context.Context, userID, diveID string) (string, error) {
+	for _, fd := range f.dives {
+		if fd.userID == userID && fd.ID == diveID && !fd.deleted {
+			if fd.Format != FormatLogbook {
+				return "", ErrNoFile
+			}
+			return fd.fileKey, nil
+		}
+	}
+	return "", ErrDiveNotFound
+}
+
+// Like PostgresStore.SavedFromLogbookScan: the user's showing dives from a logbook photo, by place on the page
+func (f *fakeStore) SavedFromLogbookScan(ctx context.Context, userID, scanKey string) (map[int]string, error) {
+	saved := map[int]string{}
+	for _, fd := range f.dives {
+		if fd.userID == userID && fd.fileKey == scanKey && fd.Format == FormatLogbook && !fd.deleted {
+			saved[fd.index] = fd.ID
+		}
+	}
+	return saved, nil
+}
+
 // Like PostgresStore.ListFiles: one entry per file key the user has dives from. Dives entered by hand have none
 func (f *fakeStore) ListFiles(ctx context.Context, userID string) ([]StoredFile, error) {
 	files := []StoredFile{}
 	seen := map[string]bool{}
 	for _, fd := range f.dives {
-		if fd.userID == userID && fd.index >= 0 && !seen[fd.fileKey] {
+		if fd.userID == userID && fd.index >= 0 && fd.Format != FormatLogbook && !seen[fd.fileKey] {
 			seen[fd.fileKey] = true
 			files = append(files, StoredFile{Key: fd.fileKey, Filename: fd.Filename, Format: fd.Format})
 		}
@@ -434,6 +484,11 @@ func (f *fakeStore) UpdateDives(ctx context.Context, userID, fileKey string, div
 func (f *fakeStore) DeleteFile(ctx context.Context, key string) error {
 	delete(f.saved, key)
 	return nil
+}
+
+func (f *fakeStore) FileExists(ctx context.Context, key string) (bool, error) {
+	_, found := f.saved[key]
+	return found, nil
 }
 
 // testServer builds the dive routes with a fake store, and a fake
@@ -477,7 +532,13 @@ func testRouterWithReflector(store *fakeStore, signedIn bool, user auth.User, re
 	}
 
 	r := gin.New()
-	New(store, store, reflector, testMapsKey).Register(r.Group("/dive"), fakeAuth, fakeResolveOwner)
+	// A nil *fakeScanner would still be a non-nil LogbookScanner, so only set when there is one
+	var scanner LogbookScanner
+	if store.scanner != nil {
+		scanner = store.scanner
+	}
+
+	New(store, store, reflector, scanner, testMapsKey).Register(r.Group("/dive"), fakeAuth, fakeResolveOwner)
 	return r
 }
 
@@ -787,8 +848,8 @@ func TestGetLatestDive(t *testing.T) {
 	if code := testGet(t, r, "/dive/dives/latest", &d); code != http.StatusOK {
 		t.Fatalf("got %d, want 200", code)
 	}
-	if d.StartTimeLocal.Hour() != 14 || len(d.Samples) == 0 {
-		t.Errorf("got dive at %v with %d samples, want the 14:00 dive with samples", d.StartTimeLocal, len(d.Samples))
+	if testStart(d).Hour() != 14 || len(d.Samples) == 0 {
+		t.Errorf("got dive at %v with %d samples, want the 14:00 dive with samples", testStart(d), len(d.Samples))
 	}
 }
 

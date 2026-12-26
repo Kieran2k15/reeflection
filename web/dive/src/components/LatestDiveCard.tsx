@@ -4,7 +4,7 @@ import { Area, AreaChart, ReferenceArea, ResponsiveContainer, XAxis, YAxis } fro
 import { getLatestDive, type Dive } from '../api'
 import DiveSiteMap, { divePosition } from './DiveSiteMap'
 import { diveHighlights } from '../highlights'
-import { formatDate, formatDepth, formatDuration, formatTemp, formatTime } from '../format'
+import { formatDepth, formatDiveWhen, formatDuration, formatTemp } from '../format'
 
 // A small look at the latest dive for the top of the dives list: where and when, a mini profile, a mini map
 export default function LatestDiveCard({ mapsKey }: { mapsKey: string }) {
@@ -48,7 +48,7 @@ export default function LatestDiveCard({ mapsKey }: { mapsKey: string }) {
         <p className="latest-card-label">Latest dive</p>
         <Link to={path} className={dive.location ? 'latest-card-title' : 'latest-card-title unnamed'}>{dive.location ?? 'Unknown location'}</Link>
         <p className="muted">
-          {dive.site_name && `${dive.site_name} · `}{formatDate(dive.start_time_local)} · {formatTime(dive.start_time_local)}
+          {dive.site_name && `${dive.site_name} · `}{formatDiveWhen(dive)}
         </p>
         <p className="muted">
           {formatDepth(dive.max_depth_m)} · {formatDuration(dive.duration_seconds)}{dive.min_temp_c != null && ` · ${formatTemp(dive.min_temp_c)}`}

@@ -16,12 +16,12 @@ vi.mock('../api', () => ({
 
 // Six dives, newest first like the API sends them. The last one is in a trip already
 const DIVES = [
-  makeDive({ id: 'd1', location: 'Dive 1', start_time_local: '2026-05-16T08:00:00' }),
-  makeDive({ id: 'd2', location: 'Dive 2', start_time_local: '2026-05-15T08:00:00' }),
-  makeDive({ id: 'd3', location: 'Dive 3', start_time_local: '2026-05-14T08:00:00' }),
-  makeDive({ id: 'd4', location: 'Dive 4', start_time_local: '2026-05-13T08:00:00' }),
-  makeDive({ id: 'd5', location: 'Dive 5', start_time_local: '2026-05-12T08:00:00' }),
-  makeDive({ id: 'd6', location: 'Dive 6', start_time_local: '2026-05-11T08:00:00', trip_id: 't-old' }),
+  makeDive({ id: 'd1', location: 'Dive 1', dive_date: '2026-05-16', dive_time: '08:00:00' }),
+  makeDive({ id: 'd2', location: 'Dive 2', dive_date: '2026-05-15', dive_time: '08:00:00' }),
+  makeDive({ id: 'd3', location: 'Dive 3', dive_date: '2026-05-14', dive_time: '08:00:00' }),
+  makeDive({ id: 'd4', location: 'Dive 4', dive_date: '2026-05-13', dive_time: '08:00:00' }),
+  makeDive({ id: 'd5', location: 'Dive 5', dive_date: '2026-05-12', dive_time: '08:00:00' }),
+  makeDive({ id: 'd6', location: 'Dive 6', dive_date: '2026-05-11', dive_time: '08:00:00', trip_id: 't-old' }),
 ]
 
 const BONAIRE = makeTrip({ id: 't-bonaire', name: 'Bonaire' })

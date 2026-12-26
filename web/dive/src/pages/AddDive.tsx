@@ -1,22 +1,24 @@
 import type { ReactElement } from 'react'
 import { useSearchParams } from 'react-router'
 import ManualDiveForm from '../components/ManualDiveForm'
+import ScanLogbook from '../components/ScanLogbook'
 import UploadForm from '../components/UploadForm'
 
 // The ways to add a dive, one tab each
 const TABS = [
   { name: 'upload', label: 'Upload files' },
   { name: 'manual', label: 'Enter manually' },
+  { name: 'scan', label: 'Scan logbook' },
 ] as const
 
 type TabName = typeof TABS[number]['name']
 
-// The Add dives page: upload files from a dive computer, or enter a dive by hand
+// The Add dives page: upload files from a dive computer, enter a dive by hand, or scan a logbook page
 export default function AddDive({ mapsKey }: { mapsKey: string }): ReactElement {
 
-  // Which tab shows, in the address (?tab=manual) so a link or reload keeps it. Upload by default
+  // Which tab shows, in the address (ex. ?tab=manual) so a link or reload keeps it. Upload by default
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab: TabName = searchParams.get('tab') === 'manual' ? 'manual' : 'upload'
+  const tab: TabName = TABS.find(({ name }) => name === searchParams.get('tab'))?.name ?? 'upload'
 
   return (
     <>
@@ -39,7 +41,8 @@ export default function AddDive({ mapsKey }: { mapsKey: string }): ReactElement 
 
       {tab === 'upload' && <UploadForm />}
 
-      {tab === 'manual' && <ManualDiveForm mapsKey={mapsKey} />}
+      {tab === 'manual' && <ManualDiveForm mapsKey={mapsKey} details />}
+      {tab === 'scan' && <ScanLogbook mapsKey={mapsKey} />}
     </>
   )
 }

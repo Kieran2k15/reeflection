@@ -26,11 +26,11 @@ func scanTrip(row pgx.Row, trip *Trip) error {
 	}
 
 	if firstDive != nil {
-		trip.FirstDive = &LocalTime{*firstDive}
+		trip.FirstDive = &LocalDate{*firstDive}
 	}
 
 	if lastDive != nil {
-		trip.LastDive = &LocalTime{*lastDive}
+		trip.LastDive = &LocalDate{*lastDive}
 	}
 
 	return nil
@@ -40,12 +40,12 @@ func scanTrip(row pgx.Row, trip *Trip) error {
 // Trips with no dives yet come first, newest made first
 func (s *PostgresStore) GetTrips(ctx context.Context, userID string) ([]Trip, error) {
 
-	query := `SELECT t.id, t.name, t.cover_id, min(d.start_time_local), max(d.start_time_local), count(d.id)
+	query := `SELECT t.id, t.name, t.cover_id, min(d.dive_date), max(d.dive_date), count(d.id)
 	          FROM trips t
 	          LEFT JOIN dives d ON d.trip_id = t.id AND d.deleted_at IS NULL
 	          WHERE t.user_id = $1
 	          GROUP BY t.id
-	          ORDER BY min(d.start_time_local) DESC NULLS FIRST, t.created_at DESC`
+	          ORDER BY min(d.dive_date) DESC NULLS FIRST, t.created_at DESC`
 
 	rows, err := s.pool.Query(ctx, query, userID)
 
@@ -81,7 +81,7 @@ func (s *PostgresStore) GetTrip(ctx context.Context, userID, tripID string) (Tri
 
 	var trip Trip
 
-	query := `SELECT t.id, t.name, t.cover_id, min(d.start_time_local), max(d.start_time_local), count(d.id)
+	query := `SELECT t.id, t.name, t.cover_id, min(d.dive_date), max(d.dive_date), count(d.id)
 	          FROM trips t
 	          LEFT JOIN dives d ON d.trip_id = t.id AND d.deleted_at IS NULL
 	          WHERE t.id = $1 AND t.user_id = $2

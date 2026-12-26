@@ -187,12 +187,15 @@ func TestPostgresTripDates(t *testing.T) {
 	s := testPostgres(t)
 	owner := testPostgresUser(t, s)
 
+	// The 14:00 dive moved to the next day, so the trip spans two days
 	dives, _ := ParseFile(FormatUDDF, twoDiveUDDF)
+	dives[1].DiveDate = LocalDate{dives[1].DiveDate.AddDate(0, 0, 1)}
+	firstDay, lastDay := dives[0].DiveDate.Time, dives[1].DiveDate.Time
 	if err := s.SaveDives(ctx, owner, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
 		t.Fatal(err)
 	}
 
-	// The 14:00 dive, then the 10:00 one
+	// The later dive, then the earlier one
 	list, _ := s.ListDives(ctx, owner, "")
 
 	both, _ := s.CreateTrip(ctx, owner, "Both dives")
@@ -209,17 +212,17 @@ func TestPostgresTripDates(t *testing.T) {
 	}
 
 	got := trips[1]
-	if got.DiveCount != 2 || got.FirstDive == nil || got.FirstDive.Hour() != 10 || got.LastDive == nil || got.LastDive.Hour() != 14 {
+	if got.DiveCount != 2 || got.FirstDive == nil || !got.FirstDive.Equal(firstDay) || got.LastDive == nil || !got.LastDive.Equal(lastDay) {
 		t.Fatalf("trip with dives: got %+v", got)
 	}
 
-	// Delete the 14:00 dive: the trip now ends at 10:00 with one dive
+	// Delete the later dive: the trip now ends on the first day with one dive
 	if _, _, err := s.DeleteDives(ctx, owner, []string{list[0].ID}); err != nil {
 		t.Fatal(err)
 	}
 
 	got, err = s.GetTrip(ctx, owner, both.ID)
-	if err != nil || got.DiveCount != 1 || got.LastDive == nil || got.LastDive.Hour() != 10 {
+	if err != nil || got.DiveCount != 1 || got.LastDive == nil || !got.LastDive.Equal(firstDay) {
 		t.Fatalf("after deleting a dive: got %+v, %v", got, err)
 	}
 }

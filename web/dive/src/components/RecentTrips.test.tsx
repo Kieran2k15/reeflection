@@ -20,7 +20,7 @@ describe('RecentTrips', () => {
 
   test('each trip links to its page, with its dates and dive count', async () => {
     vi.mocked(getTrips).mockResolvedValue([
-      makeTrip({ id: 't-raja', name: 'Raja Ampat 2026', first_dive: '2026-11-14T08:00:00', last_dive: '2026-11-20T08:00:00', dive_count: 21 }),
+      makeTrip({ id: 't-raja', name: 'Raja Ampat 2026', first_dive: '2026-11-14', last_dive: '2026-11-20', dive_count: 21 }),
     ])
     renderRecentTrips()
     const link = await screen.findByRole('link', { name: /Raja Ampat 2026/ })

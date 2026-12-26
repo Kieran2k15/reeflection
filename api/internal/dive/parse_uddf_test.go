@@ -48,8 +48,8 @@ func TestParseUDDF(t *testing.T) {
 	// First dive: values from the file, Kelvin turned into °C
 	first := dives[0]
 	// UDDF only has local time
-	if !first.StartTimeLocal.Equal(time.Date(2026, 6, 22, 10, 0, 0, 0, time.UTC)) || first.StartTimeUTC != nil || first.UTCOffsetS != nil {
-		t.Errorf("start local %v, utc %v, offset %v", first.StartTimeLocal, first.StartTimeUTC, first.UTCOffsetS)
+	if !testStart(first).Equal(time.Date(2026, 6, 22, 10, 0, 0, 0, time.UTC)) || first.StartTimeUTC != nil || first.UTCOffsetS != nil {
+		t.Errorf("start local %v, utc %v, offset %v", testStart(first), first.StartTimeUTC, first.UTCOffsetS)
 	}
 	if first.DurationSeconds != 125 || first.MaxDepthM != 12.5 || len(first.Samples) != 3 {
 		t.Errorf("got duration %d, max depth %v, %d samples", first.DurationSeconds, first.MaxDepthM, len(first.Samples))

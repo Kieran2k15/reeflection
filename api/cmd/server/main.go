@@ -125,16 +125,20 @@ func run() error {
 			fileStore := dive.NewS3Store(client, cfg.DiveBucket)
 			diveStore := dive.NewPostgresStore(pool)
 
-			// AI reflections on dives
+			// AI reflections on dives, and reading logbook photos
+
 			var reflectionGenerator dive.ReflectionGenerator
+			var logbookScanner dive.LogbookScanner
+
 			if cfg.AnthropicAPIKey != "" {
-				reflectionGenerator = dive.NewClaudeClient(cfg.AnthropicAPIKey)
+				claude := dive.NewClaudeClient(cfg.AnthropicAPIKey)
+				reflectionGenerator, logbookScanner = claude, claude
 			} else {
-				log.Printf("WARNING main ANTHROPIC_API_KEY env var not available, AI reflections disabled")
+				log.Printf("WARNING main ANTHROPIC_API_KEY env var not available, AI reflections and logbook scanning disabled")
 			}
 
 			// Dive package handles /dive endpoints
-			diveHandler := dive.New(fileStore, diveStore, reflectionGenerator, cfg.GoogleMapsJavascriptKey)
+			diveHandler := dive.New(fileStore, diveStore, reflectionGenerator, logbookScanner, cfg.GoogleMapsJavascriptKey)
 
 			diveHandler.Register(r.Group("/dive"), a.RequireUser(), a.ResolveOwner())
 

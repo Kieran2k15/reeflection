@@ -5,6 +5,7 @@ import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../c
 import DiveNav from '../components/DiveNav'
 import DiveNotes from '../components/DiveNotes'
 import DiveReflection from '../components/DiveReflection'
+import LogbookScan from '../components/LogbookScan'
 import DiveDetails from '../components/DiveDetails'
 import DiveSettings from '../components/DiveSettings'
 import InlineEdit from '../components/InlineEdit'
@@ -14,7 +15,14 @@ import DiveStats from '../components/DiveStats'
 import TripPicker from '../components/TripPicker'
 import { diveEvents, diveHighlights } from '../highlights'
 import { nearbyDiveWithPosition } from '../coordinates'
-import { formatDate, formatSource, formatTime } from '../format'
+import { formatDiveWhen, formatSource, newestFirst } from '../format'
+
+// The dive page's tabs
+const TABS = [
+  { name: 'overview', label: 'Overview' },
+  { name: 'details', label: 'Details' },
+  { name: 'settings', label: 'Settings' },
+] as const
 
 // Displays /dives/:id content for a particular dive
 // readOnly: allow fetch, but not generation
@@ -48,9 +56,10 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   // Oldest first
   const diveIds = allDives?.map((d) => d.id).reverse() ?? null
 
-  // Which tab shows, in the address (?tab=details) so a link or reload keeps it. Overview by default
+  // Which tab shows, in the address (ex. ?tab=details) so a link or reload keeps it. Overview by default,
+  // and always for read-only sessions
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') === 'details' && !readOnly ? 'details' : 'overview'
+  const tab = TABS.find(({ name }) => name === searchParams.get('tab') && !readOnly)?.name ?? 'overview'
 
   // Toggle display of extra data in the dive profile chart
   const [metrics, setMetrics] = useStoredMetricsPreferences([])
@@ -118,8 +127,10 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   function showUpdated(updated: Dive): void {
     setDive((d) => (d && d.id === updated.id ? updated : d))
 
-    // The list too, so the next dive's "Same spot as" knows about a position just set
-    setAllDives((list) => list?.map((d) => (d.id === updated.id ? { ...d, position: updated.position } : d)) ?? null)
+    // Keep the list in step, and in order after a new date or time, for the arrows and "Same spot as"
+    setAllDives((list) => list?.map((d) => (d.id === updated.id
+      ? { ...d, position: updated.position, dive_date: updated.dive_date, dive_time: updated.dive_time }
+      : d)).sort(newestFirst) ?? null)
   }
 
   // Moves the dive to another trip ("" for no trip), then shows it
@@ -169,7 +180,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
                 {' · '}
               </>
             )}
-            {formatDate(dive.start_time_local)} · {formatTime(dive.start_time_local)} · {formatSource(dive.format)}
+            {formatDiveWhen(dive)} · {formatSource(dive.format)}
             {dive.exclude_from_stats && ' · Excluded from stats'}
           </p>
 
@@ -181,25 +192,25 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
           )}
         </div>
 
-        {/* Read-only sessions can't change settings */}
-        {!readOnly && <DiveSettings dive={dive} onChange={showUpdated} />}
       </div>
 
-      {/* Overview: what the dive computer recorded. Details: what to add or correct by hand. Read-only sessions just see the overview */}
+      {/* Read-only sessions just see the overview */}
       {!readOnly && (
         <div className="tabs" role="group" aria-label="Dive page">
-          {(['overview', 'details'] as const).map((name) => (
+          {TABS.map(({ name, label }) => (
             <button
               key={name}
               aria-pressed={tab === name}
               className={tab === name ? 'tab active' : 'tab'}
               onClick={() => setSearchParams(name === 'overview' ? {} : { tab: name }, { replace: true })}
             >
-              {name === 'overview' ? 'Overview' : 'Details'}
+              {label}
             </button>
           ))}
         </div>
       )}
+
+      {tab === 'settings' && <DiveSettings dive={dive} onChange={showUpdated} />}
 
       {tab === 'details' && (
         <DiveDetails dive={dive} mapsKey={mapsKey} nearby={allDives ? nearbyDiveWithPosition(dive, allDives) : null} onChange={showUpdated} />
@@ -226,10 +237,13 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
 
           <div className="dive-columns">
 
-            {/* Reflection, with notes under it */}
+            {/* Reflection, with notes under it. None for manual or scanned dives */}
             <div className="dive-column">
-              <DiveReflection diveId={dive.id} readOnly={readOnly} />
+              {dive.format !== 'manual' && dive.format !== 'logbook' && <DiveReflection diveId={dive.id} readOnly={readOnly} />}
               <DiveNotes key={dive.id} notes={dive.dive_notes} readOnly={readOnly} onSave={saveNotes} />
+
+              {/* Scanned: the logbook page */}
+              {dive.format === 'logbook' && <LogbookScan key={dive.id} diveId={dive.id} />}
             </div>
 
             {/* GPS coordinates for the dive on the map */}
@@ -237,6 +251,12 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
               <section className="panel">
                 <h2>Dive site</h2>
                 <DiveSiteMap dives={[dive]} mapsKey={mapsKey} />
+                {/* Moving or removing it is on the Details tab */}
+                {!readOnly && (
+                  <p className="muted">
+                    <button className="link-button" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>Change or remove</button>
+                  </p>
+                )}
               </section>
             )}
 

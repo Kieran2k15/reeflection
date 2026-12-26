@@ -1,8 +1,14 @@
 // Display formatting for various purposes
 
-// "Sep 24, 2026"
-export function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+// A date like "2026-09-24" as midnight in the browser's time zone. new Date() would read it as UTC
+function localDate(date: string): Date {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+
+// "Sep 24, 2026", from "2026-09-24"
+export function formatDate(date: string) {
+  return localDate(date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 // A trip's dates, as short as the browser's language allows, ex. in English:
@@ -10,12 +16,37 @@ export function formatDate(iso: string) {
 // locale: for tests, which can't rely on the machine's language
 export function formatDateRange(first: string, last: string, locale?: string): string {
   const dates = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
-  return dates.formatRange(new Date(first), new Date(last))
+  return dates.formatRange(localDate(first), localDate(last))
 }
 
-// "10:28 AM"
-export function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+// "10:28 AM", from "10:28:00"
+export function formatTime(time: string) {
+  const [hours, minutes] = time.split(':').map(Number)
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+}
+
+// A dive's time, ex. "10:28 AM", or "—" when none was logged (ex. a logbook page with only a date)
+export function formatDiveTime(dive: { dive_time: string | null }): string {
+  return dive.dive_time === null ? '—' : formatTime(dive.dive_time)
+}
+
+// A dive's date, then its time if it has one: "Dec 11, 2026 · 10:28 AM" or "Dec 11, 2026"
+export function formatDiveWhen(dive: { dive_date: string, dive_time: string | null }): string {
+  return dive.dive_time === null ? formatDate(dive.dive_date) : `${formatDate(dive.dive_date)} · ${formatTime(dive.dive_time)}`
+}
+
+// Newest first, like the API: by date, then time, a dive with no time last on its day
+export function newestFirst(a: { dive_date: string, dive_time: string | null }, b: { dive_date: string, dive_time: string | null }): number {
+  if (a.dive_date !== b.dive_date) return a.dive_date < b.dive_date ? 1 : -1
+  if (a.dive_time === b.dive_time) return 0
+  if (a.dive_time === null) return 1
+  if (b.dive_time === null) return -1
+  return a.dive_time < b.dive_time ? 1 : -1
+}
+
+// A dive's local start, ex. "2026-12-11T11:49:00", midnight when no time was logged. For sorting and time between dives
+export function diveStart(dive: { dive_date: string, dive_time: string | null }): string {
+  return `${dive.dive_date}T${dive.dive_time ?? '00:00:00'}`
 }
 
 // "57 min"
@@ -112,6 +143,8 @@ export function formatSource(format: string) {
       return 'Shearwater UDDF'
     case 'manual':
       return 'Entered manually'
+    case 'logbook':
+      return 'Scanned logbook'
     default:
       return format.toUpperCase()
   }

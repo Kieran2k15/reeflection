@@ -99,13 +99,14 @@ CREATE INDEX IF NOT EXISTS trips_user ON trips (user_id);
 CREATE TABLE IF NOT EXISTS dives (
     id                        uuid             PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id                   uuid             NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    file_key                  text,                                                             -- S3 key of the original file, NULL if entered by hand
+    file_key                  text,                                                             -- S3 key of the original file (or logbook photo), NULL if entered by hand
     file_dive_index           int,                                                              -- which dive in that file, from 0. NULL if entered by hand
     filename                  text             NOT NULL DEFAULT '',
-    format                    text             NOT NULL,                                        -- "fit", "uddf" or "manual"
+    format                    text             NOT NULL,                                        -- "fit", "uddf", "manual" or "logbook"
     start_time_utc            timestamptz,                                                      -- UTC start, optinal, some logs don't have it
     utc_offset_seconds        int,                                                              -- local time minus UTC, NULL if not known
-    start_time_local          timestamp        NOT NULL,                                        -- the dive computer's local clock time
+    dive_date                 date             NOT NULL,                                        -- local, as the dive computer or diver logged it
+    dive_time                 time,                                                             -- local clock time, NULL if not logged
     duration_seconds          int              NOT NULL,
     max_depth_m               double precision NOT NULL,
     min_temp_c                double precision,                                                 -- NULL if the file has no temperatures
@@ -197,5 +198,51 @@ CREATE INDEX IF NOT EXISTS dives_trip ON dives (trip_id);
 ALTER TABLE dives ALTER COLUMN file_key DROP NOT NULL;
 ALTER TABLE dives ALTER COLUMN file_dive_index DROP NOT NULL;
 
+-- start_time_local was split into dive_date and dive_time
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'dives' AND column_name = 'start_time_local') THEN
+        ALTER TABLE dives ADD COLUMN IF NOT EXISTS time_unknown boolean NOT NULL DEFAULT false;
+        ALTER TABLE dives ADD COLUMN IF NOT EXISTS dive_date date, ADD COLUMN IF NOT EXISTS dive_time time;
+        UPDATE dives SET dive_date = start_time_local::date,
+                         dive_time = CASE WHEN time_unknown THEN NULL ELSE start_time_local::time END;
+        ALTER TABLE dives ALTER COLUMN dive_date SET NOT NULL, DROP COLUMN start_time_local, DROP COLUMN time_unknown;
+    END IF;
+END $$;
+
+-- Dive details (details.go), all optional, metric
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS computer text;            -- ex. "Suunto Zoop Novo"
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS boat text;                -- ex. "Spectre"
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS dive_center text;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS entry text CHECK (entry IN ('boat', 'shore', 'other'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS weather text CHECK (weather IN ('sunny', 'partly_cloudy', 'cloudy', 'rainy', 'windy', 'foggy'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS body_of_water text CHECK (body_of_water IN ('ocean', 'lake', 'quarry', 'river', 'other'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS air_temp_c double precision;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS surface_temp_c double precision; -- water at the surface
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS visibility text CHECK (visibility IN ('high', 'average', 'low'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS visibility_m double precision;   -- an estimate
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS waves text CHECK (waves IN ('none', 'small', 'medium', 'large'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS current text CHECK (current IN ('none', 'light', 'medium', 'strong'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS surge text CHECK (surge IN ('none', 'light', 'medium', 'strong'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS suit text CHECK (suit IN ('3mm', '5mm', '7mm', 'shorty', 'semi_dry', 'dry_suit', 'rash_guard', 'none'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS hood boolean;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS gloves boolean;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS boots boolean;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS vest boolean;               -- under the suit, ex. sharkskin
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS weight_kg double precision;      -- lead carried
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS weighting text CHECK (weighting IN ('too_light', 'good', 'too_heavy'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS cylinder_material text CHECK (cylinder_material IN ('steel', 'aluminium', 'other'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS cylinder_size double precision;  -- in cylinder_size_unit
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS cylinder_size_unit text CHECK (cylinder_size_unit IN ('l', 'cuft'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS gas text CHECK (gas IN ('air', 'nitrox', 'trimix', 'rebreather'));
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS oxygen_percent double precision; -- nitrogen is the rest
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS helium_percent double precision;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS start_pressure_bar double precision;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS end_pressure_bar double precision;
+ALTER TABLE dives ADD COLUMN IF NOT EXISTS dive_types text[] NOT NULL DEFAULT '{}'  -- ex. {wreck,night}
+    CHECK (dive_types <@ ARRAY['reef', 'wall', 'wreck', 'cave', 'cavern', 'mine', 'ice', 'kelp', 'muck', 'blue_water', 'altitude', 'pool',
+      'drift', 'night', 'deep', 'deco', 'technical', 'sidemount', 'training', 'photo', 'scientific', 'search_recovery', 'spearfishing']::text[]);
+
 -- Fast list of dives
-CREATE INDEX IF NOT EXISTS dives_user_start ON dives (user_id, start_time_local DESC);
+CREATE INDEX IF NOT EXISTS dives_user_date ON dives (user_id, dive_date DESC, dive_time DESC NULLS LAST);

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
 import AddDive from './AddDive'
 
-vi.mock('../api', () => ({ uploadFiles: vi.fn(), createDive: vi.fn() }))
+vi.mock('../api', () => ({ uploadFiles: vi.fn(), createDive: vi.fn(), scanLogbook: vi.fn() }))
 
 describe('AddDive', () => {
 
@@ -18,6 +18,18 @@ describe('AddDive', () => {
     expect(screen.queryByText('Drop dive logs here')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enter manually' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByLabelText('Max depth (m)')).toBeInTheDocument()
+
+    // The details on their own tab, like a scanned dive's
+    expect(screen.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Details' })).toBeInTheDocument()
+  })
+
+  test('has a Scan logbook tab', async () => {
+    // A data router, as in the app: the Scan tab asks before leaving with dives not saved
+    const router = createMemoryRouter([{ path: '/add', element: <AddDive mapsKey="" /> }], { initialEntries: ['/add?tab=scan'] })
+    render(<RouterProvider router={router} />)
+    expect(screen.getByRole('button', { name: 'Scan logbook' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Choose photos of pages' })).toBeInTheDocument()
   })
 
   test('opens on the tab in the address', () => {

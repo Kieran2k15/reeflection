@@ -81,7 +81,7 @@ export default function DiveChecklist({ dives, chosen, setChosen, disabled }: {
             <li key={dive.id}>
               <label>
                 <input type="checkbox" checked={chosen.has(dive.id)} onChange={() => toggle(dive.id)} disabled={disabled} />
-                <span className="dive-checklist-date">{formatDate(dive.start_time_local)}</span>
+                <span className="dive-checklist-date">{formatDate(dive.dive_date)}</span>
                 <span className="dive-checklist-place">
                   {dive.location ?? 'Unknown location'}
                   {dive.site_name && <span className="muted"> · {dive.site_name}</span>}

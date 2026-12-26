@@ -34,12 +34,6 @@ export default function SignIn({ onDemo }: { onDemo: (user: User) => void }) {
           <span className="beta-badge">Beta</span>
         </div>
 
-        <h1 className="signin-headline">Learn from every dive.</h1>
-        <p className="signin-lede">
-          Upload the logs from your dive computer. REEFlection flags fast ascents, missed safety stops and deco,
-          and AI reflections help you improve, dive by dive over time.
-        </p>
-
         <div className="signin-actions">
 
           {/* Kicks off Google auth flow. Comes back to the page you were on */}

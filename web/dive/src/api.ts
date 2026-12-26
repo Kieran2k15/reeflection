@@ -68,11 +68,50 @@ export type DiveEvent = {
   t: number
 }
 
+// Dive details: typed in or scanned, metric, null when unknown. Labels in diveChoices.ts
+export type DiveDetails = {
+  computer: string | null // ex. "Suunto Zoop Novo"
+  boat: string | null // ex. "Spectre"
+  dive_center: string | null
+  entry: 'boat' | 'shore' | 'other' | null
+  weather: 'sunny' | 'partly_cloudy' | 'cloudy' | 'rainy' | 'windy' | 'foggy' | null
+  body_of_water: 'ocean' | 'lake' | 'quarry' | 'river' | 'other' | null
+  air_temp_c: number | null
+  surface_temp_c: number | null // water at the surface
+  visibility: 'high' | 'average' | 'low' | null
+  visibility_m: number | null // an estimate
+  waves: 'none' | 'small' | 'medium' | 'large' | null
+  current: 'none' | 'light' | 'medium' | 'strong' | null
+  surge: 'none' | 'light' | 'medium' | 'strong' | null
+  suit: '3mm' | '5mm' | '7mm' | 'shorty' | 'semi_dry' | 'dry_suit' | 'rash_guard' | 'none' | null
+  hood: boolean | null
+  gloves: boolean | null
+  boots: boolean | null
+  vest: boolean | null // under the suit, ex. sharkskin
+  weight_kg: number | null // lead carried
+  weighting: 'too_light' | 'good' | 'too_heavy' | null
+  cylinder_material: 'steel' | 'aluminium' | 'other' | null
+  cylinder_size: number | null // in cylinder_size_unit, ex. 11.1 (l) or 80 (cuft)
+  cylinder_size_unit: 'l' | 'cuft' | null
+  gas: 'air' | 'nitrox' | 'trimix' | 'rebreather' | null
+  oxygen_percent: number | null // ex. 32 for EAN32. Nitrogen is the rest
+  helium_percent: number | null
+  start_pressure_bar: number | null
+  end_pressure_bar: number | null
+  dive_types: DiveType[] // [] for none
+}
+
+// The kinds of dive (diveChoices.ts has their words)
+export type DiveType = 'reef' | 'wall' | 'wreck' | 'cave' | 'cavern' | 'mine' | 'ice' | 'kelp' | 'muck' | 'blue_water'
+  | 'altitude' | 'pool' | 'drift' | 'night' | 'deep' | 'deco' | 'technical' | 'sidemount' | 'training' | 'photo'
+  | 'scientific' | 'search_recovery' | 'spearfishing'
+
 // GET /dive/dives
 // GET /dive/dives/:id
-export type Dive = {
+export type Dive = DiveDetails & {
   id: string
-  start_time_local: string
+  dive_date: string // local, ex. "2026-12-11"
+  dive_time: string | null // local, ex. "11:49:00". null if not logged
   start_time_utc: string | null
   utc_offset_s: number | null
   duration_seconds: number
@@ -248,20 +287,69 @@ export type DiveChanges = {
   dive_notes?: string
   trip_id?: string
   position?: { latitude?: number, longitude?: number } // {} clears the diver's position (setDivePosition)
+  details?: Partial<DiveDetails> // every detail at once: one left out is cleared
+  basics?: DiveBasics // manual or scanned dives only
 }
 
-// A dive entered by hand. start_time_local, duration_seconds and max_depth_m are required
-// POST /dive/dives/create
-export type NewDive = {
-  start_time_local: string // the diver's local time, ex. "2026-12-11T11:49:00"
+// All at once: a missing temperature or water type is cleared
+export type DiveBasics = {
+  dive_date: string // ex. "2026-12-11"
+  dive_time: string | null // ex. "11:49:00", null if not logged
   duration_seconds: number
   max_depth_m: number
   min_temp_c?: number
   water_type?: 'salt' | 'fresh'
+}
+
+// A dive entered by hand. dive_date, duration_seconds and max_depth_m are required
+// POST /dive/dives/create
+export type NewDive = Partial<DiveDetails> & DiveBasics & {
   site_name?: string
   location?: string
   dive_notes?: string
   position?: { latitude: number, longitude: number }
+  logbook_scan_key?: string // scanned: the photo's key,
+  logbook_scan_index?: number // and the dive's place on the page
+}
+
+// One dive read from a logbook page. null where it couldn't be read
+export type ScannedDive = Partial<DiveDetails> & {
+  date: string | null // "2026-12-11"
+  time_in: string | null // "11:49", 24-hour
+  max_depth_m: number | null
+  dive_time_minutes: number | null
+  min_temp_c: number | null
+  water_type: 'salt' | 'fresh' | null
+  site_name: string | null
+  notes: string | null
+  latitude: number | null // Claude's guess from the site name. Both or neither
+  longitude: number | null
+}
+
+// saved_dive_ids lines up with dives: an ID if already saved from this photo
+export type ScanResult = {
+  logbook_scan_key: string
+  dives: ScannedDive[]
+  saved_dive_ids: (string | null)[]
+}
+
+// Reads a logbook page. Only the photo is saved
+// POST /dive/dives/scan
+export async function scanLogbook(photo: Blob): Promise<ScanResult> {
+  const form = new FormData()
+  form.append('photo', photo, 'page.jpg')
+  const res = await apiFetch('/dive/dives/scan', { method: 'POST', body: form })
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
+// The photo of the logbook page a scanned dive was read from, or null if it has none
+// GET /dive/dives/:id/logbook-scan
+export async function getLogbookScan(id: string): Promise<Blob | null> {
+  const res = await apiFetch(`/dive/dives/${encodeURIComponent(id)}/logbook-scan`)
+  if (res.status === 404) return null
+  if (!res.ok) throw await failure(res)
+  return res.blob()
 }
 
 // Adds a dive entered by hand. Returns the new dive's ID
@@ -348,7 +436,7 @@ export type Trip = {
   id: string
   name: string
   cover_id: string | null // the cover picture picked (a Picture's ID), or null for the default
-  first_dive: string | null
+  first_dive: string | null // its first dive's date, ex. "2026-12-11"
   last_dive: string | null
   dive_count: number
 }

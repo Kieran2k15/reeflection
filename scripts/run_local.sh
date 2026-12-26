@@ -94,6 +94,11 @@ fi
 GOOGLE_MAPS_JAVASCRIPT_API_KEY=$(aws ssm get-parameter --name "/$NAME/google/google_maps_javascript_api_key" --with-decryption \
   --query Parameter.Value --output text 2>/dev/null || true)
 
+# Claude key for reflections and logbook scans, from Parameter Store. Optional: without it they're turned off.
+# The calls are real ones, billed like the live site's
+ANTHROPIC_API_KEY=$(aws ssm get-parameter --name "/$NAME/anthropic/api_key" --with-decryption \
+  --query Parameter.Value --output text 2>/dev/null || true)
+
 # Local session key, made on the first run
 SESSION_KEY_FILE=.session_key
 
@@ -157,7 +162,7 @@ ADMIN_USER_IDS=${ADMIN_USER_IDS:-}
 # Region for the AWS SDK
 AWS_REGION=${AWS_REGION:-$AWS_DEFAULT_REGION}
 
-export GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_MAPS_JAVASCRIPT_API_KEY SESSION_KEY DATABASE_URL DIVE_BUCKET AWS_REGION FRONTEND_URLS ADMIN_USER_IDS
+export GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_MAPS_JAVASCRIPT_API_KEY ANTHROPIC_API_KEY SESSION_KEY DATABASE_URL DIVE_BUCKET AWS_REGION FRONTEND_URLS ADMIN_USER_IDS
 
 # STEP 3 - Frontend dev server, in the background (skipped with --api)
 if [[ $API_ONLY == 0 ]]; then
