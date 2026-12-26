@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
+  newestFirst,
   durationParts,
   firstName,
   formatDateRange,
@@ -191,5 +192,18 @@ describe('formatDateRange', () => {
   })
   test('across years', () => {
     expect(spaced(formatDateRange('2025-12-28', '2026-01-03', 'en-US'))).toBe('Dec 28, 2025 – Jan 3, 2026')
+  })
+})
+
+describe('newestFirst', () => {
+  test('by date, then time, a dive with no time last on its day', () => {
+    const dives = [
+      { id: 'a', dive_date: '2026-12-10', dive_time: '09:00:00' },
+      { id: 'b', dive_date: '2026-12-11', dive_time: null },
+      { id: 'c', dive_date: '2026-12-11', dive_time: '14:30:00' },
+      { id: 'd', dive_date: '2026-12-11', dive_time: '11:49:00' },
+      { id: 'e', dive_date: '2026-12-12', dive_time: '08:00:00' },
+    ]
+    expect(dives.sort(newestFirst).map((d) => d.id)).toEqual(['e', 'c', 'd', 'b', 'a'])
   })
 })

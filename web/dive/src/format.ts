@@ -35,6 +35,15 @@ export function formatDiveWhen(dive: { dive_date: string, dive_time: string | nu
   return dive.dive_time === null ? formatDate(dive.dive_date) : `${formatDate(dive.dive_date)} · ${formatTime(dive.dive_time)}`
 }
 
+// Newest first, like the API: by date, then time, a dive with no time last on its day
+export function newestFirst(a: { dive_date: string, dive_time: string | null }, b: { dive_date: string, dive_time: string | null }): number {
+  if (a.dive_date !== b.dive_date) return a.dive_date < b.dive_date ? 1 : -1
+  if (a.dive_time === b.dive_time) return 0
+  if (a.dive_time === null) return 1
+  if (b.dive_time === null) return -1
+  return a.dive_time < b.dive_time ? 1 : -1
+}
+
 // A dive's local start, ex. "2026-12-11T11:49:00", midnight when no time was logged. For sorting and time between dives
 export function diveStart(dive: { dive_date: string, dive_time: string | null }): string {
   return `${dive.dive_date}T${dive.dive_time ?? '00:00:00'}`

@@ -16,19 +16,22 @@ export default function PositionPicker({ mapsKey, picked, text, onTextChange, on
   disabled: boolean
   children?: ReactNode // ex. a Save button
 }): ReactElement {
+
+  // Over the map's corner, so the layout doesn't move. With no map, beside the coordinates
+  const removeButton = (overMap: boolean) => onRemove && (
+    <button type="button" className={`button button-secondary button-small${overMap ? ' position-picker-remove' : ''}`} onClick={onRemove} disabled={disabled}>
+      Remove pin
+    </button>
+  )
+
   return (
     <div className="position-picker">
 
-      {/* Over the map's corner, so the layout doesn't move */}
       {mapsKey && (
         <div className="position-picker-frame">
           <PositionPickerMap mapsKey={mapsKey} picked={picked} computer={computer} near={near}
             onPick={(position) => onTextChange(formatCoordinates(position))} />
-          {onRemove && (
-            <button type="button" className="button button-secondary button-small position-picker-remove" onClick={onRemove} disabled={disabled}>
-              Remove pin
-            </button>
-          )}
+          {removeButton(true)}
         </div>
       )}
 
@@ -47,6 +50,7 @@ export default function PositionPicker({ mapsKey, picked, text, onTextChange, on
           aria-label="Latitude, longitude"
           disabled={disabled}
         />
+        {!mapsKey && removeButton(false)}
         {children}
       </div>
     </div>

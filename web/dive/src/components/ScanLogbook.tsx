@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactElement } from 'react'
 import { Link } from 'react-router'
-import { createDive, scanLogbook, type ScannedDive } from '../api'
-import { fieldsFromScan, newDiveFromFields } from '../manualDive'
+import { createDive, scanLogbook } from '../api'
+import { fieldsFromScan, newDiveFromFields, type ManualDiveFields } from '../manualDive'
 import { shrinkPhoto } from '../photo'
 import { useLeaveWarning } from '../useLeaveWarning'
 import ManualDiveForm from './ManualDiveForm'
@@ -11,7 +11,7 @@ type ScannedRow = {
   scanKey: string
   scanUrl: string // the page's photo in memory, for the previews
   index: number // its place on the page, from 0
-  dive: ScannedDive
+  fields: ManualDiveFields // as read, with any corrections made in its form
   savedId: string | null
 }
 
@@ -112,7 +112,7 @@ export default function ScanLogbook({ mapsKey }: { mapsKey: string }): ReactElem
 
     // Marked saved if saved from this photo before
     const pageRows: ScannedRow[] = result.dives.map((dive, index) => ({
-      scanKey: result.logbook_scan_key, scanUrl, index, dive, savedId: result.saved_dive_ids[index] ?? null,
+      scanKey: result.logbook_scan_key, scanUrl, index, fields: fieldsFromScan(dive), savedId: result.saved_dive_ids[index] ?? null,
     }))
 
     // A page scanned again replaces its dives
@@ -131,11 +131,16 @@ export default function ScanLogbook({ mapsKey }: { mapsKey: string }): ReactElem
     setChosen(null)
   }
 
-  // Saves a dive as read. Problems go in the errors
-  async function saveAsRead(row: ScannedRow): Promise<void> {
-    const name = scannedDiveName(row.dive, rows.indexOf(row))
+  // Corrections made in a dive's form, kept for when it's opened again or saved from the list
+  function handleFieldsChange(changed: RowRef, fields: ManualDiveFields): void {
+    setRows((current) => current.map((row) => (isRow(row, changed) ? { ...row, fields } : row)))
+  }
 
-    const dive = newDiveFromFields(fieldsFromScan(row.dive))
+  // Saves a dive as read, with any corrections. Problems go in the errors
+  async function saveAsRead(row: ScannedRow): Promise<void> {
+    const name = scannedDiveName(row.fields, rows.indexOf(row))
+
+    const dive = newDiveFromFields(row.fields)
     if (typeof dive === 'string') {
       setErrors((current) => [...current, `${name} wasn't added: ${dive}, then save it.`])
       return
@@ -189,9 +194,10 @@ export default function ScanLogbook({ mapsKey }: { mapsKey: string }): ReactElem
         <ManualDiveForm
           key={`${chosen.scanKey}-${chosen.index}`}
           mapsKey={mapsKey}
-          initial={fieldsFromScan(chosenRow.dive)}
+          initial={chosenRow.fields}
           logbookScan={{ key: chosen.scanKey, index: chosen.index }}
           details
+          onFieldsChange={(fields) => handleFieldsChange(chosen, fields)}
           onSaved={(id) => handleSaved(chosen, id)}
         />
       </>
@@ -205,8 +211,8 @@ export default function ScanLogbook({ mapsKey }: { mapsKey: string }): ReactElem
       {rows.length > 0 && (
         <ul className="scan-dives">
           {rows.map((row, position) => {
-            const name = scannedDiveName(row.dive, position)
-            const problem = row.savedId ? null : saveProblem(row.dive)
+            const name = scannedDiveName(row.fields, position)
+            const problem = row.savedId ? null : saveProblem(row.fields)
             return (
               <li key={`${row.scanKey}-${row.index}`}>
 
@@ -291,9 +297,9 @@ function readingLabel(reading: { page: number, of: number } | null): string | nu
   return reading.of > 1 ? `Reading page ${reading.page} of ${reading.of}...` : 'Reading the page...'
 }
 
-// Why a dive can't be saved as read, or null
-function saveProblem(dive: ScannedDive): string | null {
-  const checked = newDiveFromFields(fieldsFromScan(dive))
+// Why a dive can't be saved as it is, or null
+function saveProblem(fields: ManualDiveFields): string | null {
+  const checked = newDiveFromFields(fields)
   return typeof checked === 'string' ? checked : null
 }
 
@@ -312,9 +318,9 @@ function ScanPreview({ url }: { url: string }): ReactElement {
 }
 
 // ex. "Dive 2 · 2026-12-11 · Koh Bon". The date stays a string: through Date it can shift a day
-function scannedDiveName(dive: ScannedDive, position: number): string {
+function scannedDiveName(fields: ManualDiveFields, position: number): string {
   const parts = [`Dive ${position + 1}`]
-  if (dive.date) parts.push(dive.date)
-  if (dive.site_name) parts.push(dive.site_name)
+  if (fields.date) parts.push(fields.date)
+  if (fields.site.trim()) parts.push(fields.site.trim())
   return parts.join(' · ')
 }

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react'
 import { useNavigate } from 'react-router'
 import { createDive } from '../api'
 import { parseCoordinates } from '../coordinates'
@@ -10,11 +10,12 @@ import PositionPicker from './PositionPicker'
 
 // The Enter manually tab of the Add dives page: a dive typed in from a logbook or memory.
 // Also checks a scanned dive before saving (ScanLogbook). Opens the new dive when saved, unless onSaved is given
-export default function ManualDiveForm({ mapsKey, initial = EMPTY_FIELDS, logbookScan, details = false, onSaved }: {
+export default function ManualDiveForm({ mapsKey, initial = EMPTY_FIELDS, logbookScan, details = false, onFieldsChange, onSaved }: {
   mapsKey: string
   initial?: ManualDiveFields // what to start with, ex. what was read from a logbook page
   logbookScan?: { key: string, index: number } // the scan it was read from, and which dive on it
   details?: boolean // a Details tab
+  onFieldsChange?: (fields: ManualDiveFields) => void // each change, ex. to keep a scanned dive's corrections
   onSaved?: (id: string) => void // instead of opening the new dive
 }): ReactElement {
 
@@ -26,6 +27,11 @@ export default function ManualDiveForm({ mapsKey, initial = EMPTY_FIELDS, logboo
   const [fields, setFields] = useState<ManualDiveFields>(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  // Each change. The fields it started with aren't one
+  useEffect(() => {
+    if (fields !== initial) onFieldsChange?.(fields)
+  }, [fields])
 
   // Set as soon as the button is pressed: saving only disables the button after the next render,
   // so a quick double-click could otherwise add the dive twice
@@ -102,16 +108,14 @@ export default function ManualDiveForm({ mapsKey, initial = EMPTY_FIELDS, logboo
             <textarea className="text-input" rows={8} value={fields.notes} onChange={(e) => set('notes', e.target.value)} disabled={saving} />
           </Field>
 
-          {/* Click the map or type coordinates */}
-          {mapsKey && (
-            <div className="form-field manual-dive-map">
-              <span>Dive site position</span>
+          {/* Click the map or type coordinates. Without a Maps key, just typed */}
+          <div className="form-field manual-dive-map">
+            <span>Dive site position</span>
 
-              <PositionPicker mapsKey={mapsKey} picked={parseCoordinates(fields.coordinates)} text={fields.coordinates}
-                onTextChange={(text) => set('coordinates', text)} computer={null} near={null}
-                onRemove={fields.coordinates ? () => set('coordinates', '') : undefined} disabled={saving} />
-            </div>
-          )}
+            <PositionPicker mapsKey={mapsKey} picked={parseCoordinates(fields.coordinates)} text={fields.coordinates}
+              onTextChange={(text) => set('coordinates', text)} computer={null} near={null}
+              onRemove={fields.coordinates ? () => set('coordinates', '') : undefined} disabled={saving} />
+          </div>
         </div>
       </div>
 

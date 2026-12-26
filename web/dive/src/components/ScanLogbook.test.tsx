@@ -218,6 +218,26 @@ describe('ScanLogbook', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('could not read the page, try again')
   })
 
+  test('corrections are kept going back to the list: there when opened again, and saved by Save', async () => {
+    vi.mocked(scanLogbook).mockResolvedValue({ logbook_scan_key: 'uploads/u1/logbook/p.jpg', dives: [KOH_BON, RICHELIEU], saved_dive_ids: [null, null] })
+    const user = renderScan()
+    await choosePhoto(user)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit details of Dive 2 · 2026-12-11 · Richelieu Rock' }))
+    await user.clear(screen.getByLabelText('Site name'))
+    await user.type(screen.getByLabelText('Site name'), 'Koh Tachai')
+    await user.click(screen.getByRole('button', { name: '← Scanned dives' }))
+
+    // Listed by its corrected name, and opened with the correction
+    await user.click(screen.getByRole('button', { name: 'Edit details of Dive 2 · 2026-12-11 · Koh Tachai' }))
+    expect(screen.getByLabelText('Site name')).toHaveValue('Koh Tachai')
+    expect(screen.getByLabelText('Max depth (m)')).toHaveValue('18')
+    await user.click(screen.getByRole('button', { name: '← Scanned dives' }))
+
+    await user.click(screen.getByRole('button', { name: 'Save Dive 2 · 2026-12-11 · Koh Tachai' }))
+    expect(createDive).toHaveBeenCalledWith(expect.objectContaining({ site_name: 'Koh Tachai', logbook_scan_index: 1 }))
+  })
+
   test('Save on one dive saves it as read, without the form; one missing its date has only Edit details', async () => {
     const NO_DATE = scanned({ time_in: '09:00', max_depth_m: 12, dive_time_minutes: 40, site_name: 'Shark Point' })
     vi.mocked(scanLogbook).mockResolvedValue({ logbook_scan_key: 'uploads/u1/logbook/p.jpg', dives: [KOH_BON, RICHELIEU, NO_DATE], saved_dive_ids: [null, null, null] })

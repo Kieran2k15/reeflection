@@ -15,7 +15,7 @@ import DiveStats from '../components/DiveStats'
 import TripPicker from '../components/TripPicker'
 import { diveEvents, diveHighlights } from '../highlights'
 import { nearbyDiveWithPosition } from '../coordinates'
-import { formatDiveWhen, formatSource } from '../format'
+import { formatDiveWhen, formatSource, newestFirst } from '../format'
 
 // The dive page's tabs
 const TABS = [
@@ -127,10 +127,10 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   function showUpdated(updated: Dive): void {
     setDive((d) => (d && d.id === updated.id ? updated : d))
 
-    // Keep the list in step, for the arrows and "Same spot as"
+    // Keep the list in step, and in order after a new date or time, for the arrows and "Same spot as"
     setAllDives((list) => list?.map((d) => (d.id === updated.id
       ? { ...d, position: updated.position, dive_date: updated.dive_date, dive_time: updated.dive_time }
-      : d)) ?? null)
+      : d)).sort(newestFirst) ?? null)
   }
 
   // Moves the dive to another trip ("" for no trip), then shows it

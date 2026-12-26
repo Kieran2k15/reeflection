@@ -19,11 +19,11 @@ beforeEach(() => {
   vi.mocked(createDive).mockReset().mockResolvedValue('d9')
 })
 
-function renderForm(details = false) {
+function renderForm(details = false, mapsKey = 'key') {
   render(
     <MemoryRouter initialEntries={['/add?tab=manual']}>
       <Routes>
-        <Route path="/add" element={<ManualDiveForm mapsKey="key" details={details} />} />
+        <Route path="/add" element={<ManualDiveForm mapsKey={mapsKey} details={details} />} />
         <Route path="/dives/:id" element={<p>Dive page</p>} />
       </Routes>
     </MemoryRouter>,
@@ -102,6 +102,15 @@ describe('ManualDiveForm', () => {
     await user.type(screen.getByRole('textbox', { name: 'Latitude, longitude' }), '8.6533, 97.6452')
     await user.click(screen.getByRole('button', { name: 'Add dive' }))
     expect(createDive).toHaveBeenCalledWith(expect.objectContaining({ position: { latitude: 8.6533, longitude: 97.6452 } }))
+  })
+
+  test('without a map, coordinates can still be typed and removed', async () => {
+    const user = renderForm(false, '')
+    expect(screen.queryByRole('button', { name: 'Pick on the map' })).not.toBeInTheDocument()
+
+    await user.type(screen.getByRole('textbox', { name: 'Latitude, longitude' }), '8.6533, 97.6452')
+    await user.click(screen.getByRole('button', { name: 'Remove pin' }))
+    expect(screen.getByRole('textbox', { name: 'Latitude, longitude' })).toHaveValue('')
   })
 
   test('a pin can be removed again before saving', async () => {
