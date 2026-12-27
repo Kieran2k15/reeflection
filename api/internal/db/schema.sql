@@ -124,6 +124,39 @@ CREATE TABLE IF NOT EXISTS dives (
     water_density             double precision,                                                 -- kg/m³, the number behind the water setting
     surface_interval_seconds  int,                                                              -- since the previous dive, from the dive computer
     dive_notes                text,                                                             -- the diver's own notes
+
+    -- Dive details (details.go), all optional, metric
+    computer                  text,                                                             -- ex. "Suunto Zoop Novo"
+    boat                      text,                                                             -- ex. "Spectre"
+    dive_center               text,
+    entry                     text             CHECK (entry IN ('boat', 'shore', 'other')),
+    weather                   text             CHECK (weather IN ('sunny', 'partly_cloudy', 'cloudy', 'rainy', 'windy', 'foggy')),
+    body_of_water             text             CHECK (body_of_water IN ('ocean', 'lake', 'quarry', 'river', 'other')),
+    air_temp_c                double precision,
+    surface_temp_c            double precision,                                                 -- water at the surface
+    visibility                text             CHECK (visibility IN ('high', 'average', 'low')),
+    visibility_m              double precision,                                                 -- an estimate
+    waves                     text             CHECK (waves IN ('none', 'small', 'medium', 'large')),
+    current                   text             CHECK (current IN ('none', 'light', 'medium', 'strong')),
+    surge                     text             CHECK (surge IN ('none', 'light', 'medium', 'strong')),
+    suit                      text             CHECK (suit IN ('3mm', '5mm', '7mm', 'shorty', 'semi_dry', 'dry_suit', 'rash_guard', 'none')),
+    hood                      boolean,
+    gloves                    boolean,
+    boots                     boolean,
+    vest                      boolean,                                                          -- under the suit, ex. sharkskin
+    weight_kg                 double precision,                                                 -- lead carried
+    weighting                 text             CHECK (weighting IN ('too_light', 'good', 'too_heavy')),
+    cylinder_material         text             CHECK (cylinder_material IN ('steel', 'aluminium', 'other')),
+    cylinder_size             double precision,                                                 -- in cylinder_size_unit
+    cylinder_size_unit        text             CHECK (cylinder_size_unit IN ('l', 'cuft')),
+    gas                       text             CHECK (gas IN ('air', 'nitrox', 'trimix', 'rebreather')),
+    oxygen_percent            double precision,                                                 -- nitrogen is the rest
+    helium_percent            double precision,
+    start_pressure_bar        double precision,
+    end_pressure_bar          double precision,
+    dive_types                text[]           NOT NULL DEFAULT '{}'                            -- ex. {wreck,night}
+        CHECK (dive_types <@ ARRAY['reef', 'wall', 'wreck', 'cave', 'cavern', 'mine', 'ice', 'kelp', 'muck', 'blue_water', 'altitude', 'pool', 'drift', 'night', 'deep', 'deco', 'technical', 'sidemount', 'training', 'photo', 'scientific', 'search_recovery', 'spearfishing']::text[]),
+
     analysis_version          int,                                                              -- versioning for the analysis processing, to keep track of what needs to be re-run
     exclude_from_stats        boolean          NOT NULL DEFAULT false,                          -- set by the user to leave the dive out of the summary stats
     trip_id                   uuid             REFERENCES trips (id) ON DELETE SET NULL,        -- the trip it's in, NULL if none
@@ -133,6 +166,11 @@ CREATE TABLE IF NOT EXISTS dives (
     
     UNIQUE (user_id, file_key, file_dive_index)
 );
+
+CREATE INDEX IF NOT EXISTS dives_trip ON dives (trip_id);
+
+-- Fast list of dives
+CREATE INDEX IF NOT EXISTS dives_user_date ON dives (user_id, dive_date DESC, dive_time DESC NULLS LAST);
 
 CREATE TABLE IF NOT EXISTS samples (
     dive_id         uuid                NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
@@ -191,58 +229,3 @@ CREATE TABLE IF NOT EXISTS dive_reflections (
     model       text        NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
-
-CREATE INDEX IF NOT EXISTS dives_trip ON dives (trip_id);
-
--- Dives entered by hand have no file
-ALTER TABLE dives ALTER COLUMN file_key DROP NOT NULL;
-ALTER TABLE dives ALTER COLUMN file_dive_index DROP NOT NULL;
-
--- start_time_local was split into dive_date and dive_time
-DO $$
-BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.columns
-               WHERE table_schema = current_schema() AND table_name = 'dives' AND column_name = 'start_time_local') THEN
-        ALTER TABLE dives ADD COLUMN IF NOT EXISTS time_unknown boolean NOT NULL DEFAULT false;
-        ALTER TABLE dives ADD COLUMN IF NOT EXISTS dive_date date, ADD COLUMN IF NOT EXISTS dive_time time;
-        UPDATE dives SET dive_date = start_time_local::date,
-                         dive_time = CASE WHEN time_unknown THEN NULL ELSE start_time_local::time END;
-        ALTER TABLE dives ALTER COLUMN dive_date SET NOT NULL, DROP COLUMN start_time_local, DROP COLUMN time_unknown;
-    END IF;
-END $$;
-
--- Dive details (details.go), all optional, metric
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS computer text;            -- ex. "Suunto Zoop Novo"
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS boat text;                -- ex. "Spectre"
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS dive_center text;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS entry text CHECK (entry IN ('boat', 'shore', 'other'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS weather text CHECK (weather IN ('sunny', 'partly_cloudy', 'cloudy', 'rainy', 'windy', 'foggy'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS body_of_water text CHECK (body_of_water IN ('ocean', 'lake', 'quarry', 'river', 'other'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS air_temp_c double precision;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS surface_temp_c double precision; -- water at the surface
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS visibility text CHECK (visibility IN ('high', 'average', 'low'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS visibility_m double precision;   -- an estimate
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS waves text CHECK (waves IN ('none', 'small', 'medium', 'large'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS current text CHECK (current IN ('none', 'light', 'medium', 'strong'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS surge text CHECK (surge IN ('none', 'light', 'medium', 'strong'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS suit text CHECK (suit IN ('3mm', '5mm', '7mm', 'shorty', 'semi_dry', 'dry_suit', 'rash_guard', 'none'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS hood boolean;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS gloves boolean;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS boots boolean;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS vest boolean;               -- under the suit, ex. sharkskin
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS weight_kg double precision;      -- lead carried
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS weighting text CHECK (weighting IN ('too_light', 'good', 'too_heavy'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS cylinder_material text CHECK (cylinder_material IN ('steel', 'aluminium', 'other'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS cylinder_size double precision;  -- in cylinder_size_unit
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS cylinder_size_unit text CHECK (cylinder_size_unit IN ('l', 'cuft'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS gas text CHECK (gas IN ('air', 'nitrox', 'trimix', 'rebreather'));
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS oxygen_percent double precision; -- nitrogen is the rest
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS helium_percent double precision;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS start_pressure_bar double precision;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS end_pressure_bar double precision;
-ALTER TABLE dives ADD COLUMN IF NOT EXISTS dive_types text[] NOT NULL DEFAULT '{}'  -- ex. {wreck,night}
-    CHECK (dive_types <@ ARRAY['reef', 'wall', 'wreck', 'cave', 'cavern', 'mine', 'ice', 'kelp', 'muck', 'blue_water', 'altitude', 'pool',
-      'drift', 'night', 'deep', 'deco', 'technical', 'sidemount', 'training', 'photo', 'scientific', 'search_recovery', 'spearfishing']::text[]);
-
--- Fast list of dives
-CREATE INDEX IF NOT EXISTS dives_user_date ON dives (user_id, dive_date DESC, dive_time DESC NULLS LAST);
