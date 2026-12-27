@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 
 // Longest notes the API takes (maxDiveNotesLength in names.go)
-const MAX_NOTES_LENGTH = 1000
+const MAX_NOTES_LENGTH = 10000
 
 // How long typing has to pause before the notes save
 const SAVE_DELAY_MS = 1000

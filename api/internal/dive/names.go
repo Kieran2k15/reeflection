@@ -10,7 +10,7 @@ import (
 
 // User input length limitations
 const maxDiveNameLength = 100
-const maxDiveNotesLength = 1000
+const maxDiveNotesLength = 10000
 
 // Sanitation for string input for names
 // Want to avoid newlines, tabs, NUL and other control characters

@@ -243,7 +243,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
               <DiveNotes key={dive.id} notes={dive.dive_notes} readOnly={readOnly} onSave={saveNotes} />
 
               {/* Scanned: the logbook page */}
-              {dive.format === 'logbook' && <LogbookScan key={dive.id} diveId={dive.id} />}
+              {dive.format === 'logbook' && <LogbookScan key={`scan-${dive.id}`} diveId={dive.id} />}
             </div>
 
             {/* GPS coordinates for the dive on the map */}
