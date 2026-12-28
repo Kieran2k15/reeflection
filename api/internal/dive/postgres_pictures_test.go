@@ -586,4 +586,18 @@ func TestPostgresListDivesPhotoCount(t *testing.T) {
 	if counts[withPhotos] != 3 || counts[without] != 0 {
 		t.Errorf("got %d and %d photos, want 3 and 0", counts[withPhotos], counts[without])
 	}
+
+	// A trip's list counts its dives' photos too
+	if _, err := s.pool.Exec(ctx, `UPDATE dives SET trip_id = $1 WHERE id = $2`, tripID, withPhotos); err != nil {
+		t.Fatal(err)
+	}
+	inTrip, err := s.ListDives(ctx, owner, tripID)
+	if err != nil || len(inTrip) != 1 || inTrip[0].PhotoCount != 3 {
+		t.Errorf("trip's list: got %+v, %v; want the dive with 3 photos", inTrip, err)
+	}
+
+	// And an empty list is still a list, not null
+	if empty, err := s.ListDives(ctx, owner, newPictureID()); err != nil || empty == nil || len(empty) != 0 {
+		t.Errorf("unknown trip: got %v, %v; want []", empty, err)
+	}
 }
