@@ -112,12 +112,16 @@ type DiveStore interface {
 	DeleteTrip(ctx context.Context, userID string, tripID string) error
 	UpdateTrip(ctx context.Context, userID, tripID string, changes TripChanges) error
 
-	// Pictures
+	// Drawings
 	GetDrawings(ctx context.Context) ([]Drawing, error)
+
+	// Pictures
 	GetPictures(ctx context.Context, userID string, filter PictureFilter) ([]Picture, error)
+	GetPicture(ctx context.Context, userID string, pictureID string) (Picture, error)
+	DeletePicture(ctx context.Context, userID string, pictureID string) error
+	UpdatePicture(ctx context.Context, userID, pictureID string, changes PictureChanges) error
 	FindPictureByOriginalHash(ctx context.Context, userID, originalSHA256 string) (*Picture, error)
 	CreatePicture(ctx context.Context, userID string, picture NewPicture) error
-	DeletePicture(ctx context.Context, userID, pictureID string) error
 }
 
 type Handler struct {
@@ -181,9 +185,16 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.DELETE("/trips/:id", auth.RequireWritable(), h.deleteTrip)
 	rg.GET("/trips/:id", h.getTrip)
 
-	// Pictures
+	// Drawings
 	rg.GET("/drawings", h.getDrawings)
+
+	// Pictures
 	rg.GET("/pictures", h.getPictures)
+	rg.GET("/pictures/:id", h.getPictureDetails)
+	rg.GET("/pictures/:id/full", func(c *gin.Context) { h.getPicture(c, false) })
+	rg.GET("/pictures/:id/thumb", func(c *gin.Context) { h.getPicture(c, true) })
+	rg.DELETE("/pictures/:id", auth.RequireWritable(), h.deletePicture)
+	rg.PATCH("/pictures/:id", auth.RequireWritable(), h.updatePicture)
 	rg.POST("/pictures", auth.RequireWritable(), h.savePicture)
 
 	// Summary

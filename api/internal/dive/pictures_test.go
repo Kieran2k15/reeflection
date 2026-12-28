@@ -74,6 +74,9 @@ func TestCreatePicture(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || result.ID == "" {
 		t.Fatalf("got %s, want the new picture's ID", w.Body)
 	}
+	if location := w.Header().Get("Location"); location != "/dive/pictures/"+result.ID {
+		t.Errorf("Location %q, want /dive/pictures/%s", location, result.ID)
+	}
 
 	if len(store.pictures) != 1 {
 		t.Fatalf("got %d pictures, want 1", len(store.pictures))
@@ -364,8 +367,8 @@ func TestCreatePictureTakenAtFromEXIF(t *testing.T) {
 	}
 }
 
-// The same photo sent again is the one already saved: 200 with its ID and where it is (it stays there, even when sent
-// to another dive), and no new picture or files. Another user sending the same photo gets their own
+// The same photo sent again is the one already saved: 303 to it, so the browser gets that picture and where it is (it
+// stays there, even when sent to another dive), and no new picture or files. Another user sending it gets their own
 func TestCreatePictureDuplicate(t *testing.T) {
 	store, r := testServer(true)
 	store.dives = append(store.dives,
@@ -378,23 +381,26 @@ func TestCreatePictureDuplicate(t *testing.T) {
 		t.Fatalf("first: got %d, want 201: %s", first.Code, first.Body)
 	}
 	again := testPostPicture(r, `{"dive_id": "dive-2"}`, photo)
-	if again.Code != http.StatusOK {
-		t.Fatalf("again: got %d, want 200: %s", again.Code, again.Body)
+	if again.Code != http.StatusSeeOther {
+		t.Fatalf("again: got %d, want 303: %s", again.Code, again.Body)
 	}
 
-	var firstResult, againResult struct {
-		ID        string  `json:"id"`
-		DiveID    *string `json:"dive_id"`
-		TripID    *string `json:"trip_id"`
-		Duplicate bool    `json:"duplicate"`
+	var firstResult struct {
+		ID string `json:"id"`
 	}
 	json.Unmarshal(first.Body.Bytes(), &firstResult)
-	json.Unmarshal(again.Body.Bytes(), &againResult)
-	if againResult.ID != firstResult.ID || !againResult.Duplicate || firstResult.Duplicate {
-		t.Errorf("got %+v then %+v, want the same ID, the second a duplicate", firstResult, againResult)
+	location := again.Header().Get("Location")
+	if location != "/dive/pictures/"+firstResult.ID {
+		t.Fatalf("again: Location %q, want the first picture, /dive/pictures/%s", location, firstResult.ID)
 	}
-	if derefString(againResult.DiveID) != "dive-1" || againResult.TripID != nil {
-		t.Errorf("duplicate: got dive %v, trip %v; want where it already is, dive-1", derefString(againResult.DiveID), derefString(againResult.TripID))
+
+	// Followed, like a browser does: the picture already saved, still on dive-1
+	var followed Picture
+	if code := testGet(t, r, location, &followed); code != http.StatusOK || followed.ID != firstResult.ID {
+		t.Fatalf("following it: got %d %+v, want the first picture", code, followed)
+	}
+	if derefString(followed.DiveID) != "dive-1" || followed.TripID != nil {
+		t.Errorf("duplicate: got dive %v, trip %v; want where it already is, dive-1", derefString(followed.DiveID), derefString(followed.TripID))
 	}
 	if len(store.pictures) != 1 || len(store.saved) != 2 || derefString(store.pictures[0].DiveID) != "dive-1" {
 		t.Errorf("got %d pictures (%+v) and %d files, want 1 still on dive-1, and 2", len(store.pictures), store.pictures, len(store.saved))
@@ -438,9 +444,12 @@ func TestCreatePictureDuplicateAtOnce(t *testing.T) {
 	}
 
 	w := testPostPicture(r, `{}`, testPhotoJPEG(40, 30))
-	body := w.Body.String()
-	if w.Code != http.StatusOK || !strings.Contains(body, `"id":"other-upload"`) || !strings.Contains(body, `"trip_id":"trip-9"`) || !strings.Contains(body, `"duplicate":true`) {
-		t.Fatalf("got %d %s, want 200 with the other upload's ID and trip, a duplicate", w.Code, body)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/dive/pictures/other-upload" {
+		t.Fatalf("got %d, Location %q; want 303 to the other upload's picture", w.Code, w.Header().Get("Location"))
+	}
+	var followed Picture
+	if code := testGet(t, r, w.Header().Get("Location"), &followed); code != http.StatusOK || derefString(followed.TripID) != "trip-9" {
+		t.Errorf("following it: got %d %+v, want the other upload's picture, in trip-9", code, followed)
 	}
 	if len(store.pictures) != 1 || len(store.saved) != 0 {
 		t.Errorf("got %d pictures and files %v, want only the other upload's picture", len(store.pictures), keysOf(store.saved))

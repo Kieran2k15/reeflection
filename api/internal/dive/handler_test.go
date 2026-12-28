@@ -22,9 +22,10 @@ var testUser = auth.User{RktubeID: "user-123", Email: "diver@example.com", Name:
 
 // fakeStore stands in for both S3 (files) and Postgres (dives)
 type fakeStore struct {
-	saved      map[string][]byte     // files, by key
-	failSaving func(key string) bool // keys SaveFile fails on, like an S3 error (pictures_test.go)
-	dives      []fakeDive            // dives, in the order they were saved
+	saved        map[string][]byte     // files, by key
+	failSaving   func(key string) bool // keys SaveFile fails on, like an S3 error (pictures_test.go)
+	failDeleting func(key string) bool // keys DeleteFile fails on, like an S3 error (pictures_by_id_test.go)
+	dives        []fakeDive            // dives, in the order they were saved
 
 	reflections map[string]Reflection // AI reflections, by dive ID (reflection_test.go)
 
@@ -97,8 +98,41 @@ func (f *fakeStore) DeletePicture(ctx context.Context, userID, pictureID string)
 	if f.deletePictureErr != nil {
 		return f.deletePictureErr
 	}
+	before := len(f.pictures)
 	f.pictures = slices.DeleteFunc(f.pictures, func(fp fakePicture) bool { return fp.userID == userID && fp.ID == pictureID })
+	if len(f.pictures) == before {
+		return ErrPictureNotFound
+	}
 	return nil
+}
+
+// Like PostgresStore.GetPicture: one of the user's pictures, or ErrPictureNotFound
+func (f *fakeStore) GetPicture(ctx context.Context, userID, pictureID string) (Picture, error) {
+	for _, fp := range f.pictures {
+		if fp.userID == userID && fp.ID == pictureID {
+			return fp.Picture, nil
+		}
+	}
+	return Picture{}, ErrPictureNotFound
+}
+
+// Like PostgresStore.UpdatePicture: left out is unchanged, "" clears, setting a dive clears the trip and the other way
+func (f *fakeStore) UpdatePicture(ctx context.Context, userID, pictureID string, changes PictureChanges) error {
+	set := changes.setting()
+	for i := range f.pictures {
+		p := &f.pictures[i]
+		if p.userID != userID || p.ID != pictureID {
+			continue
+		}
+		if changes.DiveID != nil || set.TripID != nil {
+			p.DiveID = set.DiveID
+		}
+		if changes.TripID != nil || set.DiveID != nil {
+			p.TripID = set.TripID
+		}
+		return nil
+	}
+	return ErrPictureNotFound
 }
 
 // Like PostgresStore.FindPictureByOriginalHash
@@ -574,6 +608,9 @@ func (f *fakeStore) UpdateDives(ctx context.Context, userID, fileKey string, div
 }
 
 func (f *fakeStore) DeleteFile(ctx context.Context, key string) error {
+	if f.failDeleting != nil && f.failDeleting(key) {
+		return errors.New("S3 is down")
+	}
 	delete(f.saved, key)
 	return nil
 }
