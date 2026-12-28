@@ -491,15 +491,15 @@ export async function setTripCover(id: string, pictureId: string | null): Promis
 // Picture APIs (api/internal/dive/pictures.go)
 //
 
-// GET /dive/pictures
 // A picture a trip can have as its cover: a built-in drawing (tripCovers.ts draws it by ID), or later the user's own photo
 export type Picture = {
   id: string
 }
 
-// The pictures the user can pick: the built-in drawings, then their own
-export async function getPictures(): Promise<Picture[]> {
-  const res = await apiFetch('/dive/pictures')
+// GET /dive/drawings
+// The built-in drawings a trip's cover can be picked from
+export async function getDrawings(): Promise<Picture[]> {
+  const res = await apiFetch('/dive/drawings')
   if (!res.ok) throw await failure(res)
   return res.json()
 }

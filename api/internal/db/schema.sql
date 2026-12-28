@@ -229,3 +229,17 @@ CREATE TABLE IF NOT EXISTS dive_reflections (
     model       text        NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE pictures ADD COLUMN IF NOT EXISTS dive_id uuid REFERENCES dives (id) ON DELETE SET NULL;
+ALTER TABLE pictures ADD COLUMN IF NOT EXISTS trip_id uuid REFERENCES trips (id) ON DELETE SET NULL
+    CONSTRAINT pictures_dive_or_trip CHECK (dive_id IS NULL OR trip_id IS NULL);
+ALTER TABLE pictures ADD COLUMN IF NOT EXISTS taken_at timestamp;
+ALTER TABLE pictures ADD COLUMN IF NOT EXISTS width integer;  -- of the saved full-size copy (at most 2048), so pages can make room before it loads
+ALTER TABLE pictures ADD COLUMN IF NOT EXISTS height integer;
+
+CREATE INDEX IF NOT EXISTS pictures_user_taken ON pictures (user_id, taken_at DESC NULLS LAST, created_at DESC, id);
+CREATE INDEX IF NOT EXISTS pictures_dive ON pictures (dive_id);
+CREATE INDEX IF NOT EXISTS pictures_trip ON pictures (trip_id);
+
+ALTER TABLE pictures ADD COLUMN IF NOT EXISTS original_sha256 text;
+CREATE UNIQUE INDEX IF NOT EXISTS pictures_user_original ON pictures (user_id, original_sha256) WHERE original_sha256 IS NOT NULL;

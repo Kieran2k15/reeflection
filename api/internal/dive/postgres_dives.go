@@ -259,6 +259,28 @@ func (s *PostgresStore) GetDive(ctx context.Context, userID, diveID string) (Div
 	return d, nil
 }
 
+func (s *PostgresStore) DiveExists(ctx context.Context, userID, diveID string) (bool, error) {
+
+	query := `SELECT EXISTS(SELECT 1 FROM dives WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL)`
+
+	row := s.pool.QueryRow(ctx, query, diveID, userID)
+
+	var exists bool
+	err := row.Scan(&exists)
+
+	// No such dive, or the ID isn't even a valid UUID (Postgres error 22P02)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("check dive exists: %w", err)
+	}
+
+	return exists, nil
+}
+
 // Returns the user's most recent dive
 // ErrDiveNotFound if the user has no dives showing
 func (s *PostgresStore) GetLatestDive(ctx context.Context, userID string) (Dive, error) {

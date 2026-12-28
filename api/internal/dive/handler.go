@@ -85,6 +85,7 @@ type DiveStore interface {
 	SaveDives(ctx context.Context, userID, fileKey, filename string, format Format, dives []Dive) error
 	ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) // tripID "" for all dives
 	GetDive(ctx context.Context, userID, diveID string) (Dive, error)
+	DiveExists(ctx context.Context, userID, diveID string) (bool, error)
 	UpdateDive(ctx context.Context, userID, diveID string, changes DiveChanges) error
 	BatchUpdateDives(ctx context.Context, userID string, diveIDs []string, changes DiveChanges) (updated int, err error)
 	GetLatestDive(ctx context.Context, userID string) (Dive, error)
@@ -106,12 +107,17 @@ type DiveStore interface {
 	// Trips
 	GetTrips(ctx context.Context, userID string) ([]Trip, error)
 	GetTrip(ctx context.Context, userID, tripID string) (Trip, error)
+	TripExists(ctx context.Context, userID, tripID string) (bool, error)
 	CreateTrip(ctx context.Context, userID, name string) (Trip, error)
 	DeleteTrip(ctx context.Context, userID string, tripID string) error
 	UpdateTrip(ctx context.Context, userID, tripID string, changes TripChanges) error
 
 	// Pictures
-	GetPictures(ctx context.Context, userID string) ([]Picture, error)
+	GetDrawings(ctx context.Context) ([]Drawing, error)
+	GetPictures(ctx context.Context, userID string, filter PictureFilter) ([]Picture, error)
+	FindPictureByOriginalHash(ctx context.Context, userID, originalSHA256 string) (*Picture, error)
+	CreatePicture(ctx context.Context, userID string, picture NewPicture) error
+	DeletePicture(ctx context.Context, userID, pictureID string) error
 }
 
 type Handler struct {
@@ -176,7 +182,9 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	rg.GET("/trips/:id", h.getTrip)
 
 	// Pictures
+	rg.GET("/drawings", h.getDrawings)
 	rg.GET("/pictures", h.getPictures)
+	rg.POST("/pictures", auth.RequireWritable(), h.savePicture)
 
 	// Summary
 	rg.GET("/summary", h.getSummary)

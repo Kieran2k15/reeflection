@@ -2,13 +2,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { getPictures, setTripCover, type Picture, type Trip } from '../api'
+import { getDrawings, setTripCover, type Picture, type Trip } from '../api'
 import { makeTrip } from '../test/fixtures'
 import { defaultPicture } from '../tripCovers'
 import CoverPickerDialog from './CoverPickerDialog'
 
 vi.mock('../api', () => ({
-  getPictures: vi.fn(),
+  getDrawings: vi.fn(),
   setTripCover: vi.fn(),
 }))
 
@@ -19,7 +19,7 @@ const GONE: Picture = { id: '00000000-0000-4000-8000-000000000001' }
 const PHOTO: Picture = { id: '00000000-0000-4000-8000-000000000002' }
 
 beforeEach(() => {
-  vi.mocked(getPictures).mockReset().mockResolvedValue([MANTA, CRAB, GONE, PHOTO])
+  vi.mocked(getDrawings).mockReset().mockResolvedValue([MANTA, CRAB, GONE, PHOTO])
   vi.mocked(setTripCover).mockReset().mockResolvedValue(undefined)
 })
 
@@ -54,7 +54,7 @@ describe('CoverPickerDialog', () => {
   test("the trip's default drawing is only offered once, as the default", async () => {
     const usual = defaultPicture('t1')
     expect([MANTA.id, CRAB.id]).not.toContain(usual)
-    vi.mocked(getPictures).mockResolvedValue([MANTA, { id: usual }, CRAB])
+    vi.mocked(getDrawings).mockResolvedValue([MANTA, { id: usual }, CRAB])
 
     await renderPicker(makeTrip({ id: 't1', name: 'Sipadan', cover_id: usual }))
     const options = [...document.querySelectorAll('.cover-option')].map((option) => option.getAttribute('aria-label'))
@@ -85,7 +85,7 @@ describe('CoverPickerDialog', () => {
   })
 
   test('says it is loading, and Save waits for the pictures', () => {
-    vi.mocked(getPictures).mockReturnValue(new Promise(() => {}))
+    vi.mocked(getDrawings).mockReturnValue(new Promise(() => {}))
     render(<CoverPickerDialog trip={makeTrip({ id: 't1', name: 'Sipadan' })} onClose={vi.fn()} onPicked={vi.fn()} />)
     expect(screen.getByText('Loading pictures...')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
@@ -94,7 +94,7 @@ describe('CoverPickerDialog', () => {
 
   // Save stays off so it can't reset the trip to the default, but the dialog can still be closed
   test('says when the pictures could not be loaded, and can still be closed', async () => {
-    vi.mocked(getPictures).mockRejectedValue(new Error('server down'))
+    vi.mocked(getDrawings).mockRejectedValue(new Error('server down'))
     const onClose = vi.fn()
     render(<CoverPickerDialog trip={makeTrip({ id: 't1', name: 'Sipadan' })} onClose={onClose} onPicked={vi.fn()} />)
     expect(await screen.findByText("Couldn't load the pictures: server down")).toBeInTheDocument()

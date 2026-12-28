@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import { getPictures, setTripCover, type Picture, type Trip } from '../api'
+import { getDrawings, setTripCover, type Picture, type Trip } from '../api'
 import { defaultPicture, hasDrawing } from '../tripCovers'
 import ConfirmDialog from './ConfirmDialog'
 import TripCover from './TripCover'
@@ -34,7 +34,7 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
     // Ignore a reply that comes back after the dialog closed or moved to another trip
     let current = true
 
-    getPictures()
+    getDrawings()
       .then((loaded) => {
         if (!current) return
         const drawable = loaded.filter((picture) => hasDrawing(picture.id) && picture.id !== defaultPicture(trip.id))

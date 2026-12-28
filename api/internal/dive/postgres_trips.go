@@ -75,6 +75,26 @@ func (s *PostgresStore) GetTrips(ctx context.Context, userID string) ([]Trip, er
 	return trips, nil
 }
 
+func (s *PostgresStore) TripExists(ctx context.Context, userID, tripID string) (bool, error) {
+
+	query := `SELECT EXISTS(SELECT 1 FROM trips WHERE id = $1 AND user_id = $2)`
+
+	var exists bool
+	err := s.pool.QueryRow(ctx, query, tripID, userID).Scan(&exists)
+
+	// The ID isn't even a valid UUID (Postgres error 22P02): no such trip
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("trip exists: %w", err)
+	}
+
+	return exists, nil
+}
+
 // Returns one of the user's trips.
 // Another user's trip is "not found" too, like GetDive
 func (s *PostgresStore) GetTrip(ctx context.Context, userID, tripID string) (Trip, error) {
