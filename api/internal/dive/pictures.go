@@ -336,8 +336,18 @@ func (h *Handler) savePicture(c *gin.Context) {
 	}
 
 	if err != nil {
+
 		log.Printf("ERROR dive picture %s: saving its row failed: %v", pictureID, err)
-		h.removeUnsavedFiles(c.Request.Context(), pictureID, fullPictureKey, thumbPictureKey)
+
+		// Remove the row in the error case to ensure it wasn't saved anyway, and
+		// then remove the files only if the row was successfully deleted
+		ctx := context.WithoutCancel(c.Request.Context())
+		if err := h.diveStore.DeletePicture(ctx, ownerID, pictureID); err != nil && !errors.Is(err, ErrPictureNotFound) {
+			log.Printf("ERROR dive picture %s: removing its row failed, so its files are kept: %v", pictureID, err)
+		} else {
+			h.removeUnsavedFiles(ctx, pictureID, fullPictureKey, thumbPictureKey)
+		}
+
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the picture"})
 		return
 	}

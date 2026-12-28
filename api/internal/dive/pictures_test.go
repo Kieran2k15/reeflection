@@ -529,3 +529,41 @@ func TestCreatePictureBusy(t *testing.T) {
 		t.Errorf("slots still taken: %d uploads, %d photos", len(uploadSlots), len(photoSlots))
 	}
 }
+
+// Saving the row fails, but it was saved anyway (ex. the reply was lost): the row is removed too, then the files, so
+// nothing is left that would show as broken or catch re-uploads of the photo
+func TestCreatePictureRowFailsButSaved(t *testing.T) {
+	store, r := testServer(true)
+	store.beforeCreatePicture = func(f *fakeStore, picture NewPicture) {
+		f.pictures = append(f.pictures, fakePicture{userID: testUser.RktubeID, originalSHA256: picture.OriginalSHA256, Picture: Picture{ID: picture.ID}})
+	}
+	store.createPictureErr = errors.New("connection lost after the commit")
+
+	if w := testPostPicture(r, `{}`, testPhotoJPEG(40, 30)); w.Code != http.StatusInternalServerError {
+		t.Fatalf("got %d, want 500: %s", w.Code, w.Body)
+	}
+	if len(store.pictures) != 0 || len(store.saved) != 0 {
+		t.Errorf("left %d pictures and files %v, want neither", len(store.pictures), keysOf(store.saved))
+	}
+
+	// Sent again, it's a new picture, not a duplicate of the broken one
+	store.beforeCreatePicture, store.createPictureErr = nil, nil
+	if w := testPostPicture(r, `{}`, testPhotoJPEG(40, 30)); w.Code != http.StatusCreated {
+		t.Errorf("again: got %d, want 201: %s", w.Code, w.Body)
+	}
+}
+
+// When the row can't be removed either (ex. the database is down), its files are kept: the row may be there, and a
+// row with no files would be worse than files with no row
+func TestCreatePictureRowFailsKeepsFiles(t *testing.T) {
+	store, r := testServer(true)
+	store.createPictureErr = errors.New("database is down")
+	store.deletePictureErr = errors.New("database is down")
+
+	if w := testPostPicture(r, `{}`, testPhotoJPEG(40, 30)); w.Code != http.StatusInternalServerError {
+		t.Fatalf("got %d, want 500: %s", w.Code, w.Body)
+	}
+	if len(store.saved) != 2 {
+		t.Errorf("got files %v, want the photo and its thumbnail kept", keysOf(store.saved))
+	}
+}

@@ -33,6 +33,7 @@ type fakeStore struct {
 
 	createPictureErr    error                                  // CreatePicture fails with this, like a database error
 	beforeCreatePicture func(f *fakeStore, picture NewPicture) // runs first, ex. as another upload of the same photo
+	deletePictureErr    error                                  // DeletePicture fails with this, like a database error
 
 	scanner *fakeScanner // reads logbook photos (scan_test.go). nil like a server without an API key
 }
@@ -93,6 +94,9 @@ func (f *fakeStore) GetPictures(ctx context.Context, userID string, filter Pictu
 
 // Like PostgresStore.DeletePicture: one of the user's own pictures
 func (f *fakeStore) DeletePicture(ctx context.Context, userID, pictureID string) error {
+	if f.deletePictureErr != nil {
+		return f.deletePictureErr
+	}
 	f.pictures = slices.DeleteFunc(f.pictures, func(fp fakePicture) bool { return fp.userID == userID && fp.ID == pictureID })
 	return nil
 }

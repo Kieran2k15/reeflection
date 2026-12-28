@@ -231,13 +231,11 @@ CREATE TABLE IF NOT EXISTS dive_reflections (
 );
 
 ALTER TABLE pictures ADD COLUMN IF NOT EXISTS dive_id uuid REFERENCES dives (id) ON DELETE SET NULL;
-ALTER TABLE pictures ADD COLUMN IF NOT EXISTS trip_id uuid REFERENCES trips (id) ON DELETE SET NULL;
+ALTER TABLE pictures ADD COLUMN IF NOT EXISTS trip_id uuid REFERENCES trips (id) ON DELETE SET NULL
+    CONSTRAINT pictures_dive_or_trip CHECK (dive_id IS NULL OR trip_id IS NULL);
 ALTER TABLE pictures ADD COLUMN IF NOT EXISTS taken_at timestamp;
 ALTER TABLE pictures ADD COLUMN IF NOT EXISTS width integer;  -- of the saved full-size copy (at most 2048), so pages can make room before it loads
 ALTER TABLE pictures ADD COLUMN IF NOT EXISTS height integer;
-
-ALTER TABLE pictures DROP CONSTRAINT IF EXISTS pictures_dive_or_trip;
-ALTER TABLE pictures ADD CONSTRAINT pictures_dive_or_trip CHECK (dive_id IS NULL OR trip_id IS NULL);
 
 CREATE INDEX IF NOT EXISTS pictures_user_taken ON pictures (user_id, taken_at DESC NULLS LAST, created_at DESC, id);
 CREATE INDEX IF NOT EXISTS pictures_dive ON pictures (dive_id);
