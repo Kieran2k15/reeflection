@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactElement } from 'react'
+import { Children, Fragment, useState, type ReactElement, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { type Dive, type DiveChanges, type DiveFlag } from '../api'
 import { diveStart, formatDate, formatDepth, formatDiveTime, formatDuration, formatTemp, formatTime } from '../format'
@@ -88,7 +88,7 @@ export default function DiveTable({ dives, selected, readOnly, onToggleOne, onTo
                       <span className="sort-arrow" aria-hidden="true">{active ? (sort.dir === 'asc' ? '↑' : '↓') : ''}</span>
                     </button>
                   </th>
-                  {key === 'site' && <th className="info-cell"><span className="sr-only">Source, position and notes</span></th>}
+                  {key === 'site' && <th className="info-cell"><span className="sr-only">Source, position, photos and notes</span></th>}
                 </Fragment>
               )
             })}
@@ -132,11 +132,14 @@ export default function DiveTable({ dives, selected, readOnly, onToggleOne, onTo
                 )}
               </td>
 
-              {/* Where it came from, then whether it has a position and notes */}
+              {/* Where it came from, then whether it has a position, photos and notes */}
               <td className="info-cell">
-                <SourceIcon format={d.format} />
-                {divePosition(d) && <GpsIcon />}
-                {d.dive_notes && <NotesButton notes={d.dive_notes} />}
+                <InfoIcons>
+                  <SourceIcon format={d.format} />
+                  {divePosition(d) && <GpsIcon />}
+                  {d.photo_count ? <PhotosIcon count={d.photo_count} /> : null}
+                  {d.dive_notes && <NotesButton notes={d.dive_notes} />}
+                </InfoIcons>
               </td>
 
               <td>{formatDate(d.dive_date)}</td>
@@ -200,6 +203,26 @@ function FlagsCell({ flags = [] }: { flags?: DiveFlag[] }): ReactElement {
         <FlagIcon key={flag.kind} kind={flag.kind} level={flag.level} title={highlightNote(flag)} />
       ))}
     </td>
+  )
+}
+
+// A dive's icons in a row, or two rows of two when there are more than three, so the column stays narrow
+function InfoIcons({ children }: { children: ReactNode }): ReactElement {
+  const shown = Children.toArray(children).length // the ones left out (false) don't count
+  return <span className={shown > 3 ? 'info-icons info-icons-stacked' : 'info-icons'}>{children}</span>
+}
+
+// A small camera for a dive with photos, saying how many
+function PhotosIcon({ count }: { count: number }): ReactElement {
+  const label = count === 1 ? '1 photo' : `${count} photos`
+  return (
+    <span className="gps-icon" role="img" aria-label={label} title={label}>
+      {/* Camera, from Lucide's camera icon (ISC licence) */}
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+        <circle cx="12" cy="13" r="3" />
+      </svg>
+    </span>
   )
 }
 

@@ -27,6 +27,30 @@ describe('DiveTable', () => {
     expect(screen.getAllByRole('img', { name: 'Has a position' })).toHaveLength(2)
   })
 
+  // A camera for dives with photos, saying how many
+  test('shows a camera, with how many, for dives with photos', () => {
+    renderTable([
+      makeDive({ id: 'd1', photo_count: 3 }),
+      makeDive({ id: 'd2', photo_count: 1 }),
+      makeDive({ id: 'd3' }),
+    ])
+    expect(screen.getByRole('img', { name: '3 photos' })).toHaveAttribute('title', '3 photos')
+    expect(screen.getByRole('img', { name: '1 photo' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('img', { name: /photo/ })).toHaveLength(2)
+  })
+
+  // Four icons go in two rows of two, so the column stays narrow; three or fewer stay in a row
+  test('more than three icons stack into two rows', () => {
+    renderTable([
+      makeDive({ id: 'd1', position: { latitude: 8.65, longitude: 97.64 }, photo_count: 3, dive_notes: 'Turtle' }),
+      makeDive({ id: 'd2', position: { latitude: 8.65, longitude: 97.64 }, photo_count: 3 }),
+    ])
+    const [four, three] = screen.getAllByRole('img', { name: '3 photos' }).map((icon) => icon.parentElement!)
+    expect(four).toHaveClass('info-icons-stacked')
+    expect(three).toHaveClass('info-icons')
+    expect(three).not.toHaveClass('info-icons-stacked')
+  })
+
   // A dive logged with only a date: no made-up time
   test('a dive with no time shows a dash for it', () => {
     renderTable([makeDive({ id: 'd1', dive_date: '2019-10-27', dive_time: null })])
@@ -43,7 +67,7 @@ describe('DiveTable', () => {
     expect(screen.getByRole('img', { name: 'Garmin FIT' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Entered manually' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Scanned logbook' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Source, position and notes' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Source, position, photos and notes' })).toBeInTheDocument()
   })
 
   // Opened from a trip's page, the dive's page knows to link back to the trip

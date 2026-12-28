@@ -309,11 +309,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .site-cell > .inline-edit > a { font-size: 16px; font-weight: 500; }
 .table td.site-cell { white-space: normal; min-width: 12em; }
 .notes-button { display: inline-flex; vertical-align: middle; margin-left: 4px; }
+/* Small icons after a dive's source in the dives list: has a position (GpsIcon), has photos (PhotosIcon) */
 .gps-icon { display: inline-flex; vertical-align: middle; margin-left: 4px; padding: 3px; color: var(--muted); }
 
-/* Dives table icons column: source, position, notes */
-.table .info-cell { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
-.info-cell > :first-child { margin-left: 0; }
+/* Dives table icons column: source, position, photos, notes. In a row, or two rows of two when there are four */
+.table .info-cell { white-space: nowrap; padding-left: 4px; padding-right: 4px; text-align: center; }
+/* The same small gap between icons in a row and in two rows. Their own margins (for use elsewhere) are dropped here */
+.info-icons { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.info-icons > * { margin-left: 0; }
+.info-icons-stacked { display: inline-grid; grid-template-columns: auto auto; justify-items: center; }
 .source-icon { display: inline-flex; vertical-align: middle; padding: 3px; color: var(--muted); }
 
 /* Text only screen readers see, ex. the name of a column of icons */
@@ -1000,3 +1004,71 @@ div.trip-card:has(.trip-card-link:hover) { border-color: var(--accent); }
   padding: 4px 8px;
 }
 .text-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* ---------- Dive photos (PhotoTile, DivePhotosPanel, DivePhotosTab) ---------- */
+
+/* Thumbnails cropped to fill 4:3 tiles. The Overview's few in one row (OVERVIEW_PHOTOS), the Photos tab's as many
+   across as fit. Two across on a phone */
+.photo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.photo-grid-large { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .photo-grid, .photo-grid-large { grid-template-columns: repeat(2, 1fr); gap: 8px; } }
+.photo-tile { position: relative; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: var(--bg-subtle); }
+.photo-tile a { display: block; width: 100%; height: 100%; cursor: zoom-in; }
+.photo-tile a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } /* inside: the tile clips anything outside it */
+.photo-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* When it was taken, along the bottom */
+.photo-time {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 4px 8px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 12px;
+  text-align: right;
+}
+
+/* Delete, in the top corner. Big enough to tap */
+.photo-delete {
+  position: absolute; top: 6px; right: 6px;
+  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px;
+  border: 0; border-radius: 18px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+.photo-delete:hover, .photo-delete:focus-visible { background: rgba(0, 0, 0, 0.8); }
+
+/* A slim dashed row on a dive's Overview, in place of a panel with nothing in it yet: ex. "Add photos from this dive" */
+.add-prompt {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px;
+  border: 1px dashed var(--border); border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit; font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.add-prompt:hover, .add-prompt:focus-visible { border-color: var(--accent); color: var(--accent); }
+
+/* The Photos tab's "+ Add photos" tile, once there are some: a photo-sized dashed box at the start, like Add trip */
+.photo-add {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 8px;
+  border: 1px dashed var(--border);
+  background: none;
+  color: var(--accent);
+  text-align: center;
+  cursor: pointer;
+}
+.photo-add:hover, .photo-add.dragging { border-color: var(--accent); background: var(--chart-fill); }
+.photo-add:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.photo-add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.photo-add.dragging * { pointer-events: none; }
+
+.photo-upload-summary p { margin: 0 0 4px; }
+.photo-upload-errors { margin: 0; padding-left: 20px; font-size: 14px; overflow-wrap: anywhere; }
+
+/* A tab's count, ex. Photos 9 */
+.tab-count { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--border); font-size: 12px; }

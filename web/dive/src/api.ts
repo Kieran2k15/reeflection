@@ -136,6 +136,7 @@ export type Dive = DiveDetails & {
   highlights?: DiveHighlight[] // single dive only
   events?: DiveEvent[] // single dive only
   flags?: DiveFlag[] // dives list only
+  photo_count?: number // dives list only, left out when it has none
 }
 
 // POST /dive/dives/upload
@@ -502,6 +503,79 @@ export async function getDrawings(): Promise<Picture[]> {
   const res = await apiFetch('/dive/drawings')
   if (!res.ok) throw await failure(res)
   return res.json()
+}
+
+// A photo the user uploaded (GET /dive/pictures). On a dive, in a trip (not from a dive), or neither
+export type Photo = {
+  id: string
+  dive_id: string | null
+  trip_id: string | null
+  taken_at: string | null // the camera's clock, ex. "2026-12-16T19:01:12", from the photo's EXIF. null if it had none
+  width: number | null // of the full-size copy (at most 2048 px), for making room before it loads
+  height: number | null
+}
+
+// What happened to an uploaded photo. duplicate: it was already uploaded, so it's the photo already there, which
+// stays where it is (diveId may be another dive's)
+export type UploadedPhoto = {
+  id: string
+  diveId: string | null
+  duplicate: boolean
+}
+
+// The most times an upload is tried when the server is busy (503), waiting as it says (Retry-After) in between
+const UPLOAD_TRIES = 10
+
+// GET /dive/pictures?dive_id=
+// A dive's photos, in the order they were taken
+export async function getDivePhotos(diveId: string): Promise<Photo[]> {
+  const res = await apiFetch(`/dive/pictures?dive_id=${encodeURIComponent(diveId)}`)
+  if (!res.ok) throw await failure(res)
+  return res.json()
+}
+
+// The address of a photo's full-size copy or thumbnail, for <img src>. The browser sends the sign-in cookie with it
+// (the API is on the same site), and keeps it: a photo's files never change
+export function photoURL(id: string, size: 'full' | 'thumb'): string {
+  return `${API_URL}/dive/pictures/${encodeURIComponent(id)}/${size}`
+}
+
+// POST /dive/pictures, multipart: the photo, and its dive in "metadata". The server shrinks it and reads its time.
+// A busy server (503) is tried again after the wait it asks for. The same photo again is answered with a redirect to
+// the one already there, which fetch follows: res.redirected
+export async function uploadPhoto(file: File, diveId: string): Promise<UploadedPhoto> {
+
+  for (let tries = 1; ; tries++) {
+
+    const form = new FormData()
+    form.append('metadata', JSON.stringify({ dive_id: diveId }))
+    form.append('photo', file)
+
+    const res = await apiFetch('/dive/pictures', { method: 'POST', body: form })
+
+    if (res.status === 503 && tries < UPLOAD_TRIES) {
+      const seconds = Number(res.headers.get('Retry-After')) || 2
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+      continue
+    }
+
+    if (!res.ok) throw await failure(res)
+
+    // Already uploaded: the photo already there
+    if (res.redirected) {
+      const existing: Photo = await res.json()
+      return { id: existing.id, diveId: existing.dive_id, duplicate: true }
+    }
+
+    const created: { id: string } = await res.json()
+    return { id: created.id, diveId, duplicate: false }
+  }
+}
+
+// Deletes one of the user's photos, and its files
+export async function deletePhoto(id: string): Promise<void> {
+  const res = await apiFetch(`/dive/pictures/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!res.ok) throw await failure(res)
 }
 
 // Deletes a trip with the given ID. Its dives stay, just not in a trip
