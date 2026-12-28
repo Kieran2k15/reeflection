@@ -177,12 +177,53 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID, tripID string) ([
 		return nil, err
 	}
 
-	// Attach dive flags to each dive, if they exist
+	// How many photos each dive has
+	photoCounts, err := s.countDivePhotos(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Attach dive flags and photo counts to each dive, if they exist
 	for i := range dives {
 		dives[i].Flags = flags[dives[i].ID]
+		dives[i].PhotoCount = photoCounts[dives[i].ID]
 	}
 
 	return dives, nil
+}
+
+// How many photos each of the user's dives has, by dive ID. Dives with none aren't in it
+func (s *PostgresStore) countDivePhotos(ctx context.Context, userID string) (map[string]int, error) {
+
+	query := `SELECT dive_id, count(*) FROM pictures WHERE user_id = $1 AND dive_id IS NOT NULL GROUP BY dive_id`
+
+	rows, err := s.pool.Query(ctx, query, userID)
+
+	if err != nil {
+		return nil, fmt.Errorf("count dive photos: %w", err)
+	}
+
+	defer rows.Close()
+
+	counts := map[string]int{}
+
+	for rows.Next() {
+
+		var diveID string
+		var count int
+
+		if err := rows.Scan(&diveID, &count); err != nil {
+			return nil, fmt.Errorf("count dive photos: %w", err)
+		}
+
+		counts[diveID] = count
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("count dive photos: %w", err)
+	}
+
+	return counts, nil
 }
 
 // Returnining bad highlights (ascent, descent, and skipped safety stops)

@@ -260,21 +260,36 @@ func (f *fakeStore) hasDive(userID, fileKey string, index int) bool {
 }
 
 func (f *fakeStore) ListDives(ctx context.Context, userID, tripID string) ([]Dive, error) {
+
 	dives := []Dive{}
+
 	for _, fd := range f.dives {
+
 		inTrip := tripID == "" || (fd.TripID != nil && *fd.TripID == tripID)
+
 		if fd.userID == userID && !fd.deleted && inTrip {
+
 			d := fd.Dive
 			d.Samples = nil // the list doesn't include samples
 
 			// ...or highlights, just the ones worse than ok as flags, like PostgresStore.ListDives
 			d.Flags = nil
+
 			for _, h := range d.Highlights {
 				if h.Level != LevelOK {
 					d.Flags = append(d.Flags, DiveFlag{Kind: h.Kind, Level: h.Level, StartSeconds: h.StartSeconds})
 				}
 			}
+
 			d.Highlights = nil
+
+			// How many photos a dive has
+			d.PhotoCount = 0
+			for _, p := range f.pictures {
+				if p.userID == userID && p.DiveID != nil && *p.DiveID == d.ID {
+					d.PhotoCount++
+				}
+			}
 
 			dives = append(dives, d)
 		}
