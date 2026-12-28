@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, test, vi } from 'vitest'
+import type { Photo } from '../api'
+import DivePhotosPanel, { OVERVIEW_PHOTOS } from './DivePhotosPanel'
+
+const photo = (n: number): Photo => ({ id: `p${n}`, dive_id: 'd1', trip_id: null, taken_at: `2026-12-16T19:0${n}:00`, width: 2048, height: 1365 })
+const photos = (count: number) => Array.from({ length: count }, (_, i) => photo(i + 1))
+
+describe('DivePhotosPanel', () => {
+
+  test(`the first ${OVERVIEW_PHOTOS} photos, each opening full size, and a link to all of them`, async () => {
+    const onShowAll = vi.fn()
+    render(<DivePhotosPanel photos={photos(9)} readOnly={false} onShowAll={onShowAll} />)
+
+    const images = screen.getAllByRole('img')
+    expect(images).toHaveLength(OVERVIEW_PHOTOS)
+    expect(images[0]).toHaveAttribute('src', '/dive/pictures/p1/thumb')
+    expect(images[0].closest('a')).toHaveAttribute('href', '/dive/pictures/p1/full')
+    expect(images[0]).toHaveAccessibleName(/^Photo taken at .*1.* \(opens full size\)$/)
+
+    await userEvent.click(screen.getByRole('button', { name: 'All 9 photos →' }))
+    expect(onShowAll).toHaveBeenCalled()
+  })
+
+  test('none yet: just a slim prompt to add some, opening the Photos tab, and nothing for a read-only session', async () => {
+    const onShowAll = vi.fn()
+    const { container, rerender } = render(<DivePhotosPanel photos={[]} readOnly={false} onShowAll={onShowAll} />)
+    expect(screen.queryByRole('heading')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Add photos from this dive' }))
+    expect(onShowAll).toHaveBeenCalled()
+
+    rerender(<DivePhotosPanel photos={[]} readOnly onShowAll={onShowAll} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  test("read-only: the photos, but no link to the Photos tab (it's not shown to them)", () => {
+    render(<DivePhotosPanel photos={photos(2)} readOnly onShowAll={() => {}} />)
+    expect(screen.getAllByRole('img')).toHaveLength(2)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  test('nothing while they load', () => {
+    const { container } = render(<DivePhotosPanel photos={null} readOnly={false} onShowAll={() => {}} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})

@@ -4,6 +4,8 @@ import { getDive, listDives, updateDive, type Dive, type DiveChanges } from '../
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
 import DiveNav from '../components/DiveNav'
 import DiveNotes from '../components/DiveNotes'
+import DivePhotosPanel from '../components/DivePhotosPanel'
+import DivePhotosTab from '../components/DivePhotosTab'
 import DiveReflection from '../components/DiveReflection'
 import LogbookScan from '../components/LogbookScan'
 import DiveDetails from '../components/DiveDetails'
@@ -16,10 +18,12 @@ import TripPicker from '../components/TripPicker'
 import { diveEvents, diveHighlights } from '../highlights'
 import { nearbyDiveWithPosition } from '../coordinates'
 import { formatDiveWhen, formatSource, newestFirst } from '../format'
+import { useDivePhotos } from '../useDivePhotos'
 
 // The dive page's tabs
 const TABS = [
   { name: 'overview', label: 'Overview' },
+  { name: 'photos', label: 'Photos' },
   { name: 'details', label: 'Details' },
   { name: 'settings', label: 'Settings' },
 ] as const
@@ -63,6 +67,9 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
 
   // Toggle display of extra data in the dive profile chart
   const [metrics, setMetrics] = useStoredMetricsPreferences([])
+
+  // The dive's photos: a few on the Overview, all of them on the Photos tab
+  const { photos, error: photosError, reload: reloadPhotos, remove: removePhoto } = useDivePhotos(id)
 
   // Update page if dive ID changes
   useEffect(() => {
@@ -205,9 +212,16 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
               onClick={() => setSearchParams(name === 'overview' ? {} : { tab: name }, { replace: true })}
             >
               {label}
+              {/* How many photos, once there are some */}
+              {name === 'photos' && photos !== null && photos.length > 0 && <span className="tab-count">{photos.length}</span>}
             </button>
           ))}
         </div>
+      )}
+
+      {/* key: a fresh tab for each dive, so an upload's summary doesn't carry over to the next dive */}
+      {tab === 'photos' && (
+        <DivePhotosTab key={dive.id} diveId={dive.id} photos={photos} error={photosError} onUploaded={reloadPhotos} onDeleted={removePhoto} />
       )}
 
       {tab === 'settings' && <DiveSettings dive={dive} onChange={showUpdated} />}
@@ -220,6 +234,9 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
         <>
           {/* Dive stats summary block */}
           <DiveStats dive={dive} showSafetyStop />
+
+          {/* The first few photos, the rest on the Photos tab */}
+          <DivePhotosPanel photos={photos} readOnly={readOnly} onShowAll={() => setSearchParams({ tab: 'photos' }, { replace: true })} />
 
           {/* The dive chart, when there's depth data to draw (not for a dive entered by hand) */}
           {samples.length > 1 && (
@@ -237,39 +254,43 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
 
           <div className="dive-columns">
 
-            {/* Reflection, with notes under it. None for manual or scanned dives */}
+            {/* Left: where the dive was, then notes */}
             <div className="dive-column">
-              {dive.format !== 'manual' && dive.format !== 'logbook' && <DiveReflection diveId={dive.id} readOnly={readOnly} />}
-              <DiveNotes key={dive.id} notes={dive.dive_notes} readOnly={readOnly} onSave={saveNotes} />
 
-              {/* Scanned: the logbook page */}
-              {dive.format === 'logbook' && <LogbookScan key={`scan-${dive.id}`} diveId={dive.id} />}
+              {/* GPS coordinates for the dive on the map */}
+              {mapsKey && divePosition(dive) !== null && (
+                <section className="panel">
+                  <h2>Dive site</h2>
+                  <DiveSiteMap dives={[dive]} mapsKey={mapsKey} />
+                  {/* Moving or removing it is on the Details tab */}
+                  {!readOnly && (
+                    <p className="muted">
+                      <button className="link-button" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>Change or remove</button>
+                    </p>
+                  )}
+                </section>
+              )}
+
+              {/* No position yet (no GPS fix, or entered by hand): a slim prompt to add one, on the Details tab */}
+              {mapsKey && divePosition(dive) === null && !readOnly && (
+                <button type="button" className="add-prompt" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>
+                  {/* A map pin */}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+                    <circle cx="12" cy="9.5" r="2.5" />
+                  </svg>
+                  Add where this dive was
+                </button>
+              )}
+
+              <DiveNotes key={dive.id} notes={dive.dive_notes} readOnly={readOnly} onSave={saveNotes} />
             </div>
 
-            {/* GPS coordinates for the dive on the map */}
-            {mapsKey && divePosition(dive) !== null && (
-              <section className="panel">
-                <h2>Dive site</h2>
-                <DiveSiteMap dives={[dive]} mapsKey={mapsKey} />
-                {/* Moving or removing it is on the Details tab */}
-                {!readOnly && (
-                  <p className="muted">
-                    <button className="link-button" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>Change or remove</button>
-                  </p>
-                )}
-              </section>
-            )}
-
-            {/* No position yet (no GPS fix, or entered by hand): link to where it can be added */}
-            {mapsKey && divePosition(dive) === null && !readOnly && (
-              <section className="panel">
-                <h2>Dive site</h2>
-                <p className="muted">
-                  No position yet.{' '}
-                  <button className="link-button" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>Add one</button>
-                </p>
-              </section>
-            )}
+            {/* Right, with room to grow: the reflection (none for manual or scanned dives), or a scanned dive's logbook page */}
+            <div className="dive-column">
+              {dive.format !== 'manual' && dive.format !== 'logbook' && <DiveReflection diveId={dive.id} readOnly={readOnly} />}
+              {dive.format === 'logbook' && <LogbookScan key={`scan-${dive.id}`} diveId={dive.id} />}
+            </div>
           </div>
         </>
       )}
