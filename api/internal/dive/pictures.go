@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 	"uuid"
 
@@ -26,11 +27,36 @@ type Picture struct {
 	Height  *int    `json:"height"`
 }
 
+// Where a picture is: a dive, a trip, or neither (unassigned). Never both: a dive's photos are already in its trip.
+// Part of a new picture's metadata
+type PicturePlace struct {
+	DiveID *string `json:"dive_id"`
+	TripID *string `json:"trip_id"`
+}
+
+// Changes to a picture (PATCH /dive/pictures/:id). Like PATCH /dive/dives/:id: a field left out is unchanged, ""
+// clears it, and an ID sets it. Setting a dive clears the trip, and setting a trip clears the dive (never both)
+type PictureChanges struct {
+	DiveID *string `json:"dive_id"`
+	TripID *string `json:"trip_id"`
+}
+
+// The dive and trip being set, not cleared or left alone: the ones that must be the owner's
+func (changes PictureChanges) setting() PicturePlace {
+	var place PicturePlace
+	if changes.DiveID != nil && *changes.DiveID != "" {
+		place.DiveID = changes.DiveID
+	}
+	if changes.TripID != nil && *changes.TripID != "" {
+		place.TripID = changes.TripID
+	}
+	return place
+}
+
 // Metadata supplied by client for a new picture being uploaded
 type NewPicture struct {
-	DiveID  *string `json:"dive_id"`
-	TripID  *string `json:"trip_id"`
-	TakenAt *string `json:"taken_at"` // from the photo's EXIF when not sent
+	PicturePlace         // dive_id and trip_id, at the top level of the JSON
+	TakenAt      *string `json:"taken_at"` // from the photo's EXIF when not sent
 
 	ID             string `json:"-"` // made here (newPictureID), so the files are saved under it first. Required
 	OriginalSHA256 string `json:"-"` // of the uploaded file, worked out here: never taken from the client
@@ -55,8 +81,8 @@ type Drawing struct {
 	ID string `json:"id"`
 }
 
-// Which photos GET /dive/pictures lists.
-// Only set one or the other, or neither
+// Which photos GET /dive/pictures lists: a dive's, a trip's, or neither for all of them. The same fields as
+// PicturePlace (so it converts to one), but neither means all photos here, not unassigned ones
 type PictureFilter struct {
 	DiveID *string
 	TripID *string
@@ -101,14 +127,8 @@ func (h *Handler) getPictures(c *gin.Context) {
 		filter.TripID = &tripID
 	}
 
-	// Mutually exclusive: cannot ask for both a dive and a trip at the same time
-	if filter.DiveID != nil && filter.TripID != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "ask for a dive_id or a trip_id, not both"})
-		return
-	}
-
-	// The dive or trip must be the owner's
-	if !h.pictureDiveAndTripFound(c, ownerID, NewPicture{DiveID: filter.DiveID, TripID: filter.TripID}) {
+	// Not both, and the dive or trip must be the owner's
+	if !h.checkPicturePlace(c, ownerID, PicturePlace(filter)) {
 		return
 	}
 
@@ -124,8 +144,142 @@ func (h *Handler) getPictures(c *gin.Context) {
 	c.JSON(http.StatusOK, pictures)
 }
 
-// Check that the picture's dive and trip, when given, are the owner's. If not, the response is sent: 404, or 500 when the lookup fails
-func (h *Handler) pictureDiveAndTripFound(c *gin.Context, ownerID string, picture NewPicture) bool {
+// ENDPOINT: GET /dive/pictures/:id
+// One of the signed-in user's pictures: where it is, when it was taken, and its size. The files are /full and /thumb
+func (h *Handler) getPictureDetails(c *gin.Context) {
+
+	picture, err := h.diveStore.GetPicture(c.Request.Context(), auth.Owner(c), c.Param("id"))
+
+	if errors.Is(err, ErrPictureNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "picture not found"})
+		return
+	}
+
+	if err != nil {
+		log.Printf("ERROR dive get picture failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load picture"})
+		return
+	}
+
+	c.JSON(http.StatusOK, picture)
+}
+
+// ENDPOINT: GET /dive/pictures/:id/full and /dive/pictures/:id/thumb
+// One of the signed-in user's pictures, as a JPEG: the full-size copy or its thumbnail
+func (h *Handler) getPicture(c *gin.Context, thumbnail bool) {
+
+	ownerID := auth.Owner(c)
+
+	// Get DB entry for picture by its ID
+	picture, err := h.diveStore.GetPicture(c.Request.Context(), ownerID, c.Param("id"))
+
+	if errors.Is(err, ErrPictureNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "picture not found"})
+		return
+	}
+
+	if err != nil {
+		log.Printf("ERROR dive get picture failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load picture"})
+		return
+	}
+
+	key := pictureFilePrefix(ownerID) + picture.ID + ".jpg"
+	if thumbnail {
+		key = pictureFilePrefix(ownerID) + picture.ID + "_thumb.jpg"
+	}
+
+	data, err := h.fileStore.GetFile(c.Request.Context(), key)
+	if err != nil {
+		log.Printf("ERROR dive reading picture %s failed: %v", key, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read the photo"})
+		return
+	}
+
+	// A picture's files never change (each upload gets a new ID), so the browser can keep them. private: only this
+	// user's browser, never a shared cache
+	c.Header("Cache-Control", "private, max-age=31536000, immutable")
+	c.Data(http.StatusOK, "image/jpeg", data)
+}
+
+// ENDPOINT: DELETE /dive/pictures/:id
+// Deletes one of the signed-in user's pictures.
+func (h *Handler) deletePicture(c *gin.Context) {
+
+	ownerID := auth.Owner(c)
+	pictureID := c.Param("id")
+
+	// Delete from DB
+	err := h.diveStore.DeletePicture(c.Request.Context(), ownerID, pictureID)
+
+	if errors.Is(err, ErrPictureNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "picture not found"})
+		return
+	}
+
+	if err != nil {
+		log.Printf("ERROR dive delete picture failed: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not delete picture"})
+		return
+	}
+
+	// The picture is gone now. Its files are removed too; if that fails it's logged, not the user's problem
+	h.removePictureFiles(c.Request.Context(), pictureID,
+		pictureFilePrefix(ownerID)+pictureID+".jpg",
+		pictureFilePrefix(ownerID)+pictureID+"_thumb.jpg")
+
+	c.Status(http.StatusNoContent)
+}
+
+// ENDPOINT: PATCH /dive/pictures/:id
+// Changes a picture. Only the fields sent change (see PictureChanges): {"trip_id": "..."} moves it into a trip (off
+// its dive), {"dive_id": ""} takes it off its dive
+func (h *Handler) updatePicture(c *gin.Context) {
+
+	ownerID := auth.Owner(c)
+
+	var changes PictureChanges
+
+	// Reject requests with unknown fields, and bodies over 64 KB (plenty for two IDs)
+	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, maxUpdateBytes))
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&changes); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	// Not setting both, and the dive or trip being set must be the owner's own. Another user's, or an unknown ID, is
+	// not found
+	if !h.checkPicturePlace(c, ownerID, changes.setting()) {
+		return
+	}
+
+	err := h.diveStore.UpdatePicture(c.Request.Context(), ownerID, c.Param("id"), changes)
+
+	if errors.Is(err, ErrPictureNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "picture not found"})
+		return
+	}
+
+	if err != nil {
+		log.Printf("ERROR dive picture %s: moving it failed: %v", c.Param("id"), err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not update picture"})
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
+// Check a picture's place: not both a dive and a trip, and the one given is the owner's. If not, the response is sent:
+// 400 for both, 404 for another user's or an unknown one, or 500 when the lookup fails
+func (h *Handler) checkPicturePlace(c *gin.Context, ownerID string, picture PicturePlace) bool {
+
+	// A dive's photo is in the dive's trip, so a trip is only for photos not from a dive (ex. the boat)
+	if picture.DiveID != nil && picture.TripID != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "a dive_id or a trip_id, not both: a dive's photos are already in its trip"})
+		return false
+	}
 
 	ctx := c.Request.Context()
 
@@ -221,14 +375,8 @@ func (h *Handler) savePicture(c *gin.Context) {
 		}
 	}
 
-	// A dive's photo is in the dive's trip, so a trip is only for photos not from a dive (ex. the boat)
-	if newPictureMetadata.DiveID != nil && newPictureMetadata.TripID != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "send a dive_id or a trip_id, not both: a dive's photos are already in its trip"})
-		return
-	}
-
-	// The dive or trip must be the owner's own. Another user's, or an unknown ID, is not found
-	if !h.pictureDiveAndTripFound(c, ownerID, newPictureMetadata) {
+	// Not both, and the dive or trip must be the owner's own. Another user's, or an unknown ID, is not found
+	if !h.checkPicturePlace(c, ownerID, newPictureMetadata.PicturePlace) {
 		return
 	}
 
@@ -238,7 +386,7 @@ func (h *Handler) savePicture(c *gin.Context) {
 		return
 	}
 
-	// The same photo sent again (ex. a folder dropped twice) is the one already saved: 200 with its ID, nothing new.
+	// The same photo sent again (ex. a folder dropped twice) is the one already saved: 303 to it, nothing new.
 	// Checked before the slow part, re-encoding
 	sum := sha256.Sum256(data)
 	newPictureMetadata.OriginalSHA256 = hex.EncodeToString(sum[:])
@@ -295,7 +443,7 @@ func (h *Handler) savePicture(c *gin.Context) {
 		log.Printf("ERROR dive picture %s: saving the photo failed: %v", pictureID, err)
 
 		// It may be there anyway (ex. a timeout after S3 stored it), so it's removed too
-		h.removeUnsavedFiles(c.Request.Context(), pictureID, fullPictureKey)
+		h.removePictureFiles(c.Request.Context(), pictureID, fullPictureKey)
 
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the picture"})
 
@@ -308,7 +456,7 @@ func (h *Handler) savePicture(c *gin.Context) {
 
 		log.Printf("ERROR dive picture %s: saving the thumbnail failed: %v", pictureID, err)
 
-		h.removeUnsavedFiles(c.Request.Context(), pictureID, fullPictureKey, thumbPictureKey)
+		h.removePictureFiles(c.Request.Context(), pictureID, fullPictureKey, thumbPictureKey)
 
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the picture"})
 
@@ -321,7 +469,7 @@ func (h *Handler) savePicture(c *gin.Context) {
 	// Sent twice at once: the other upload saved it first, so these files aren't needed
 	if errors.Is(err, ErrPictureExists) {
 
-		h.removeUnsavedFiles(c.Request.Context(), pictureID, fullPictureKey, thumbPictureKey)
+		h.removePictureFiles(c.Request.Context(), pictureID, fullPictureKey, thumbPictureKey)
 
 		existing, err := h.diveStore.FindPictureByOriginalHash(c.Request.Context(), ownerID, newPictureMetadata.OriginalSHA256)
 		if err != nil || existing == nil {
@@ -345,26 +493,38 @@ func (h *Handler) savePicture(c *gin.Context) {
 		if err := h.diveStore.DeletePicture(ctx, ownerID, pictureID); err != nil && !errors.Is(err, ErrPictureNotFound) {
 			log.Printf("ERROR dive picture %s: removing its row failed, so its files are kept: %v", pictureID, err)
 		} else {
-			h.removeUnsavedFiles(ctx, pictureID, fullPictureKey, thumbPictureKey)
+			h.removePictureFiles(ctx, pictureID, fullPictureKey, thumbPictureKey)
 		}
 
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the picture"})
 		return
 	}
 
+	c.Header("Location", pictureLocation(c, pictureID))
 	c.JSON(http.StatusCreated, gin.H{"id": pictureID})
 }
 
-// The response for a photo that's already one of the user's pictures
-//
-//	200 with its ID, and where it is
+// The response for a photo that's already one of the user's pictures: 303 See Other, pointing at it. A browser's fetch
+// follows it, so the upload's response is that picture (GET /dive/pictures/:id), with res.redirected true
 func pictureDuplicate(c *gin.Context, existing *Picture) {
-	c.JSON(http.StatusOK, gin.H{"id": existing.ID, "dive_id": existing.DiveID, "trip_id": existing.TripID, "duplicate": true})
+	c.Header("Location", pictureLocation(c, existing.ID))
+	c.JSON(http.StatusSeeOther, gin.H{"id": existing.ID, "duplicate": true}) // for clients that don't follow it
 }
 
-// Removes the files of a picture that couldn't be saved, so none are left behind. It never got a row.
-// Carries on when the request is cancelled (ex. the browser gave up), which may be why the save failed
-func (h *Handler) removeUnsavedFiles(ctx context.Context, pictureID string, keys ...string) {
+// Where a picture is, for a Location header: this request's path (POST /dive/pictures) plus its ID. The query is kept,
+// so an admin's ?user= still says whose picture it is
+func pictureLocation(c *gin.Context, pictureID string) string {
+	location := strings.TrimSuffix(c.Request.URL.Path, "/") + "/" + pictureID
+	if query := c.Request.URL.RawQuery; query != "" {
+		location += "?" + query
+	}
+	return location
+}
+
+// Removes a picture's files: one that couldn't be saved (it never got a row), or one just deleted. Failures are
+// logged, not returned: the picture is gone either way. Carries on when the request is cancelled (ex. the browser
+// gave up), which may be why a save failed
+func (h *Handler) removePictureFiles(ctx context.Context, pictureID string, keys ...string) {
 
 	ctx = context.WithoutCancel(ctx)
 

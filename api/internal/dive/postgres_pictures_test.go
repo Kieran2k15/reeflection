@@ -18,7 +18,7 @@ func TestPostgresCreatePicture(t *testing.T) {
 
 	takenAt := "2026-12-16T19:01:12"
 	id := newPictureID()
-	if err := s.CreatePicture(ctx, owner, NewPicture{ID: id, TripID: &tripID, TakenAt: &takenAt, Width: 2048, Height: 1365}); err != nil {
+	if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{TripID: &tripID}, ID: id, TakenAt: &takenAt, Width: 2048, Height: 1365}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
 
@@ -93,15 +93,16 @@ func TestPostgresPictureDiveOrTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.CreatePicture(ctx, owner, NewPicture{ID: newPictureID(), DiveID: &diveID}); err != nil {
+	if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{DiveID: &diveID}, ID: newPictureID()}); err != nil {
 		t.Errorf("dive only: %v", err)
 	}
-	if err := s.CreatePicture(ctx, owner, NewPicture{ID: newPictureID(), DiveID: &diveID, TripID: &tripID}); err == nil {
+	if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{DiveID: &diveID, TripID: &tripID}, ID: newPictureID()}); err == nil {
 		t.Errorf("dive and trip: saved, want refused by pictures_dive_or_trip")
 	}
 }
 
-// Deleting removes the user's own picture. Another user's photo, and a built-in drawing, are left alone
+// Deleting removes the user's own picture. Another user's photo, a built-in drawing, an unknown ID and one that isn't
+// a UUID are not found, and left alone
 func TestPostgresDeletePicture(t *testing.T) {
 	ctx := context.Background()
 	s := testPostgres(t)
@@ -116,9 +117,12 @@ func TestPostgresDeletePicture(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, id := range []string{mine, theirs, testPostgresMantaID} {
-		if err := s.DeletePicture(ctx, owner, id); err != nil {
-			t.Fatalf("delete %s: %v", id, err)
+	if err := s.DeletePicture(ctx, owner, mine); err != nil {
+		t.Fatalf("delete mine: %v", err)
+	}
+	for _, id := range []string{theirs, testPostgresMantaID, newPictureID(), "not-a-uuid", mine} {
+		if err := s.DeletePicture(ctx, owner, id); !errors.Is(err, ErrPictureNotFound) {
+			t.Errorf("delete %s: got %v, want ErrPictureNotFound", id, err)
 		}
 	}
 
@@ -183,11 +187,11 @@ func TestPostgresPicturesByDiveAndTrip(t *testing.T) {
 	setTrip(manta, &trip)
 	later := newDive(20) // not in it, yet
 
-	mantaSecond := newPicture(owner, NewPicture{DiveID: &manta, TakenAt: at("11:02:00")})
-	mantaFirst := newPicture(owner, NewPicture{DiveID: &manta, TakenAt: at("10:58:00")})
-	jetty := newPicture(owner, NewPicture{TripID: &trip}) // the trip's own, no time
-	laterPhoto := newPicture(owner, NewPicture{DiveID: &later, TakenAt: at("09:00:00")})
-	newPicture(other, NewPicture{TripID: &trip}) // not the owner's
+	mantaSecond := newPicture(owner, NewPicture{PicturePlace: PicturePlace{DiveID: &manta}, TakenAt: at("11:02:00")})
+	mantaFirst := newPicture(owner, NewPicture{PicturePlace: PicturePlace{DiveID: &manta}, TakenAt: at("10:58:00")})
+	jetty := newPicture(owner, NewPicture{PicturePlace: PicturePlace{TripID: &trip}}) // the trip's own, no time
+	laterPhoto := newPicture(owner, NewPicture{PicturePlace: PicturePlace{DiveID: &later}, TakenAt: at("09:00:00")})
+	newPicture(other, NewPicture{PicturePlace: PicturePlace{TripID: &trip}}) // not the owner's
 
 	if got, want := ids(PictureFilter{DiveID: &manta}), []string{mantaFirst, mantaSecond}; !slices.Equal(got, want) {
 		t.Errorf("dive: got %v, want %v (in the order taken)", got, want)
@@ -357,7 +361,7 @@ func TestPostgresFindPictureByOriginalHash(t *testing.T) {
 	hash := "a1b2c3" + owner
 
 	id := newPictureID()
-	if err := s.CreatePicture(ctx, owner, NewPicture{ID: id, TripID: &tripID, TakenAt: &takenAt, OriginalSHA256: hash}); err != nil {
+	if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{TripID: &tripID}, ID: id, TakenAt: &takenAt, OriginalSHA256: hash}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -383,7 +387,7 @@ func TestPostgresPictureOnDeletedDive(t *testing.T) {
 		t.Fatal(err)
 	}
 	pictureID := newPictureID()
-	if err := s.CreatePicture(ctx, owner, NewPicture{ID: pictureID, DiveID: &diveID, OriginalSHA256: hash}); err != nil {
+	if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{DiveID: &diveID}, ID: pictureID, OriginalSHA256: hash}); err != nil {
 		t.Fatal(err)
 	}
 	setDeleted := func(deleted bool) {
@@ -417,5 +421,125 @@ func TestPostgresPictureOnDeletedDive(t *testing.T) {
 	setDeleted(false)
 	if listed, found := shownOn(); derefString(listed) != diveID || derefString(found) != diveID {
 		t.Errorf("dive back: on %v and %v, want the dive %s", derefString(listed), derefString(found), diveID)
+	}
+}
+
+// One of the user's pictures, with where it is, when it was taken and its size. Another user's, an unknown ID, or one
+// that isn't a UUID is not found. A deleted dive shows as no dive, like GetPictures
+func TestPostgresGetPicture(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+	other := testPostgresUser(t, s)
+	tripID := testPostgresTrip(t, s, owner, "Similan Islands")
+	diveID, err := s.CreateDive(ctx, owner, Dive{Format: FormatManual, DiveDate: testDate(2026, 12, 16), DurationSeconds: 3600, MaxDepthM: 18}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	taken := "2026-12-16T19:01:12"
+	inTrip, onDive := newPictureID(), newPictureID()
+	if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{TripID: &tripID}, ID: inTrip, TakenAt: &taken, Width: 2048, Height: 1365}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{DiveID: &diveID}, ID: onDive}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.GetPicture(ctx, owner, inTrip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != inTrip || got.DiveID != nil || derefString(got.TripID) != tripID || derefString(got.TakenAt) != taken ||
+		got.Width == nil || *got.Width != 2048 || got.Height == nil || *got.Height != 1365 {
+		t.Errorf("got %+v, want %s in trip %s, taken %s, 2048x1365", got, inTrip, tripID, taken)
+	}
+
+	// No time or size is null, not zero
+	got, err = s.GetPicture(ctx, owner, onDive)
+	if err != nil || derefString(got.DiveID) != diveID || got.TakenAt != nil {
+		t.Errorf("on the dive: got %+v, %v; want dive %s, no time", got, err, diveID)
+	}
+
+	if _, err := s.pool.Exec(ctx, `UPDATE dives SET deleted_at = now() WHERE id = $1`, diveID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.GetPicture(ctx, owner, onDive); err != nil || got.DiveID != nil {
+		t.Errorf("dive deleted: got dive %v, %v; want none", derefString(got.DiveID), err)
+	}
+
+	for name, try := range map[string]struct{ userID, id string }{
+		"another user's": {other, inTrip},
+		"unknown":        {owner, newPictureID()},
+		"not a UUID":     {owner, "not-a-uuid"},
+	} {
+		if _, err := s.GetPicture(ctx, try.userID, try.id); !errors.Is(err, ErrPictureNotFound) {
+			t.Errorf("%s: got %v, want ErrPictureNotFound", name, err)
+		}
+	}
+}
+
+// Changing sets only what's given: an ID sets the dive or trip and clears the other, "" clears it, nil leaves it.
+// Setting both is refused. Another user's, an unknown or a non-UUID ID is not found
+func TestPostgresUpdatePicture(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+	other := testPostgresUser(t, s)
+	tripID := testPostgresTrip(t, s, owner, "Raja Ampat")
+	diveID, err := s.CreateDive(ctx, owner, Dive{Format: FormatManual, DiveDate: testDate(2026, 12, 16), DurationSeconds: 3600, MaxDepthM: 18}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := newPictureID()
+	if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{DiveID: &diveID}, ID: id}); err != nil {
+		t.Fatal(err)
+	}
+
+	where := func() (dive, trip any) {
+		p, err := s.GetPicture(ctx, owner, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return derefString(p.DiveID), derefString(p.TripID)
+	}
+
+	clear := ""
+	steps := []struct {
+		name       string
+		changes    PictureChanges
+		dive, trip any
+	}{
+		{"dive to trip", PictureChanges{TripID: &tripID}, "none", tripID},
+		{"trip to dive", PictureChanges{DiveID: &diveID}, diveID, "none"},
+		{"nothing", PictureChanges{}, diveID, "none"},
+		{"off the dive", PictureChanges{DiveID: &clear}, "none", "none"},
+		{"into the trip", PictureChanges{TripID: &tripID}, "none", tripID},
+		{"out of the trip", PictureChanges{TripID: &clear}, "none", "none"},
+	}
+	for _, step := range steps {
+		if err := s.UpdatePicture(ctx, owner, id, step.changes); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if dive, trip := where(); dive != step.dive || trip != step.trip {
+			t.Errorf("%s: on dive %v, trip %v; want %v, %v", step.name, dive, trip, step.dive, step.trip)
+		}
+	}
+
+	if err := s.UpdatePicture(ctx, owner, id, PictureChanges{DiveID: &diveID, TripID: &tripID}); err == nil || errors.Is(err, ErrPictureNotFound) {
+		t.Errorf("both: got %v, want refused", err)
+	}
+
+	for name, try := range map[string]struct{ userID, id string }{
+		"another user's": {other, id},
+		"unknown":        {owner, newPictureID()},
+		"not a UUID":     {owner, "not-a-uuid"},
+	} {
+		if err := s.UpdatePicture(ctx, try.userID, try.id, PictureChanges{TripID: &tripID}); !errors.Is(err, ErrPictureNotFound) {
+			t.Errorf("%s: got %v, want ErrPictureNotFound", name, err)
+		}
+	}
+	if dive, trip := where(); dive != "none" || trip != "none" {
+		t.Errorf("after the refused changes: on dive %v, trip %v; want unassigned still", dive, trip)
 	}
 }

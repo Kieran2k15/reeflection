@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // The built-in drawings: the pictures with no owner, in the order schema.sql adds them
@@ -170,13 +171,25 @@ func (s *PostgresStore) CreatePicture(ctx context.Context, userID string, pictur
 	return nil
 }
 
-// Deletes one of the user's own pictures (its row; its files are the caller's). Another user's, or a built-in drawing, is left alone
+// Deletes one of the user's own pictures (its row; its files are the caller's). Another user's, or a built-in drawing,
+// is left alone: ErrPictureNotFound, as for an unknown ID
 func (s *PostgresStore) DeletePicture(ctx context.Context, userID, pictureID string) error {
 
 	query := `DELETE FROM pictures WHERE id = $1 AND user_id = $2`
 
-	if _, err := s.pool.Exec(ctx, query, pictureID, userID); err != nil {
+	tag, err := s.pool.Exec(ctx, query, pictureID, userID)
+
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+		return ErrPictureNotFound
+	}
+
+	if err != nil {
 		return fmt.Errorf("delete picture: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrPictureNotFound
 	}
 
 	return nil
@@ -193,4 +206,82 @@ func (s *PostgresStore) canUsePicture(ctx context.Context, userID, pictureID str
 	}
 
 	return usable, nil
+}
+
+// Changes one of the user's pictures (see PictureChanges: left out is unchanged, "" clears, setting a dive clears the
+// trip and the other way around). ErrPictureNotFound if the user has no picture with that ID
+func (s *PostgresStore) UpdatePicture(ctx context.Context, userID, pictureID string, changes PictureChanges) error {
+
+	set := changes.setting()
+	if set.DiveID != nil && set.TripID != nil {
+		return errors.New("update picture: a dive or a trip, not both")
+	}
+
+	// Each column: whether it changes, and to what (nil clears it)
+	changeDive, changeTrip := changes.DiveID != nil || set.TripID != nil, changes.TripID != nil || set.DiveID != nil
+
+	query := `UPDATE pictures SET dive_id = CASE WHEN $3 THEN $4::uuid ELSE dive_id END,
+	                              trip_id = CASE WHEN $5 THEN $6::uuid ELSE trip_id END
+	          WHERE id = $1 AND user_id = $2`
+
+	tag, err := s.pool.Exec(ctx, query, pictureID, userID, changeDive, set.DiveID, changeTrip, set.TripID)
+
+	// The ID isn't even a valid UUID (Postgres error 22P02): no such picture
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+		return ErrPictureNotFound
+	}
+
+	if err != nil {
+		return fmt.Errorf("update picture: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrPictureNotFound
+	}
+
+	return nil
+}
+
+func (s *PostgresStore) GetPicture(ctx context.Context, userID string, pictureID string) (Picture, error) {
+
+	// Like GetPictures, a deleted dive shows as no dive
+	query := `SELECT p.id, p.trip_id, d.id, p.taken_at, p.width, p.height
+	          FROM pictures p
+	          LEFT JOIN dives d ON d.id = p.dive_id AND d.deleted_at IS NULL
+	          WHERE p.id = $1 AND p.user_id = $2`
+
+	var p Picture
+	var takenAt *time.Time
+
+	err := s.pool.QueryRow(ctx, query, pictureID, userID).Scan(
+		&p.ID,
+		&p.TripID,
+		&p.DiveID,
+		&takenAt,
+		&p.Width,
+		&p.Height,
+	)
+
+	if err != nil {
+
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Picture{}, ErrPictureNotFound
+		}
+
+		// The ID isn't even a valid UUID (Postgres error 22P02): no such picture
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "22P02" {
+			return Picture{}, ErrPictureNotFound
+		}
+
+		return Picture{}, fmt.Errorf("get picture: %w", err)
+	}
+
+	if takenAt != nil {
+		formatted := takenAt.Format(takenAtLayout)
+		p.TakenAt = &formatted
+	}
+
+	return p, nil
 }
