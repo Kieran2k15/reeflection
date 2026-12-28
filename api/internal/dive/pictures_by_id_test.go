@@ -234,3 +234,21 @@ func TestPictureLocation(t *testing.T) {
 		}
 	}
 }
+
+// The dives list says how many photos each dive has, and leaves it out for a dive with none
+func TestListDivesPhotoCount(t *testing.T) {
+	store, r := testServer(true)
+	store.dives = append(store.dives,
+		fakeDive{userID: testUser.RktubeID, Dive: Dive{ID: "dive-1"}},
+		fakeDive{userID: testUser.RktubeID, Dive: Dive{ID: "dive-2"}})
+	dive1 := "dive-1"
+	testAddPicture(store, testUser.RktubeID, "pic-1", PicturePlace{DiveID: &dive1})
+	testAddPicture(store, testUser.RktubeID, "pic-2", PicturePlace{DiveID: &dive1})
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/dive/dives", nil))
+	body := w.Body.String()
+	if w.Code != http.StatusOK || strings.Count(body, `"photo_count":2`) != 1 || strings.Count(body, `"photo_count"`) != 1 {
+		t.Errorf("got %d %s, want photo_count 2 on dive-1 only", w.Code, body)
+	}
+}

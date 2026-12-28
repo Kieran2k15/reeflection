@@ -40,6 +40,7 @@ type Dive struct {
 	Highlights             []DiveHighlight `json:"highlights,omitempty"`
 	Events                 []DiveEvent     `json:"events,omitempty"`
 	Flags                  []DiveFlag      `json:"flags,omitempty"`
+	PhotoCount             int             `json:"photo_count,omitempty"` // how many photos it has, in the dives list (ListDives) only
 }
 
 // Converts UTC time to local time by applying the timezone offset

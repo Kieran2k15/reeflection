@@ -543,3 +543,61 @@ func TestPostgresUpdatePicture(t *testing.T) {
 		t.Errorf("after the refused changes: on dive %v, trip %v; want unassigned still", dive, trip)
 	}
 }
+
+// The dives list says how many photos each dive has: only its own photos, none for a dive without any
+func TestPostgresListDivesPhotoCount(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+	other := testPostgresUser(t, s)
+	tripID := testPostgresTrip(t, s, owner, "Similan Islands")
+
+	newDive := func(day int) string {
+		id, err := s.CreateDive(ctx, owner, Dive{Format: FormatManual, DiveDate: testDate(2026, 12, day), DurationSeconds: 3600, MaxDepthM: 18}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	withPhotos, without := newDive(16), newDive(17)
+
+	for range 3 {
+		if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{DiveID: &withPhotos}, ID: newPictureID()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Not on a dive, so not counted
+	if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: PicturePlace{TripID: &tripID}, ID: newPictureID()}); err != nil {
+		t.Fatal(err)
+	}
+	// Another user's photo, even claiming the owner's dive (the handler never allows it), isn't counted for the owner
+	if err := s.CreatePicture(ctx, other, NewPicture{PicturePlace: PicturePlace{DiveID: &withPhotos}, ID: newPictureID()}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.ListDives(ctx, owner, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, d := range list {
+		counts[d.ID] = d.PhotoCount
+	}
+	if counts[withPhotos] != 3 || counts[without] != 0 {
+		t.Errorf("got %d and %d photos, want 3 and 0", counts[withPhotos], counts[without])
+	}
+
+	// A trip's list counts its dives' photos too
+	if _, err := s.pool.Exec(ctx, `UPDATE dives SET trip_id = $1 WHERE id = $2`, tripID, withPhotos); err != nil {
+		t.Fatal(err)
+	}
+	inTrip, err := s.ListDives(ctx, owner, tripID)
+	if err != nil || len(inTrip) != 1 || inTrip[0].PhotoCount != 3 {
+		t.Errorf("trip's list: got %+v, %v; want the dive with 3 photos", inTrip, err)
+	}
+
+	// And an empty list is still a list, not null
+	if empty, err := s.ListDives(ctx, owner, newPictureID()); err != nil || empty == nil || len(empty) != 0 {
+		t.Errorf("unknown trip: got %v, %v; want []", empty, err)
+	}
+}

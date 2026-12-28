@@ -171,18 +171,68 @@ func (s *PostgresStore) ListDives(ctx context.Context, userID, tripID string) ([
 		return nil, err
 	}
 
+	// No dives: nothing to attach flags or photo counts to
+	if len(dives) == 0 {
+		return dives, nil
+	}
+
 	// Get a list of flags from the dives, just the trip's when it's one trip's list
 	flags, err := s.listDiveFlags(ctx, userID, trip)
 	if err != nil {
 		return nil, err
 	}
 
-	// Attach dive flags to each dive, if they exist
+	// How many photos each dive has, also just the trip's dives when it's one trip's list
+	photoCounts, err := s.countDivePhotos(ctx, userID, trip)
+	if err != nil {
+		return nil, err
+	}
+
+	// Attach dive flags and photo counts to each dive, if they exist
 	for i := range dives {
 		dives[i].Flags = flags[dives[i].ID]
+		dives[i].PhotoCount = photoCounts[dives[i].ID]
 	}
 
 	return dives, nil
+}
+
+// How many photos each of the user's dives has, by dive ID. Dives with none aren't in it.
+// trip: just that trip's dives, or NULL (not Valid) for every dive, as in ListDives, so only the dives listed are counted
+func (s *PostgresStore) countDivePhotos(ctx context.Context, userID string, trip pgtype.UUID) (map[string]int, error) {
+
+	query := `SELECT p.dive_id, count(*)
+	          FROM pictures p JOIN dives d ON d.id = p.dive_id
+	          WHERE p.user_id = $1 AND d.user_id = $1 AND d.deleted_at IS NULL AND ($2::uuid IS NULL OR d.trip_id = $2)
+	          GROUP BY p.dive_id`
+
+	rows, err := s.pool.Query(ctx, query, userID, trip)
+
+	if err != nil {
+		return nil, fmt.Errorf("count dive photos: %w", err)
+	}
+
+	defer rows.Close()
+
+	counts := map[string]int{}
+
+	for rows.Next() {
+
+		var diveID string
+		var count int
+
+		if err := rows.Scan(&diveID, &count); err != nil {
+			return nil, fmt.Errorf("count dive photos: %w", err)
+		}
+
+		counts[diveID] = count
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("count dive photos: %w", err)
+	}
+
+	return counts, nil
 }
 
 // Returnining bad highlights (ascent, descent, and skipped safety stops)
