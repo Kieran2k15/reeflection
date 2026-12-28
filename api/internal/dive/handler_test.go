@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,13 +22,17 @@ var testUser = auth.User{RktubeID: "user-123", Email: "diver@example.com", Name:
 
 // fakeStore stands in for both S3 (files) and Postgres (dives)
 type fakeStore struct {
-	saved map[string][]byte // files, by key
-	dives []fakeDive        // dives, in the order they were saved
+	saved      map[string][]byte     // files, by key
+	failSaving func(key string) bool // keys SaveFile fails on, like an S3 error (pictures_test.go)
+	dives      []fakeDive            // dives, in the order they were saved
 
 	reflections map[string]Reflection // AI reflections, by dive ID (reflection_test.go)
 
 	trips    []fakeTrip
 	pictures []fakePicture
+
+	createPictureErr    error                                  // CreatePicture fails with this, like a database error
+	beforeCreatePicture func(f *fakeStore, picture NewPicture) // runs first, ex. as another upload of the same photo
 
 	scanner *fakeScanner // reads logbook photos (scan_test.go). nil like a server without an API key
 }
@@ -38,21 +44,89 @@ type fakeTrip struct {
 
 // A picture a trip can have as its cover. userID is empty for the built-in drawings
 type fakePicture struct {
-	userID string
+	userID         string
+	originalSHA256 string // of the uploaded file, for spotting it sent again
 	Picture
 }
 
-// The built-in drawings first, then the user's own, like PostgresStore.GetPictures
-func (f *fakeStore) GetPictures(ctx context.Context, userID string) ([]Picture, error) {
+// Like PostgresStore.GetDrawings: the pictures with no owner
+func (f *fakeStore) GetDrawings(ctx context.Context) ([]Drawing, error) {
+	drawings := []Drawing{}
+	for _, fp := range f.pictures {
+		if fp.userID == "" {
+			drawings = append(drawings, Drawing{ID: fp.ID})
+		}
+	}
+	return drawings, nil
+}
+
+// Like PostgresStore.GetPictures: a dive's photos, a trip's (its own and its dives'), or all the user's. Not in order
+func (f *fakeStore) GetPictures(ctx context.Context, userID string, filter PictureFilter) ([]Picture, error) {
+
+	// The trip of each of the user's dives still showing
+	diveTrips := map[string]*string{}
+	for _, fd := range f.dives {
+		if fd.userID == userID && !fd.deleted {
+			diveTrips[fd.ID] = fd.TripID
+		}
+	}
+
 	pictures := []Picture{}
-	for _, builtIn := range []bool{true, false} {
-		for _, fp := range f.pictures {
-			if (fp.userID == "") == builtIn && (fp.userID == "" || fp.userID == userID) {
-				pictures = append(pictures, fp.Picture)
-			}
+	for _, fp := range f.pictures {
+		var wanted bool
+		switch {
+		case filter.DiveID != nil:
+			wanted = fp.userID == userID && fp.DiveID != nil && *fp.DiveID == *filter.DiveID
+		case filter.TripID != nil:
+			ownTrip := fp.TripID != nil && *fp.TripID == *filter.TripID
+			diveTrip := fp.DiveID != nil && diveTrips[*fp.DiveID] != nil && *diveTrips[*fp.DiveID] == *filter.TripID
+			wanted = fp.userID == userID && (ownTrip || diveTrip)
+		default:
+			wanted = fp.userID == userID
+		}
+		if wanted {
+			pictures = append(pictures, fp.Picture)
 		}
 	}
 	return pictures, nil
+}
+
+// Like PostgresStore.DeletePicture: one of the user's own pictures
+func (f *fakeStore) DeletePicture(ctx context.Context, userID, pictureID string) error {
+	f.pictures = slices.DeleteFunc(f.pictures, func(fp fakePicture) bool { return fp.userID == userID && fp.ID == pictureID })
+	return nil
+}
+
+// Like PostgresStore.FindPictureByOriginalHash
+func (f *fakeStore) FindPictureByOriginalHash(ctx context.Context, userID, originalSHA256 string) (*Picture, error) {
+	for _, fp := range f.pictures {
+		if fp.userID == userID && originalSHA256 != "" && fp.originalSHA256 == originalSHA256 {
+			picture := fp.Picture
+			return &picture, nil
+		}
+	}
+	return nil, nil
+}
+
+// Like PostgresStore.CreatePicture: a new uploaded picture for the user, under the ID it's given. The same photo again
+// saves nothing and gives ErrPictureExists
+func (f *fakeStore) CreatePicture(ctx context.Context, userID string, picture NewPicture) error {
+	if f.beforeCreatePicture != nil {
+		f.beforeCreatePicture(f, picture)
+	}
+	if f.createPictureErr != nil {
+		return f.createPictureErr
+	}
+	if existing, _ := f.FindPictureByOriginalHash(ctx, userID, picture.OriginalSHA256); existing != nil {
+		return ErrPictureExists
+	}
+	if picture.ID == "" {
+		return errors.New("save picture: no ID")
+	}
+	width, height := picture.Width, picture.Height
+	f.pictures = append(f.pictures, fakePicture{userID: userID, originalSHA256: picture.OriginalSHA256,
+		Picture: Picture{ID: picture.ID, DiveID: picture.DiveID, TripID: picture.TripID, TakenAt: picture.TakenAt, Width: &width, Height: &height}})
+	return nil
 }
 
 type fakeDive struct {
@@ -80,6 +154,10 @@ func (fd *fakeDive) showLocation() {
 }
 
 func (f *fakeStore) SaveFile(ctx context.Context, key string, body []byte, contentType string) error {
+
+	if f.failSaving != nil && f.failSaving(key) {
+		return errors.New("S3 is down")
+	}
 
 	// Refuse to overwrite an existing key
 	if _, exists := f.saved[key]; exists {
@@ -238,6 +316,16 @@ func (f *fakeStore) GetTrip(ctx context.Context, userID, tripID string) (Trip, e
 		}
 	}
 	return Trip{}, ErrTripNotFound
+}
+
+// Like PostgresStore.DiveExists: one of the user's dives, still showing
+func (f *fakeStore) DiveExists(ctx context.Context, userID, diveID string) (bool, error) {
+	return slices.ContainsFunc(f.dives, func(fd fakeDive) bool { return fd.userID == userID && fd.ID == diveID && !fd.deleted }), nil
+}
+
+// Like PostgresStore.TripExists: one of the user's trips
+func (f *fakeStore) TripExists(ctx context.Context, userID, tripID string) (bool, error) {
+	return slices.ContainsFunc(f.trips, func(ft fakeTrip) bool { return ft.userID == userID && ft.ID == tripID }), nil
 }
 
 func (f *fakeStore) GetDive(ctx context.Context, userID, diveID string) (Dive, error) {

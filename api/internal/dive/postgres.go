@@ -20,6 +20,9 @@ var ErrNoFile = errors.New("dive has no file")
 // Returned by DiveStore.CreateDive when that dive from a logbook page is already saved
 var ErrDiveExists = errors.New("dive already saved")
 
+// The same photo (by its uploaded file's SHA-256) is already one of the user's pictures. CreatePicture returns this
+var ErrPictureExists = errors.New("picture already uploaded")
+
 // Returned by DiveStore.GetTrip when the user has no trip with that ID
 var ErrTripNotFound = errors.New("trip not found")
 

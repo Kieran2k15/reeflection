@@ -136,19 +136,19 @@ func testPictures(store *fakeStore) {
 	}
 }
 
-// The pictures to pick from are the built-in drawings, not other users' photos
-func TestGetPictures(t *testing.T) {
+// The covers to pick from are the built-in drawings, not anyone's photos
+func TestGetDrawings(t *testing.T) {
 	store, r := testServer(true)
 	testPictures(store)
 
-	var pictures []Picture
-	if code := testGet(t, r, "/dive/pictures", &pictures); code != http.StatusOK {
+	var drawings []Drawing
+	if code := testGet(t, r, "/dive/drawings", &drawings); code != http.StatusOK {
 		t.Fatalf("got %d, want 200", code)
 	}
 
 	var ids []string
-	for _, picture := range pictures {
-		ids = append(ids, picture.ID)
+	for _, drawing := range drawings {
+		ids = append(ids, drawing.ID)
 	}
 	if strings.Join(ids, ",") != testMantaID+","+testCrabID {
 		t.Errorf("got %v, want manta and crab", ids)

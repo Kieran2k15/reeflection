@@ -76,8 +76,8 @@ func testPostgresPicture(t *testing.T, s *PostgresStore, userID string) string {
 // A built-in drawing from schema.sql (the manta)
 const testPostgresMantaID = "da26e91d-7be0-f7bb-b7c1-f06f8f5acd24"
 
-// The built-in drawings come first, then the user's own photos. Other users' photos aren't listed
-func TestPostgresPictures(t *testing.T) {
+// The built-in drawings: the cover picker's list. No one's photos, the user's own included
+func TestPostgresDrawings(t *testing.T) {
 	ctx := context.Background()
 	s := testPostgres(t)
 	owner := testPostgresUser(t, s)
@@ -86,25 +86,22 @@ func TestPostgresPictures(t *testing.T) {
 	mine := testPostgresPicture(t, s, owner)
 	theirs := testPostgresPicture(t, s, other)
 
-	pictures, err := s.GetPictures(ctx, owner)
-	if err != nil || len(pictures) < 2 {
-		t.Fatalf("got %d pictures, %v", len(pictures), err)
+	drawings, err := s.GetDrawings(ctx)
+	if err != nil || len(drawings) < 2 {
+		t.Fatalf("got %d drawings, %v", len(drawings), err)
 	}
 
 	var ids []string
-	for _, picture := range pictures {
-		ids = append(ids, picture.ID)
+	for _, drawing := range drawings {
+		ids = append(ids, drawing.ID)
 	}
 
-	// The drawings, ex. the manta, then the owner's photo last, and not the other user's
+	// The drawings, ex. the manta, and no photos
 	if !slices.Contains(ids, testPostgresMantaID) {
 		t.Errorf("got %v, want the drawings, ex. the manta", ids)
 	}
-	if ids[len(ids)-1] != mine {
-		t.Errorf("last: got %s, want the owner's photo %s", ids[len(ids)-1], mine)
-	}
-	if slices.Contains(ids, theirs) {
-		t.Errorf("listed the other user's photo")
+	if slices.Contains(ids, mine) || slices.Contains(ids, theirs) {
+		t.Errorf("listed a photo with the drawings")
 	}
 }
 
