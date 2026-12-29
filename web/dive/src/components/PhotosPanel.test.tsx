@@ -49,6 +49,13 @@ describe('PhotosPanel', () => {
     expect(screen.getByRole('img')).toHaveAccessibleName(/^Photo taken at Dec 16, .*\(opens full size\)$/)
   })
 
+  // A trip's panel has a heading, with the link to all of them beside it
+  test('with a heading, the link to all of them is beside it', () => {
+    render(<PhotosPanel heading="Photos" addLabel="Add photos from this trip" photos={photos(5)} readOnly={false} onShowAll={() => {}} />)
+    const heading = screen.getByRole('heading', { name: 'Photos' })
+    expect(heading.parentElement).toContainElement(screen.getByRole('button', { name: 'All 5 photos →' }))
+  })
+
   test('nothing while they load', () => {
     const { container } = render(<PhotosPanel addLabel="Add photos from this dive" photos={null} readOnly={false} onShowAll={() => {}} />)
     expect(container).toBeEmptyDOMElement()
