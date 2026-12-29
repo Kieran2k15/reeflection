@@ -134,6 +134,44 @@ describe('useDiveList', () => {
     expect(listDives).toHaveBeenCalledTimes(2)
   })
 
+  test('a failed first load sets the error', async () => {
+    vi.mocked(listDives).mockRejectedValueOnce(new Error('server down'))
+    const { result } = renderHook(() => useDiveList())
+    await waitFor(() => expect(result.current.error).toBe('server down'))
+    expect(result.current.dives).toBeNull()
+  })
+
+  test('a checkbox checks a dive, and again unchecks it', async () => {
+    vi.mocked(listDives).mockResolvedValueOnce([makeDive({ id: 'd1' }), makeDive({ id: 'd2' })])
+    const { result } = renderHook(() => useDiveList())
+    await waitFor(() => expect(result.current.dives).toHaveLength(2))
+
+    act(() => result.current.toggleOne('d1'))
+    act(() => result.current.toggleOne('d2'))
+    act(() => result.current.toggleOne('d1'))
+    expect(result.current.selected).toEqual(new Set(['d2']))
+  })
+
+  test('select all checks every dive, or unchecks them all when they all are', async () => {
+    vi.mocked(listDives).mockResolvedValueOnce([makeDive({ id: 'd1' }), makeDive({ id: 'd2' })])
+    const { result } = renderHook(() => useDiveList())
+    await waitFor(() => expect(result.current.dives).toHaveLength(2))
+
+    act(() => result.current.toggleOne('d1'))
+    act(() => result.current.toggleAll())
+    expect(result.current.selected).toEqual(new Set(['d1', 'd2']))
+
+    act(() => result.current.toggleAll())
+    expect(result.current.selected.size).toBe(0)
+  })
+
+  test('select all does nothing while loading', () => {
+    vi.mocked(listDives).mockReturnValue(new Promise(() => {}))
+    const { result } = renderHook(() => useDiveList())
+    act(() => result.current.toggleAll())
+    expect(result.current.selected.size).toBe(0)
+  })
+
   test("a trip's list asks for that trip's dives", async () => {
     vi.mocked(listDives).mockResolvedValue([])
     renderHook(() => useDiveList('t-sipadan'))

@@ -31,6 +31,14 @@ export default defineConfig({
   // Tests (npm test). Component tests pick jsdom themselves, with // @vitest-environment jsdom at the top
   test: {
     setupFiles: ['./src/test/setup.ts'],
+
+    // npm run coverage: what the tests reach, file by file (coverage/index.html for the details). Not enforced
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx', 'src/vite-env.d.ts'],
+      reporter: ['text-summary', 'text', 'html'],
+    },
   },
 
   server: {
