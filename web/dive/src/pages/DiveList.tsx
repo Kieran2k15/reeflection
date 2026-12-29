@@ -49,7 +49,7 @@ export default function DiveList({ mapsKey, readOnly = false }: { mapsKey: strin
     return (
       <div className="empty">
         <p>No dives yet</p>
-        {!readOnly && <Link className="button" to="/add">Add dives</Link>}
+        {!readOnly && <Link className="button" to="/add">Upload dives</Link>}
       </div>
     )
   }

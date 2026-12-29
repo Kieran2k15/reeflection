@@ -3,13 +3,16 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { batchUpdateDives, deleteTrip, getTrip, getTrips, listDives, renameTrip } from '../api'
+import { batchUpdateDives, deletePhoto, deleteTrip, getPhotos, getTrip, getTrips, listDives, renameTrip } from '../api'
 import { makeDive, makeTrip } from '../test/fixtures'
 import TripPage from './TripPage'
 
 vi.mock('../api', () => ({
   batchUpdateDives: vi.fn().mockResolvedValue(1),
   deleteTrip: vi.fn().mockResolvedValue(undefined),
+  deletePhoto: vi.fn(),
+  getPhotos: vi.fn().mockResolvedValue([]),
+  photoURL: (id: string, size: string) => `/dive/pictures/${id}/${size}`,
   getTrip: vi.fn(),
   getTrips: vi.fn().mockResolvedValue([]),
   listDives: vi.fn(),
@@ -17,16 +20,17 @@ vi.mock('../api', () => ({
 }))
 
 beforeEach(() => {
+  vi.mocked(getPhotos).mockReset().mockResolvedValue([])
   vi.mocked(getTrip).mockReset()
   vi.mocked(listDives).mockReset().mockResolvedValue([])
 })
 
-// The trip page at /trips/<id>, as the router shows it
-function renderTripPage(id: string): void {
+// The trip page at /trips/<id> (with ?tab=… after it, if given), as the router shows it
+function renderTripPage(id: string, { query = '', readOnly = false }: { query?: string, readOnly?: boolean } = {}): void {
   render(
-    <MemoryRouter initialEntries={[`/trips/${id}`]}>
+    <MemoryRouter initialEntries={[`/trips/${id}${query}`]}>
       <Routes>
-        <Route path="/trips/:id" element={<TripPage mapsKey="" readOnly={false} />} />
+        <Route path="/trips/:id" element={<TripPage mapsKey="" readOnly={readOnly} />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -95,19 +99,27 @@ describe('Trip page', () => {
   })
 
   // Delete trip is in the gear's menu, and asks first
-  test('the gear deletes the trip, after confirming', async () => {
+  test('the Settings tab deletes the trip, after confirming, then goes back to the trips', async () => {
     vi.mocked(getTrip).mockResolvedValue(makeTrip({ id: 't-sipadan', name: 'Sipadan', dive_count: 0 }))
-    renderTripPage('t-sipadan')
+    render(
+      <MemoryRouter initialEntries={['/trips/t-sipadan']}>
+        <Routes>
+          <Route path="/trips/:id" element={<TripPage mapsKey="" readOnly={false} />} />
+          <Route path="/trips" element={<p>All trips</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
     await screen.findByRole('heading', { name: 'Sipadan' })
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Trip settings' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete trip' }))
-    expect(screen.queryByRole('menuitem', { name: 'Delete trip' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Delete trip' }))
+    expect(screen.getByRole('heading', { name: 'Delete Sipadan?' })).toBeInTheDocument()
     expect(deleteTrip).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     expect(deleteTrip).toHaveBeenCalledWith('t-sipadan')
+    expect(await screen.findByText('All trips')).toBeInTheDocument()
   })
 
   // One change to the checked dives at a time: a slower Remove could undo a move of the same dives
@@ -126,7 +138,7 @@ describe('Trip page', () => {
     expect(screen.getByRole('button', { name: 'Remove 1 from trip' })).toBeDisabled()
   })
 
-  // The gear's dialog names the trip, so it has to follow a rename
+  // The delete dialog names the trip, so it has to follow a rename
   test('after a rename, Delete asks about the new name', async () => {
     vi.mocked(getTrip).mockResolvedValue(makeTrip({ id: 't-sipadan', name: 'Sipadan', dive_count: 0 }))
     renderTripPage('t-sipadan')
@@ -138,8 +150,8 @@ describe('Trip page', () => {
     await user.type(screen.getByRole('textbox', { name: 'Rename trip' }), 'Mabul{Enter}')
     expect(renameTrip).toHaveBeenCalledWith('t-sipadan', 'Mabul')
 
-    await user.click(await screen.findByRole('button', { name: 'Trip settings' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Delete trip' }))
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Delete trip' }))
     expect(screen.getByRole('heading', { name: 'Delete Mabul?' })).toBeInTheDocument()
   })
 
@@ -164,6 +176,9 @@ describe('Trip page', () => {
 
     expect(batchUpdateDives).toHaveBeenCalledWith(['d2'], { trip_id: 't-sipadan' })
     expect(await screen.findByRole('link', { name: 'Mabul' })).toBeInTheDocument()
+
+    // The trip's photos are read again too: the new dive's photos are the trip's now
+    expect(getPhotos).toHaveBeenCalledTimes(2)
   })
 
   // Until the header has found the trip, there's nothing to add dives to
@@ -182,7 +197,7 @@ describe('Trip page', () => {
     expect(screen.queryByRole('button', { name: '+ Add dives' })).not.toBeInTheDocument()
   })
 
-  test('read-only: no Add dives or settings', async () => {
+  test('read-only: no Add dives or Settings tab', async () => {
     vi.mocked(getTrip).mockResolvedValue(makeTrip({ id: 't-sipadan', name: 'Sipadan' }))
     render(
       <MemoryRouter initialEntries={['/trips/t-sipadan']}>
@@ -193,6 +208,57 @@ describe('Trip page', () => {
     )
     await screen.findByRole('heading', { name: 'Sipadan' })
     expect(screen.queryByRole('button', { name: '+ Add dives' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Trip settings' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete trip' })).not.toBeInTheDocument()
+  })
+
+  // Photos: a few on the Overview, all of them (the trip's own and its dives') on the Photos tab, where more can be added
+  test("the trip's photos: a few on the Overview, all on the Photos tab", async () => {
+    vi.mocked(getTrip).mockResolvedValue(makeTrip({ id: 't-raja', name: 'Raja Ampat', dive_count: 1 }))
+    vi.mocked(listDives).mockResolvedValue([makeDive({ id: 'd1', location: 'Cape Kri', trip_id: 't-raja' })])
+    const photos = Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, dive_id: i < 3 ? 'd1' : null, trip_id: i < 3 ? null : 't-raja', taken_at: null, width: null, height: null }))
+    vi.mocked(getPhotos).mockResolvedValue(photos)
+    renderTripPage('t-raja')
+
+    expect(await screen.findByRole('button', { name: 'All 6 photos →' })).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: /^Photo/ })).toHaveLength(4)
+    expect(getPhotos).toHaveBeenCalledWith({ tripId: 't-raja' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'All 6 photos →' }))
+    expect(await screen.findByText('+ Add photos')).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: /^Photo/ })).toHaveLength(6)
+    expect(screen.queryByText('Cape Kri')).toBeNull() // the dives are on the Overview
+  })
+
+  test('a trip with no photos: a slim prompt to add some', async () => {
+    vi.mocked(getTrip).mockResolvedValue(makeTrip({ id: 't-new', name: 'New trip' }))
+    renderTripPage('t-new')
+    expect(await screen.findByRole('button', { name: 'Add photos from this trip' })).toBeInTheDocument()
+  })
+
+  test('read-only: no tabs, even asked for the Photos tab, and no prompt to add photos', async () => {
+    vi.mocked(getTrip).mockResolvedValue(makeTrip({ id: 't-demo', name: 'Demo trip' }))
+    renderTripPage('t-demo', { query: '?tab=photos', readOnly: true })
+    expect(await screen.findByRole('heading', { name: 'Demo trip' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Trip page' })).toBeNull()
+    expect(screen.queryByText('+ Add photos')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add photos from this trip' })).toBeNull()
+  })
+
+  // Deleting one of a dive's photos from the trip changes that dive's photo count in the table, so the dives are read again
+  test("deleting a photo on the Photos tab reads the dives again, for their photo counts", async () => {
+    vi.mocked(getTrip).mockResolvedValue(makeTrip({ id: 't-raja', name: 'Raja Ampat', dive_count: 1 }))
+    vi.mocked(listDives).mockResolvedValue([makeDive({ id: 'd1', location: 'Cape Kri', trip_id: 't-raja' })])
+    vi.mocked(getPhotos).mockResolvedValue([{ id: 'p1', dive_id: 'd1', trip_id: null, taken_at: null, width: null, height: null }])
+    vi.mocked(deletePhoto).mockResolvedValue()
+    renderTripPage('t-raja', { query: '?tab=photos' })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Delete this photo' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(deletePhoto).toHaveBeenCalledWith('p1')
+    await vi.waitFor(() => expect(listDives).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('img', { name: /^Photo/ })).toBeNull()
   })
 })

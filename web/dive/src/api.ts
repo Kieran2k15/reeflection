@@ -515,21 +515,27 @@ export type Photo = {
   height: number | null
 }
 
+// Where photos are listed or uploaded to: a dive (its photos), or a trip (its own photos and its dives'). A photo
+// uploaded to a trip is the trip's own, not from a dive (ex. the boat)
+export type PhotoPlace = { diveId: string } | { tripId: string }
+
 // What happened to an uploaded photo. duplicate: it was already uploaded, so it's the photo already there, which
-// stays where it is (diveId may be another dive's)
+// stays where it is (on its dive or trip, which may be another one)
 export type UploadedPhoto = {
   id: string
   diveId: string | null
+  tripId: string | null
   duplicate: boolean
 }
 
 // The most times an upload is tried when the server is busy (503), waiting as it says (Retry-After) in between
 const UPLOAD_TRIES = 10
 
-// GET /dive/pictures?dive_id=
-// A dive's photos, in the order they were taken
-export async function getDivePhotos(diveId: string): Promise<Photo[]> {
-  const res = await apiFetch(`/dive/pictures?dive_id=${encodeURIComponent(diveId)}`)
+// GET /dive/pictures?dive_id= or ?trip_id=
+// A dive's photos, or a trip's (its own and its dives'), in the order they were taken
+export async function getPhotos(place: PhotoPlace): Promise<Photo[]> {
+  const query = 'diveId' in place ? `dive_id=${encodeURIComponent(place.diveId)}` : `trip_id=${encodeURIComponent(place.tripId)}`
+  const res = await apiFetch(`/dive/pictures?${query}`)
   if (!res.ok) throw await failure(res)
   return res.json()
 }
@@ -540,15 +546,17 @@ export function photoURL(id: string, size: 'full' | 'thumb'): string {
   return `${API_URL}/dive/pictures/${encodeURIComponent(id)}/${size}`
 }
 
-// POST /dive/pictures, multipart: the photo, and its dive in "metadata". The server shrinks it and reads its time.
-// A busy server (503) is tried again after the wait it asks for. The same photo again is answered with a redirect to
-// the one already there, which fetch follows: res.redirected
-export async function uploadPhoto(file: File, diveId: string): Promise<UploadedPhoto> {
+// POST /dive/pictures, multipart: the photo, and its dive or trip in "metadata". The server shrinks it and reads its
+// time. A busy server (503) is tried again after the wait it asks for. The same photo again is answered with a redirect
+// to the one already there, which fetch follows: res.redirected
+export async function uploadPhoto(file: File, place: PhotoPlace): Promise<UploadedPhoto> {
+
+  const metadata: { dive_id?: string, trip_id?: string } = 'diveId' in place ? { dive_id: place.diveId } : { trip_id: place.tripId }
 
   for (let tries = 1; ; tries++) {
 
     const form = new FormData()
-    form.append('metadata', JSON.stringify({ dive_id: diveId }))
+    form.append('metadata', JSON.stringify(metadata))
     form.append('photo', file)
 
     const res = await apiFetch('/dive/pictures', { method: 'POST', body: form })
@@ -564,11 +572,11 @@ export async function uploadPhoto(file: File, diveId: string): Promise<UploadedP
     // Already uploaded: the photo already there
     if (res.redirected) {
       const existing: Photo = await res.json()
-      return { id: existing.id, diveId: existing.dive_id, duplicate: true }
+      return { id: existing.id, diveId: existing.dive_id, tripId: existing.trip_id, duplicate: true }
     }
 
     const created: { id: string } = await res.json()
-    return { id: created.id, diveId, duplicate: false }
+    return { id: created.id, diveId: metadata.dive_id ?? null, tripId: metadata.trip_id ?? null, duplicate: false }
   }
 }
 

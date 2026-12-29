@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { getDivePhotos, photoURL, uploadPhoto, type Photo } from './api'
+import { getPhotos, photoURL, uploadPhoto, type Photo } from './api'
 import { uploadPhotos, PHOTOS_AT_ONCE } from './photoUploads'
 
 // A response as fetch gives it. redirected: fetch followed a redirect to get it
@@ -26,10 +26,14 @@ afterEach(() => {
 
 describe('photo API', () => {
 
-  test("a dive's photos, by its ID", async () => {
-    fetchMock.mockResolvedValueOnce(respond(200, [PHOTO]))
-    expect(await getDivePhotos('d 1')).toEqual([PHOTO])
+  test("a dive's photos, or a trip's, by its ID", async () => {
+    fetchMock.mockResolvedValue(respond(200, [PHOTO]))
+    expect(await getPhotos({ diveId: 'd 1' })).toEqual([PHOTO])
     expect(fetchMock).toHaveBeenCalledWith('/dive/pictures?dive_id=d%201', expect.objectContaining({ credentials: 'include' }))
+
+    fetchMock.mockResolvedValue(respond(200, [PHOTO]))
+    await getPhotos({ tripId: 't1' })
+    expect(fetchMock).toHaveBeenLastCalledWith('/dive/pictures?trip_id=t1', expect.anything())
   })
 
   test("a photo's files, for <img src>", () => {
@@ -40,7 +44,7 @@ describe('photo API', () => {
   test('uploads the photo with its dive, and gives the new ID', async () => {
     fetchMock.mockResolvedValueOnce(respond(201, { id: 'p9' }))
 
-    expect(await uploadPhoto(file(), 'd1')).toEqual({ id: 'p9', diveId: 'd1', duplicate: false })
+    expect(await uploadPhoto(file(), { diveId: 'd1' })).toEqual({ id: 'p9', diveId: 'd1', tripId: null, duplicate: false })
 
     const [path, init] = fetchMock.mock.calls[0]
     expect(path).toBe('/dive/pictures')
@@ -49,10 +53,17 @@ describe('photo API', () => {
     expect(init.body.get('photo').name).toBe('IMG_1.jpg')
   })
 
+  // Uploaded to a trip, it's the trip's own photo, not from a dive
+  test('uploads a photo to a trip', async () => {
+    fetchMock.mockResolvedValueOnce(respond(201, { id: 'p9' }))
+    expect(await uploadPhoto(file(), { tripId: 't1' })).toEqual({ id: 'p9', diveId: null, tripId: 't1', duplicate: false })
+    expect(fetchMock.mock.calls[0][1].body.get('metadata')).toBe('{"trip_id":"t1"}')
+  })
+
   // The server redirects to the photo already there, and fetch follows it: that photo, wherever it is
   test('a photo already uploaded is a duplicate, staying where it is', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, { ...PHOTO, dive_id: 'd-other' }, { redirected: true }))
-    expect(await uploadPhoto(file(), 'd1')).toEqual({ id: 'p1', diveId: 'd-other', duplicate: true })
+    expect(await uploadPhoto(file(), { diveId: 'd1' })).toEqual({ id: 'p1', diveId: 'd-other', tripId: null, duplicate: true })
   })
 
   test('a busy server (503) is tried again after the wait it asks for', async () => {
@@ -61,12 +72,12 @@ describe('photo API', () => {
       .mockResolvedValueOnce(respond(503, { error: 'busy' }, { headers: { 'Retry-After': '3' } }))
       .mockResolvedValueOnce(respond(201, { id: 'p9' }))
 
-    const uploading = uploadPhoto(file(), 'd1')
+    const uploading = uploadPhoto(file(), { diveId: 'd1' })
     await vi.advanceTimersByTimeAsync(2900)
     expect(fetchMock).toHaveBeenCalledTimes(1) // still waiting
 
     await vi.advanceTimersByTimeAsync(200)
-    expect(await uploading).toEqual({ id: 'p9', diveId: 'd1', duplicate: false })
+    expect(await uploading).toEqual({ id: 'p9', diveId: 'd1', tripId: null, duplicate: false })
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
@@ -74,13 +85,13 @@ describe('photo API', () => {
     vi.useFakeTimers()
     fetchMock.mockImplementation(async () => respond(503, { error: 'too many photos being uploaded right now' }, { headers: { 'Retry-After': '1' } }))
 
-    const uploading = expect(uploadPhoto(file(), 'd1')).rejects.toThrow('too many photos being uploaded right now')
+    const uploading = expect(uploadPhoto(file(), { diveId: 'd1' })).rejects.toThrow('too many photos being uploaded right now')
     await vi.advanceTimersByTimeAsync(20_000)
     await uploading
     expect(fetchMock).toHaveBeenCalledTimes(10)
 
     fetchMock.mockReset().mockResolvedValueOnce(respond(415, { error: "HEIC photos can't be read: send it as a JPEG" }))
-    await expect(uploadPhoto(file('IMG_2.HEIC'), 'd1')).rejects.toThrow("HEIC photos can't be read")
+    await expect(uploadPhoto(file('IMG_2.HEIC'), { diveId: 'd1' })).rejects.toThrow("HEIC photos can't be read")
   })
 })
 
@@ -100,7 +111,7 @@ describe('uploadPhotos', () => {
 
     const heard: string[] = []
     const files = ['a.jpg', 'bad.jpg', 'c.jpg', 'd.jpg', 'e.jpg'].map(file)
-    const results = await uploadPhotos(files, 'd1', (r) => heard.push(r.file.name))
+    const results = await uploadPhotos(files, { diveId: 'd1' }, (r) => heard.push(r.file.name))
 
     expect(most).toBe(PHOTOS_AT_ONCE)
     expect(heard).toHaveLength(5)
@@ -109,7 +120,7 @@ describe('uploadPhotos', () => {
   })
 
   test('nothing to send', async () => {
-    expect(await uploadPhotos([], 'd1')).toEqual([])
+    expect(await uploadPhotos([], { diveId: 'd1' })).toEqual([])
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })

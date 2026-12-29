@@ -13,7 +13,7 @@ const TABS = [
 
 type TabName = typeof TABS[number]['name']
 
-// The Add dives page: upload files from a dive computer, enter a dive by hand, or scan a logbook page
+// The Upload dives page: upload files from a dive computer, enter a dive by hand, or scan a logbook page
 export default function AddDive({ mapsKey }: { mapsKey: string }): ReactElement {
 
   // Which tab shows, in the address (ex. ?tab=manual) so a link or reload keeps it. Upload by default
@@ -23,7 +23,7 @@ export default function AddDive({ mapsKey }: { mapsKey: string }): ReactElement 
   return (
     <>
       <div className="page-head">
-        <h1>Add dives</h1>
+        <h1>Upload dives</h1>
       </div>
 
       <div className="tabs" role="group" aria-label="Ways to add a dive">

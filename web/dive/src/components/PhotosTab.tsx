@@ -1,14 +1,15 @@
 import { useState, type ReactElement } from 'react'
 import { Link } from 'react-router'
-import { deletePhoto, type Photo } from '../api'
+import { deletePhoto, type Photo, type PhotoPlace, type UploadedPhoto } from '../api'
 import { uploadPhotos, type PhotoUploadResult } from '../photoUploads'
 import ConfirmDialog from './ConfirmDialog'
 import PhotoTile from './PhotoTile'
 
-// A dive's Photos tab: add photos (dropped or picked), and all of the dive's photos, each one deletable. With none yet,
-// a big box to drop them in. Once there are some, a small "+ Add photos" tile at the start of the grid, like Trips
-export default function DivePhotosTab({ diveId, photos, error, onUploaded, onDeleted }: {
-  diveId: string
+// A dive's or trip's Photos tab: add photos (dropped or picked), and all of its photos, each one deletable. A trip's are
+// its own and its dives', and photos added there are the trip's own. With none yet, a big box to drop them in. Once
+// there are some, a small "+ Add photos" tile at the start of the grid, like Trips
+export default function PhotosTab({ place, photos, error, onUploaded, onDeleted }: {
+  place: PhotoPlace // where photos added here go
   photos: Photo[] | null
   error: string // loading the photos failed
   onUploaded: () => void // read the photos again
@@ -32,7 +33,7 @@ export default function DivePhotosTab({ diveId, photos, error, onUploaded, onDel
     setResults(null)
     setProgress({ done: 0, total: files.length })
 
-    const done = await uploadPhotos(files, diveId, () => setProgress((p) => p && { ...p, done: p.done + 1 }))
+    const done = await uploadPhotos(files, place, () => setProgress((p) => p && { ...p, done: p.done + 1 }))
 
     setProgress(null)
     setResults(done)
@@ -63,14 +64,14 @@ export default function DivePhotosTab({ diveId, photos, error, onUploaded, onDel
       {/* None yet: the big box */}
       {photos !== null && photos.length === 0 && <AddPhotos progress={progress} onFiles={upload} />}
 
-      {results && <UploadSummary results={results} diveId={diveId} />}
+      {results && <UploadSummary results={results} shown={photos ?? []} />}
 
       {/* Some: the small add tile, then the photos. How many is on the tab */}
       {photos !== null && photos.length > 0 && (
         <div className="photo-grid photo-grid-large">
           <AddPhotos tile progress={progress} onFiles={upload} />
           {photos.map((photo) => (
-            <PhotoTile key={photo.id} photo={photo} onDelete={() => { setDeleteError(''); setDeleting(photo) }} />
+            <PhotoTile key={photo.id} photo={photo} withDay={'tripId' in place} onDelete={() => { setDeleteError(''); setDeleting(photo) }} />
           ))}
         </div>
       )}
@@ -141,37 +142,40 @@ function AddPhotos({ tile = false, progress, onFiles }: {
 }
 
 // What happened to an upload's photos: how many were added, how many were already uploaded (and where they are, since
-// they stay there), and which couldn't be added and why
-function UploadSummary({ results, diveId }: { results: PhotoUploadResult[], diveId: string }): ReactElement {
+// they stay there), and which couldn't be added and why. shown: the photos on this tab, so a photo already uploaded
+// here (to this dive, or to this trip or one of its dives) says so
+function UploadSummary({ results, shown }: { results: PhotoUploadResult[], shown: Photo[] }): ReactElement {
 
   const duplicates = results.filter((r) => r.uploaded?.duplicate).map((r) => r.uploaded!)
   const added = results.filter((r) => r.uploaded && !r.uploaded.duplicate).length
-  const alreadyHere = duplicates.filter((d) => d.diveId === diveId).length
   const failed = results.filter((r) => r.error !== undefined)
 
-  // Already on other dives: how many, and which dives
-  const onOtherDives = duplicates.filter((d) => d.diveId !== null && d.diveId !== diveId)
-  const otherDives = [...new Set(onOtherDives.map((d) => d.diveId!))]
+  const here = new Set(shown.map((p) => p.id))
+  const alreadyHere = duplicates.filter((d) => here.has(d.id)).length
 
-  // Already uploaded without a dive (ex. to a trip)
-  const noDive = duplicates.filter((d) => d.diveId === null).length
+  // Already on another dive or in another trip: how many, and where (a link when it's one place)
+  const elsewhere = duplicates.filter((d) => !here.has(d.id) && (d.diveId || d.tripId))
+  const places = [...new Set(elsewhere.map(placeLink))]
+
+  // Already uploaded to no dive or trip
+  const nowhere = duplicates.filter((d) => !here.has(d.id) && !d.diveId && !d.tripId).length
 
   const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
   return (
     <div className="photo-upload-summary" role="status">
       {added > 0 && <p>Added {added} {plural(added, 'photo', 'photos')}.</p>}
-      {alreadyHere > 0 && <p className="muted">{alreadyHere} {plural(alreadyHere, 'was', 'were')} already on this dive.</p>}
-      {onOtherDives.length > 0 && (
+      {alreadyHere > 0 && <p className="muted">{alreadyHere} {plural(alreadyHere, 'was', 'were')} already here.</p>}
+      {elsewhere.length > 0 && (
         <p className="muted">
-          {onOtherDives.length} {plural(onOtherDives.length, 'was', 'were')} already on{' '}
-          {otherDives.length === 1
-            ? <Link to={`/dives/${otherDives[0]}?tab=photos`}>another dive</Link>
-            : 'other dives'}
-          , so {plural(onOtherDives.length, 'it stays', 'they stay')} there.
+          {elsewhere.length} {plural(elsewhere.length, 'was', 'were')} already on{' '}
+          {places.length === 1
+            ? <Link to={places[0]}>{elsewhere[0].diveId ? 'another dive' : 'another trip'}</Link>
+            : 'other dives or trips'}
+          , so {plural(elsewhere.length, 'it stays', 'they stay')} there.
         </p>
       )}
-      {noDive > 0 && <p className="muted">{noDive} {plural(noDive, 'was', 'were')} already uploaded, not on a dive.</p>}
+      {nowhere > 0 && <p className="muted">{nowhere} {plural(nowhere, 'was', 'were')} already uploaded, not on a dive or trip.</p>}
       {failed.length > 0 && (
         <>
           <p className="error">{failed.length} couldn't be added:</p>
@@ -182,4 +186,9 @@ function UploadSummary({ results, diveId }: { results: PhotoUploadResult[], dive
       )}
     </div>
   )
+}
+
+// The Photos tab of the dive or trip a photo already uploaded is on
+function placeLink(photo: UploadedPhoto): string {
+  return photo.diveId ? `/dives/${photo.diveId}?tab=photos` : `/trips/${photo.tripId}?tab=photos`
 }

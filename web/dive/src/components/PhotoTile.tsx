@@ -2,16 +2,20 @@ import type { ReactElement } from 'react'
 import { photoURL, type Photo } from '../api'
 import { formatTime } from '../format'
 
-// When a photo was taken, ex. "7:01 PM" (the camera's clock), or null if it doesn't say
-export function photoTime(photo: Photo): string | null {
-  return photo.taken_at ? formatTime(photo.taken_at.slice(11)) : null
+// When a photo was taken (the camera's clock), ex. "7:01 PM", or with the day, "Nov 19, 7:01 PM". null if it doesn't say
+export function photoTime(photo: Photo, withDay = false): string | null {
+  if (!photo.taken_at) return null
+  const time = formatTime(photo.taken_at.slice(11))
+  if (!withDay) return time
+  const [year, month, day] = photo.taken_at.slice(0, 10).split('-').map(Number)
+  return `${new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`
 }
 
-// One photo's thumbnail, cropped to fill its tile, with when it was taken along the bottom. Opens full size when
-// clicked. With onDelete, a delete button in the corner
-export default function PhotoTile({ photo, onDelete }: { photo: Photo, onDelete?: () => void }): ReactElement {
+// One photo's thumbnail, cropped to fill its tile, with when it was taken along the bottom (withDay: the day too, for
+// a trip's photos). Opens full size when clicked. With onDelete, a delete button in the corner
+export default function PhotoTile({ photo, withDay = false, onDelete }: { photo: Photo, withDay?: boolean, onDelete?: () => void }): ReactElement {
 
-  const time = photoTime(photo)
+  const time = photoTime(photo, withDay)
 
   return (
     <div className="photo-tile">

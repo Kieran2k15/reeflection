@@ -101,10 +101,10 @@ export default function App() {
             <NavLink to="/stats">Stats</NavLink>
           </nav>
 
-          {/* Add dives, then the account menu, on the right */}
+          {/* Upload dives (not "Add": that's a trip's button, for putting dives in it), then the account menu, on the right */}
           <div className="account">
             {signOutError && <span className="error">{signOutError}</span>}
-            {!readOnly && <Link to="/add" className="button button-small">Add dives</Link>}
+            {!readOnly && <Link to="/add" className="button button-small">Upload dives</Link>}
             <UserMenu user={user} readOnly={readOnly} onSignOut={handleSignOut} />
           </div>
         </div>
