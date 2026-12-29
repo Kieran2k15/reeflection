@@ -72,16 +72,17 @@ export default function TripPage({ mapsKey, readOnly }: { mapsKey: string, readO
   // The map only shows when some of the dives have GPS
   const showMap = mapsKey !== '' && dives.some((dive) => divePosition(dive) !== null)
 
-  // Every dive site on the trip, one pin per site. No heading: it's plainly a map
+  // Every dive site on the trip, one pin per site
   const map = showMap && (
-    <section className="panel" aria-label="Dive sites">
+    <section className="panel">
+      <h2>Dive sites</h2>
       <DiveSiteMap dives={dives} mapsKey={mapsKey} className="dive-map-all" />
     </section>
   )
 
   // The first few photos, the rest on the Photos tab
   const photosPanel = trip && (
-    <PhotosPanel photos={photos} readOnly={readOnly} addLabel="Add photos from this trip" withDay
+    <PhotosPanel photos={photos} readOnly={readOnly} heading="Photos" addLabel="Add photos from this trip" withDay
       onShowAll={() => setSearchParams({ tab: 'photos' }, { replace: true })} />
   )
 

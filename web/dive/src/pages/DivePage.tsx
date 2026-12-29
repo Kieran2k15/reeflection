@@ -65,6 +65,11 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = TABS.find(({ name }) => name === searchParams.get('tab') && !readOnly)?.name ?? 'overview'
 
+  // Shows a tab. The page's state comes along, so "Back to trip" still knows where the dive was opened from
+  function showTab(name: typeof TABS[number]['name']): void {
+    setSearchParams(name === 'overview' ? {} : { tab: name }, { replace: true, state: location.state })
+  }
+
   // Toggle display of extra data in the dive profile chart
   const [metrics, setMetrics] = useStoredMetricsPreferences([])
 
@@ -209,7 +214,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
               key={name}
               aria-pressed={tab === name}
               className={tab === name ? 'tab active' : 'tab'}
-              onClick={() => setSearchParams(name === 'overview' ? {} : { tab: name }, { replace: true })}
+              onClick={() => showTab(name)}
             >
               {label}
               {/* How many photos, once there are some */}
@@ -236,7 +241,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
           <DiveStats dive={dive} showSafetyStop />
 
           {/* The first few photos, the rest on the Photos tab */}
-          <PhotosPanel photos={photos} readOnly={readOnly} addLabel="Add photos from this dive" onShowAll={() => setSearchParams({ tab: 'photos' }, { replace: true })} />
+          <PhotosPanel photos={photos} readOnly={readOnly} addLabel="Add photos from this dive" onShowAll={() => showTab('photos')} />
 
           {/* The dive chart, when there's depth data to draw (not for a dive entered by hand) */}
           {samples.length > 1 && (
@@ -264,7 +269,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
                   {/* Moving or removing it is on the Details tab */}
                   {!readOnly && (
                     <p className="muted">
-                      <button className="link-button" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>Change or remove</button>
+                      <button className="link-button" onClick={() => showTab('details')}>Change or remove</button>
                     </p>
                   )}
                 </section>
@@ -272,7 +277,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
 
               {/* No position yet (no GPS fix, or entered by hand): a slim prompt to add one, on the Details tab */}
               {mapsKey && divePosition(dive) === null && !readOnly && (
-                <button type="button" className="add-prompt" onClick={() => setSearchParams({ tab: 'details' }, { replace: true })}>
+                <button type="button" className="add-prompt" onClick={() => showTab('details')}>
                   {/* A map pin */}
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
