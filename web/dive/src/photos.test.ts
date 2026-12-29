@@ -119,6 +119,11 @@ describe('uploadPhotos', () => {
     expect(results.find((r) => r.file.name === 'bad.jpg')?.error).toBe('send a JPEG, PNG or WebP photo')
   })
 
+  test("a failure that isn't an Error, ex. no connection in some browsers", async () => {
+    fetchMock.mockRejectedValue('offline')
+    expect(await uploadPhotos([file()], { tripId: 't1' })).toEqual([{ file: expect.any(File), error: 'offline' }])
+  })
+
   test('nothing to send', async () => {
     expect(await uploadPhotos([], { diveId: 'd1' })).toEqual([])
     expect(fetchMock).not.toHaveBeenCalled()

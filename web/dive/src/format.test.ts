@@ -206,4 +206,13 @@ describe('newestFirst', () => {
     ]
     expect(dives.sort(newestFirst).map((d) => d.id)).toEqual(['e', 'c', 'd', 'b', 'a'])
   })
+
+  test('each way round', () => {
+    const timed = { dive_date: '2026-12-11', dive_time: '11:49:00' }
+    const untimed = { dive_date: '2026-12-11', dive_time: null }
+    expect(newestFirst(timed, untimed)).toBe(-1)
+    expect(newestFirst(untimed, timed)).toBe(1)
+    expect(newestFirst(untimed, { ...untimed })).toBe(0)
+    expect(newestFirst(timed, { ...timed })).toBe(0)
+  })
 })
