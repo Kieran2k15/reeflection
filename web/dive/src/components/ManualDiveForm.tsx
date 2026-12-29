@@ -8,7 +8,7 @@ import DetailSections from './DetailSections'
 import Field from './FormField'
 import PositionPicker from './PositionPicker'
 
-// The Enter manually tab of the Add dives page: a dive typed in from a logbook or memory.
+// The Enter manually tab of the Upload dives page: a dive typed in from a logbook or memory.
 // Also checks a scanned dive before saving (ScanLogbook). Opens the new dive when saved, unless onSaved is given
 export default function ManualDiveForm({ mapsKey, initial = EMPTY_FIELDS, logbookScan, details = false, onFieldsChange, onSaved }: {
   mapsKey: string

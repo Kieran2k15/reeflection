@@ -250,28 +250,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .menu-item-danger { color: var(--error); }
 .menu-status { padding: 4px 10px 8px; color: var(--muted); font-size: 13px; }
 
-/* A dive's Settings tab (DiveSettings.tsx) */
+/* A dive's or trip's Settings tab (DiveSettings, TripSettings) */
 .dive-settings-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .dive-settings-tab .menu-check { padding: 0; }
 .dive-settings-tab .menu-check:hover { background: none; }
 .dive-settings-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .dive-settings-tab .error { margin: 0; }
 
-/* A trip's settings (TripSettings.tsx): a gear button, with the same dropdown as the account menu */
-.dive-settings { position: relative; }
-.icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-subtle);
-  color: var(--muted);
-  cursor: pointer;
-}
-.icon-button:hover, .icon-button[aria-expanded="true"] { color: var(--text); }
 .menu-check { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
 .menu-check:hover { background: var(--bg-subtle); }
 .menu-check input { margin-top: 3px; }
@@ -1072,3 +1057,10 @@ div.trip-card:has(.trip-card-link:hover) { border-color: var(--accent); }
 
 /* A tab's count, ex. Photos 9 */
 .tab-count { margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--border); font-size: 12px; }
+
+/* The Photos panel's "All 9 photos →", under the photos on the right */
+.photo-panel-more { margin: 0; text-align: right; }
+
+/* A trip's Overview with a map and photos side by side: the photos two across, in two rows, beside the map */
+.trip-overview-columns { align-items: stretch; }
+.trip-overview-columns .photo-grid { grid-template-columns: repeat(2, 1fr); }

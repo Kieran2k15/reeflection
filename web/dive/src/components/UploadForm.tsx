@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { uploadFiles, type UploadResult } from '../api'
 import { formatSource } from '../format'
 
-// The Upload files tab of the Add dives page: drop or pick dive computer files, then what happened to each
+// The Upload files tab of the Upload dives page: drop or pick dive computer files, then what happened to each
 export default function UploadForm() {
 
   const [files, setFiles] = useState<File[]>([])

@@ -1,4 +1,4 @@
-import { uploadPhoto, type UploadedPhoto } from './api'
+import { uploadPhoto, type PhotoPlace, type UploadedPhoto } from './api'
 
 // Photos sent at once. The server takes a few at a time and turns more away (503) until one finishes, so two keeps it
 // busy without being turned away
@@ -7,9 +7,9 @@ export const PHOTOS_AT_ONCE = 2
 // One file's upload: the photo it became (or already was), or why it couldn't be added
 export type PhotoUploadResult = { file: File, uploaded: UploadedPhoto, error?: undefined } | { file: File, error: string, uploaded?: undefined }
 
-// Uploads photos to a dive, PHOTOS_AT_ONCE at a time. onEach hears about each one as it finishes, for progress.
+// Uploads photos to a dive or trip, PHOTOS_AT_ONCE at a time. onEach hears about each one as it finishes, for progress.
 // One failing doesn't stop the rest
-export async function uploadPhotos(files: File[], diveId: string, onEach: (result: PhotoUploadResult) => void = () => {}): Promise<PhotoUploadResult[]> {
+export async function uploadPhotos(files: File[], place: PhotoPlace, onEach: (result: PhotoUploadResult) => void = () => {}): Promise<PhotoUploadResult[]> {
 
   const results: PhotoUploadResult[] = []
   let next = 0
@@ -21,7 +21,7 @@ export async function uploadPhotos(files: File[], diveId: string, onEach: (resul
 
       let result: PhotoUploadResult
       try {
-        result = { file, uploaded: await uploadPhoto(file, diveId) }
+        result = { file, uploaded: await uploadPhoto(file, place) }
       } catch (err) {
         result = { file, error: err instanceof Error ? err.message : String(err) }
       }

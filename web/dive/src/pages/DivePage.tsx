@@ -4,8 +4,8 @@ import { getDive, listDives, updateDive, type Dive, type DiveChanges } from '../
 import DiveProfileChart, { MetricChips, useStoredMetricsPreferences } from '../components/DiveProfileChart'
 import DiveNav from '../components/DiveNav'
 import DiveNotes from '../components/DiveNotes'
-import DivePhotosPanel from '../components/DivePhotosPanel'
-import DivePhotosTab from '../components/DivePhotosTab'
+import PhotosPanel from '../components/PhotosPanel'
+import PhotosTab from '../components/PhotosTab'
 import DiveReflection from '../components/DiveReflection'
 import LogbookScan from '../components/LogbookScan'
 import DiveDetails from '../components/DiveDetails'
@@ -18,7 +18,7 @@ import TripPicker from '../components/TripPicker'
 import { diveEvents, diveHighlights } from '../highlights'
 import { nearbyDiveWithPosition } from '../coordinates'
 import { formatDiveWhen, formatSource, newestFirst } from '../format'
-import { useDivePhotos } from '../useDivePhotos'
+import { usePhotos } from '../usePhotos'
 
 // The dive page's tabs
 const TABS = [
@@ -69,7 +69,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
   const [metrics, setMetrics] = useStoredMetricsPreferences([])
 
   // The dive's photos: a few on the Overview, all of them on the Photos tab
-  const { photos, error: photosError, reload: reloadPhotos, remove: removePhoto } = useDivePhotos(id)
+  const { photos, error: photosError, reload: reloadPhotos, remove: removePhoto } = usePhotos(id ? { diveId: id } : undefined)
 
   // Update page if dive ID changes
   useEffect(() => {
@@ -221,7 +221,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
 
       {/* key: a fresh tab for each dive, so an upload's summary doesn't carry over to the next dive */}
       {tab === 'photos' && (
-        <DivePhotosTab key={dive.id} diveId={dive.id} photos={photos} error={photosError} onUploaded={reloadPhotos} onDeleted={removePhoto} />
+        <PhotosTab key={dive.id} place={{ diveId: dive.id }} photos={photos} error={photosError} onUploaded={reloadPhotos} onDeleted={removePhoto} />
       )}
 
       {tab === 'settings' && <DiveSettings dive={dive} onChange={showUpdated} />}
@@ -236,7 +236,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
           <DiveStats dive={dive} showSafetyStop />
 
           {/* The first few photos, the rest on the Photos tab */}
-          <DivePhotosPanel photos={photos} readOnly={readOnly} onShowAll={() => setSearchParams({ tab: 'photos' }, { replace: true })} />
+          <PhotosPanel photos={photos} readOnly={readOnly} addLabel="Add photos from this dive" onShowAll={() => setSearchParams({ tab: 'photos' }, { replace: true })} />
 
           {/* The dive chart, when there's depth data to draw (not for a dive entered by hand) */}
           {samples.length > 1 && (
@@ -257,10 +257,9 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
             {/* Left: where the dive was, then notes */}
             <div className="dive-column">
 
-              {/* GPS coordinates for the dive on the map */}
+              {/* GPS coordinates for the dive on the map. No heading: it's plainly a map */}
               {mapsKey && divePosition(dive) !== null && (
-                <section className="panel">
-                  <h2>Dive site</h2>
+                <section className="panel" aria-label="Dive site">
                   <DiveSiteMap dives={[dive]} mapsKey={mapsKey} />
                   {/* Moving or removing it is on the Details tab */}
                   {!readOnly && (
