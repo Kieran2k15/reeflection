@@ -1,10 +1,12 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router'
 import { SUPPORT_EMAIL } from '../shared/support'
+import { useScrollToTop } from '../shared/useScrollToTop'
 
 // /terms: the terms of use. Public, like /about and /privacy. Written to protect REEFlection first; have a lawyer
 // review it before ads, affiliate links or sharing go live. Update the date with every change
 export default function TermsPage(): ReactElement {
+  useScrollToTop()
   return (
     <article className="about">
       <div className="page-head">

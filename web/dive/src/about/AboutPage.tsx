@@ -1,10 +1,12 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router'
 import { SUPPORT_EMAIL } from '../shared/support'
+import { useScrollToTop } from '../shared/useScrollToTop'
 
 // /about: how to get help, the legal side, and credits. Open to anyone, signed in or not, like /privacy: app stores
 // and Google sign-in need the privacy policy to be public
 export default function AboutPage(): ReactElement {
+  useScrollToTop()
   return (
     <article className="about">
       <div className="page-head">

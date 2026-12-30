@@ -1,10 +1,12 @@
 import type { ReactElement } from 'react'
 import { SUPPORT_EMAIL } from '../shared/support'
+import { useScrollToTop } from '../shared/useScrollToTop'
 
 // /privacy: what REEFlection keeps about you and what happens to it. Public, like /about.
 // Keep it true: update it, and the date, when what's collected or who it goes to changes. Before adding an ad network
 // or an ad tracking pixel: list it under "Who else sees it", and the cookies it sets under "What we collect"
 export default function PrivacyPage(): ReactElement {
+  useScrollToTop()
   const support = <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
   return (
     <article className="about">
@@ -19,7 +21,7 @@ export default function PrivacyPage(): ReactElement {
           <li>From Google sign-in: your name, email and Google account ID</li>
           <li>Whatever you upload: dive files, logbook photos, dives, notes, trips, photos</li>
           <li>We keep your original dive files so we can re-crunch them when the analysis gets better. Heads up: they can have GPS and buddy names in them</li>
-          <li>One cookie, so you stay signed in</li>
+          <li>Two cookies: a short-lived one while you sign in with Google, and one that keeps you signed in</li>
         </ul>
       </section>
 

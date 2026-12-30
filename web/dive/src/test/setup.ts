@@ -15,3 +15,8 @@ if (typeof HTMLDialogElement !== 'undefined') {
     this.open = false
   }
 }
+
+// jsdom logs "Not implemented" for scrolling. Pages that open at the top (useScrollToTop) call it
+if (typeof window !== 'undefined') {
+  window.scrollTo = () => {}
+}
