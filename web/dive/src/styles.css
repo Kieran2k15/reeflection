@@ -185,7 +185,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .brand { display: flex; align-items: center; gap: 8px; color: var(--text); }
 .brand:hover { text-decoration: none; }
 
-/* ---------- Logo in the top bar (components/Logo.tsx) ---------- */
+/* ---------- Logo in the top bar (shared/Logo.tsx) ---------- */
 
 /* The dive line hangs below the letters, so nudge the logo down to line its letters up with the nav */
 .brand img { display: block; position: relative; top: 3px; }
@@ -500,7 +500,7 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 /* Spicy button, for actions that can't be undone, e.g. Delete */
 .button-danger { background: var(--error); color: #fff; }
 
-/* Modal dialog (components/ConfirmDialog.tsx). ::backdrop is the dimmed page behind it */
+/* Modal dialog (shared/ConfirmDialog.tsx). ::backdrop is the dimmed page behind it */
 .dialog {
   width: min(400px, calc(100vw - 32px));
   padding: 20px;
@@ -1024,7 +1024,7 @@ div.trip-card:has(.trip-card-link:hover) { border-color: var(--accent); }
 }
 .photo-delete:hover, .photo-delete:focus-visible { background: rgba(0, 0, 0, 0.8); }
 
-/* Photo viewer (components/PhotoViewer.tsx): a popup over the dimmed page, the photo on black with its details
+/* Photo viewer (photos/PhotoViewer.tsx): a popup over the dimmed page, the photo on black with its details
    beside it. Fills the screen on a phone. [open] only: a closed <dialog> must stay hidden */
 .photo-viewer {
   width: min(1200px, calc(100vw - 64px)); height: min(820px, calc(100dvh - 64px)); max-width: none; max-height: none;
