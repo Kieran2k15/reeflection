@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getPhotos, type Photo, type PhotoPlace } from './api'
 
-// A dive's or trip's photos (a trip's own and its dives'), for its Overview panel and Photos tab. photos is null until
-// they load (error says why, if they don't). reload reads them again (ex. after uploading), remove takes one away
-// (after deleting it). No place (ex. no ID yet): nothing loads
-export function usePhotos(place: PhotoPlace | undefined) {
+// A dive's or trip's photos (a trip's own and its dives'), for its Overview panel and Photos tab, or with 'all' every
+// photo (the Photos page). photos is null until they load (error says why, if they don't). reload reads them again
+// (ex. after uploading), remove takes one away (after deleting it). No place (ex. no ID yet): nothing loads
+export function usePhotos(place: PhotoPlace | 'all' | undefined) {
 
-  // Which dive or trip, as a string the effect below can compare
-  const key = place && ('diveId' in place ? `dive:${place.diveId}` : `trip:${place.tripId}`)
+  // Which photos, as a string the effect below can compare
+  const key = place && (place === 'all' ? 'all' : 'diveId' in place ? `dive:${place.diveId}` : `trip:${place.tripId}`)
 
   const [photos, setPhotos] = useState<Photo[] | null>(null)
   const [error, setError] = useState('')
@@ -32,7 +32,7 @@ export function usePhotos(place: PhotoPlace | undefined) {
     // Ignore a late answer for a previous dive or trip
     let current = true
 
-    getPhotos(place)
+    getPhotos(place === 'all' ? undefined : place)
       .then((list) => { if (current) { setPhotos(list); setError('') } })
       .catch((err) => { if (current) setError(err.message) })
 

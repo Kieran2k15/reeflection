@@ -6,10 +6,11 @@ import ConfirmDialog from './ConfirmDialog'
 import PhotoTile from './PhotoTile'
 
 // A dive's or trip's Photos tab: add photos (dropped or picked), and all of its photos, each one deletable. A trip's are
-// its own and its dives', and photos added there are the trip's own. With none yet, a big box to drop them in. Once
+// its own and its dives', and photos added there are the trip's own. With no place, every photo (the Photos page), and
+// photos added there are on no dive or trip. With none yet, a big box to drop them in. Once
 // there are some, a small "+ Add photos" tile at the start of the grid, like Trips
 export default function PhotosTab({ place, photos, error, onUploaded, onDeleted }: {
-  place: PhotoPlace // where photos added here go
+  place?: PhotoPlace // where photos added here go
   photos: Photo[] | null
   error: string // loading the photos failed
   onUploaded: () => void // read the photos again
@@ -71,7 +72,7 @@ export default function PhotosTab({ place, photos, error, onUploaded, onDeleted 
         <div className="photo-grid photo-grid-large">
           <AddPhotos tile progress={progress} onFiles={upload} />
           {photos.map((photo) => (
-            <PhotoTile key={photo.id} photo={photo} withDay={'tripId' in place} onDelete={() => { setDeleteError(''); setDeleting(photo) }} />
+            <PhotoTile key={photo.id} photo={photo} withDay={!place || 'tripId' in place} onDelete={() => { setDeleteError(''); setDeleting(photo) }} />
           ))}
         </div>
       )}

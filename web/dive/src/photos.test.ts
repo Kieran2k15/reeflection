@@ -36,6 +36,12 @@ describe('photo API', () => {
     expect(fetchMock).toHaveBeenLastCalledWith('/dive/pictures?trip_id=t1', expect.anything())
   })
 
+  test('every photo, with no dive or trip', async () => {
+    fetchMock.mockResolvedValue(respond(200, [PHOTO]))
+    expect(await getPhotos()).toEqual([PHOTO])
+    expect(fetchMock).toHaveBeenCalledWith('/dive/pictures', expect.anything())
+  })
+
   test("a photo's files, for <img src>", () => {
     expect(photoURL('p1', 'thumb')).toBe('/dive/pictures/p1/thumb')
     expect(photoURL('p1', 'full')).toBe('/dive/pictures/p1/full')
@@ -58,6 +64,13 @@ describe('photo API', () => {
     fetchMock.mockResolvedValueOnce(respond(201, { id: 'p9' }))
     expect(await uploadPhoto(file(), { tripId: 't1' })).toEqual({ id: 'p9', diveId: null, tripId: 't1', duplicate: false })
     expect(fetchMock.mock.calls[0][1].body.get('metadata')).toBe('{"trip_id":"t1"}')
+  })
+
+  // From the Photos page: on no dive or trip
+  test('uploads a photo to neither', async () => {
+    fetchMock.mockResolvedValueOnce(respond(201, { id: 'p9' }))
+    expect(await uploadPhoto(file())).toEqual({ id: 'p9', diveId: null, tripId: null, duplicate: false })
+    expect(fetchMock.mock.calls[0][1].body.get('metadata')).toBe('{}')
   })
 
   // The server redirects to the photo already there, and fetch follows it: that photo, wherever it is

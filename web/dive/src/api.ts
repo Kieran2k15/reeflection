@@ -531,11 +531,15 @@ export type UploadedPhoto = {
 // The most times an upload is tried when the server is busy (503), waiting as it says (Retry-After) in between
 const UPLOAD_TRIES = 10
 
-// GET /dive/pictures?dive_id= or ?trip_id=
-// A dive's photos, or a trip's (its own and its dives'), in the order they were taken
-export async function getPhotos(place: PhotoPlace): Promise<Photo[]> {
-  const query = 'diveId' in place ? `dive_id=${encodeURIComponent(place.diveId)}` : `trip_id=${encodeURIComponent(place.tripId)}`
-  const res = await apiFetch(`/dive/pictures?${query}`)
+// GET /dive/pictures?dive_id= or ?trip_id=, or neither for all of them
+// A dive's photos, or a trip's (its own and its dives'), in the order they were taken. With no place, every photo,
+// newest first
+export async function getPhotos(place?: PhotoPlace): Promise<Photo[]> {
+  let query = ''
+  if (place) {
+    query = 'diveId' in place ? `?dive_id=${encodeURIComponent(place.diveId)}` : `?trip_id=${encodeURIComponent(place.tripId)}`
+  }
+  const res = await apiFetch(`/dive/pictures${query}`)
   if (!res.ok) throw await failure(res)
   return res.json()
 }
@@ -549,9 +553,10 @@ export function photoURL(id: string, size: 'full' | 'thumb'): string {
 // POST /dive/pictures, multipart: the photo, and its dive or trip in "metadata". The server shrinks it and reads its
 // time. A busy server (503) is tried again after the wait it asks for. The same photo again is answered with a redirect
 // to the one already there, which fetch follows: res.redirected
-export async function uploadPhoto(file: File, place: PhotoPlace): Promise<UploadedPhoto> {
+// With no place, the photo is on no dive or trip (the Photos page)
+export async function uploadPhoto(file: File, place?: PhotoPlace): Promise<UploadedPhoto> {
 
-  const metadata: { dive_id?: string, trip_id?: string } = 'diveId' in place ? { dive_id: place.diveId } : { trip_id: place.tripId }
+  const metadata: { dive_id?: string, trip_id?: string } = !place ? {} : 'diveId' in place ? { dive_id: place.diveId } : { trip_id: place.tripId }
 
   for (let tries = 1; ; tries++) {
 
