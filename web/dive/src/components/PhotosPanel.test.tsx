@@ -18,7 +18,7 @@ describe('PhotosPanel', () => {
     expect(images).toHaveLength(OVERVIEW_PHOTOS)
     expect(images[0]).toHaveAttribute('src', '/dive/pictures/p1/thumb')
     expect(images[0].closest('a')).toHaveAttribute('href', '/dive/pictures/p1/full')
-    expect(images[0]).toHaveAccessibleName(/^Photo taken at .*1.* \(opens full size\)$/)
+    expect(images[0]).toHaveAccessibleName(/^Photo taken at .*1/)
 
     await userEvent.click(screen.getByRole('button', { name: 'All 9 photos →' }))
     expect(onShowAll).toHaveBeenCalled()
@@ -46,7 +46,7 @@ describe('PhotosPanel', () => {
     expect(screen.getByRole('button', { name: 'Add photos from this trip' })).toBeInTheDocument()
 
     rerender(<PhotosPanel addLabel="Add photos from this trip" withDay photos={photos(1)} readOnly={false} onShowAll={() => {}} />)
-    expect(screen.getByRole('img')).toHaveAccessibleName(/^Photo taken at Dec 16, .*\(opens full size\)$/)
+    expect(screen.getByRole('img')).toHaveAccessibleName(/^Photo taken at Dec 16, /)
   })
 
   // A trip's panel has a heading, with the link to all of them beside it

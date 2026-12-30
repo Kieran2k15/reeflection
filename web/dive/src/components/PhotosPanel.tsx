@@ -1,20 +1,25 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import type { Photo } from '../api'
 import PhotoTile from './PhotoTile'
+import PhotoViewer from './PhotoViewer'
 
 // How many photos an Overview shows: one row of them (two on a phone). All of them are on its Photos tab
 export const OVERVIEW_PHOTOS = 4
 
 // The Photos panel on a dive's or trip's Overview: its first few photos, and a link to the Photos tab for the rest and
 // for adding more. With none yet, just a slim prompt to add some (nothing for a read-only session). Nothing while they load
-export default function PhotosPanel({ photos, readOnly, heading, addLabel, withDay = false, onShowAll }: {
+export default function PhotosPanel({ photos, readOnly, heading, addLabel, withDay = false, onShowAll, onChanged }: {
   photos: Photo[] | null
   readOnly: boolean
   heading?: string // ex. "Photos" on a trip's page, with the link to all of them beside it. None on a dive's
   addLabel: string // the prompt with none yet, ex. "Add photos from this dive"
   withDay?: boolean // the day on each photo too, for a trip
   onShowAll: () => void // opens the Photos tab
+  onChanged?: () => void // a photo was moved to another dive or trip (in the viewer): read them again
 }): ReactElement | null {
+
+  // The photo open in the viewer. Back and forward go through all of them, not just the few shown
+  const [viewing, setViewing] = useState<string | null>(null)
 
   if (photos === null) return null
 
@@ -48,9 +53,10 @@ export default function PhotosPanel({ photos, readOnly, heading, addLabel, withD
         </div>
       )}
       <div className="photo-grid">
-        {photos.slice(0, OVERVIEW_PHOTOS).map((photo) => <PhotoTile key={photo.id} photo={photo} withDay={withDay} />)}
+        {photos.slice(0, OVERVIEW_PHOTOS).map((photo) => <PhotoTile key={photo.id} photo={photo} withDay={withDay} onOpen={() => setViewing(photo.id)} />)}
       </div>
       {!heading && showAll && <p className="photo-panel-more">{showAll}</p>}
+      {viewing && <PhotoViewer photos={photos} id={viewing} readOnly={readOnly} onShow={setViewing} onChanged={onChanged} onClose={() => setViewing(null)} />}
     </section>
   )
 }

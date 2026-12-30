@@ -1024,6 +1024,59 @@ div.trip-card:has(.trip-card-link:hover) { border-color: var(--accent); }
 }
 .photo-delete:hover, .photo-delete:focus-visible { background: rgba(0, 0, 0, 0.8); }
 
+/* Photo viewer (components/PhotoViewer.tsx): a popup over the dimmed page, the photo on black with its details
+   beside it. Fills the screen on a phone. [open] only: a closed <dialog> must stay hidden */
+.photo-viewer {
+  width: min(1200px, calc(100vw - 64px)); height: min(820px, calc(100dvh - 64px)); max-width: none; max-height: none;
+  padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+  background: #000; color: var(--text);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.photo-viewer[open] { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); } /* minmax(0, …): the photo shrinks to fit, not the other way round */
+.photo-viewer::backdrop { background: rgba(0, 0, 0, 0.75); }
+.photo-viewer-stage { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+.photo-viewer-stage img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.photo-viewer-button {
+  display: flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px;
+  border: 0; border-radius: 20px;
+  background: rgba(0, 0, 0, 0.45); color: #fff;
+  cursor: pointer;
+}
+.photo-viewer-button:hover, .photo-viewer-button:focus-visible { background: rgba(0, 0, 0, 0.75); }
+.photo-viewer-close { position: absolute; top: 12px; right: 12px; }
+.photo-viewer-previous, .photo-viewer-next { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 22px; }
+.photo-viewer-previous { left: 12px; }
+.photo-viewer-next { right: 12px; }
+.photo-viewer-count { position: absolute; top: 20px; left: 16px; padding: 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 12px; }
+.photo-viewer-info { display: flex; flex-direction: column; gap: 16px; padding: 20px; background: var(--bg); overflow-y: auto; }
+.photo-viewer-info h2 { margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.photo-viewer-info p { margin: 0; }
+/* Picking the photo's trip and dive: the trip menu as wide as the panel, and the list of dives */
+.photo-viewer-info .trip-picker-inline { display: flex; }
+.photo-viewer-info .trip-menu { width: 100%; }
+.photo-viewer-dives {
+  width: 100%; margin-top: 8px; padding: 6px 8px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 14px;
+}
+.photo-viewer-dives:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.photo-viewer-info .link-button { padding: 0; font-size: 14px; }
+.photo-viewer-taken { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.photo-viewer-taken input {
+  padding: 6px 8px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 14px;
+  color-scheme: light dark; /* the picker's calendar follows dark mode */
+}
+.photo-viewer-taken input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.photo-viewer-taken-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+@media (max-width: 760px) {
+  .photo-viewer { width: 100vw; height: 100dvh; border-radius: 0; }
+  .photo-viewer[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .photo-viewer-info { max-height: 40dvh; }
+}
+
 /* A slim dashed row on a dive's Overview, in place of a panel with nothing in it yet: ex. "Add photos from this dive" */
 .add-prompt {
   display: flex; align-items: center; gap: 8px;

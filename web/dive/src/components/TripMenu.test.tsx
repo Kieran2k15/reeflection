@@ -135,4 +135,11 @@ describe('TripMenu', () => {
     await user.keyboard('{ArrowDown}{Enter}')
     expect(onPick).not.toHaveBeenCalled()
   })
+
+  // In a dialog (the photo viewer), an Escape left to the browser would close the dialog too
+  test('Escape closes just the menu', () => {
+    const { onClose } = renderMenu()
+    expect(fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })).toBe(false) // handled here
+    expect(onClose).toHaveBeenCalledWith(true)
+  })
 })

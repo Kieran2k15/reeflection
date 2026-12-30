@@ -12,15 +12,31 @@ export function photoTime(photo: Photo, withDay = false): string | null {
 }
 
 // One photo's thumbnail, cropped to fill its tile, with when it was taken along the bottom (withDay: the day too, for
-// a trip's photos). Opens full size when clicked. With onDelete, a delete button in the corner
-export default function PhotoTile({ photo, withDay = false, onDelete }: { photo: Photo, withDay?: boolean, onDelete?: () => void }): ReactElement {
+// a trip's photos). A click calls onOpen (its grid opens PhotoViewer). It's still a link to the full-size photo, so
+// Cmd-click or a middle click opens that in a new tab. With onDelete, a delete button in the corner
+export default function PhotoTile({ photo, withDay = false, onOpen, onDelete }: {
+  photo: Photo
+  withDay?: boolean
+  onOpen?: () => void
+  onDelete?: () => void
+}): ReactElement {
 
   const time = photoTime(photo, withDay)
 
   return (
     <div className="photo-tile">
-      <a href={photoURL(photo.id, 'full')} target="_blank" rel="noreferrer">
-        <img src={photoURL(photo.id, 'thumb')} alt={time ? `Photo taken at ${time} (opens full size)` : 'Photo (opens full size)'} loading="lazy" />
+      <a
+        href={photoURL(photo.id, 'full')}
+        target="_blank"
+        rel="noreferrer"
+        onClick={(e) => {
+          // A plain click opens the viewer. With a key held (new tab or window), the link does what it does
+          if (!onOpen || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          e.preventDefault()
+          onOpen()
+        }}
+      >
+        <img src={photoURL(photo.id, 'thumb')} alt={time ? `Photo taken at ${time}` : 'Photo'} loading="lazy" />
         {time && <span className="photo-time" aria-hidden="true">{time}</span>}
       </a>
       {onDelete && (

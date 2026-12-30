@@ -72,7 +72,10 @@ export default function TripMenu({ trips, currentId, canRemove, busy, error, onP
       event.preventDefault()
       choose(items[active])
     }
-    if (event.key === 'Escape') onClose(true)
+    if (event.key === 'Escape') {
+      event.preventDefault() // only the menu: in a dialog (the photo viewer), Escape would close that too
+      onClose(true)
+    }
   }
 
   return (

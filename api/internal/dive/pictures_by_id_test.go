@@ -133,6 +133,26 @@ func TestUpdatePicture(t *testing.T) {
 		t.Errorf("moved another user's picture into trip %v", derefString(theirs.TripID))
 	}
 
+	// When it was taken: set, then cleared, a bad time refused. Its place stays as it was
+	for _, step := range []struct {
+		body string
+		code int
+		want string
+	}{
+		{`{"taken_at": "2026-12-16T19:01:00"}`, http.StatusNoContent, "2026-12-16T19:01:00"},
+		{`{"taken_at": "2026-12-16 19:01"}`, http.StatusBadRequest, "2026-12-16T19:01:00"},
+		{`{"taken_at": "2026-12-16T19:01:00Z"}`, http.StatusBadRequest, "2026-12-16T19:01:00"}, // no time zone
+		{`{"taken_at": ""}`, http.StatusNoContent, "none"},
+	} {
+		if code := testPatch(r, "/dive/pictures/pic-1", step.body); code != step.code {
+			t.Errorf("%s: got %d, want %d", step.body, code, step.code)
+		}
+		p := testFindPicture(store, "pic-1")
+		if derefString(p.TakenAt) != step.want || p.DiveID != nil || p.TripID != nil {
+			t.Errorf("%s: taken at %v on dive %v, trip %v; want %s, unassigned", step.body, derefString(p.TakenAt), derefString(p.DiveID), derefString(p.TripID), step.want)
+		}
+	}
+
 	// A read-only session (ex. the demo) can't move pictures
 	readOnly := testUser
 	readOnly.ReadOnly = true

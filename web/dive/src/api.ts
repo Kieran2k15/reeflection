@@ -585,6 +585,18 @@ export async function uploadPhoto(file: File, place?: PhotoPlace): Promise<Uploa
   }
 }
 
+// Moves a photo (PATCH /dive/pictures/:id): onto a dive (its trip is the dive's), or onto a trip as the trip's own (off
+// any dive). "" clears one. A photo is on a dive or a trip, so setting one clears the other. taken_at: when it was
+// taken, a local time like "2026-12-16T19:01:12" ("" clears it). A field left out stays
+export async function updatePhoto(id: string, changes: { dive_id?: string, trip_id?: string, taken_at?: string }): Promise<void> {
+  const res = await apiFetch(`/dive/pictures/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  })
+  if (!res.ok) throw await failure(res)
+}
+
 // Deletes one of the user's photos, and its files
 export async function deletePhoto(id: string): Promise<void> {
   const res = await apiFetch(`/dive/pictures/${encodeURIComponent(id)}`, { method: 'DELETE' })
