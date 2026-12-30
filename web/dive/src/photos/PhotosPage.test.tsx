@@ -70,6 +70,15 @@ describe('PhotosPage', () => {
     expect(screen.getAllByRole('img', { name: 'Not on this dive' })).toHaveLength(1)
   })
 
+  test('a click on the not-on-this-dive mark opens the photo too', async () => {
+    vi.mocked(getPhotos).mockResolvedValue([photo('p1', 'd1'), photo('p2')]) // both Dec 16
+    vi.mocked(listDives).mockResolvedValue([makeDive({ id: 'd1', trip_id: null, site_name: 'Breakwater', dive_date: '2026-12-16' })])
+    const user = renderPage()
+
+    await user.click(await screen.findByRole('img', { name: 'Not on this dive' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
   test("the trips don't load: the photos in one grid", async () => {
     vi.mocked(getPhotos).mockResolvedValue([photo('p1', 'd1')])
     vi.mocked(getTrips).mockRejectedValue(new Error('Server error'))

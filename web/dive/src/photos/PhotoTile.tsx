@@ -39,18 +39,19 @@ export default function PhotoTile({ photo, withDay = false, apart, onOpen }: {
         }}
       >
         <img src={photoURL(photo.id, 'thumb')} alt={time ? `Photo taken at ${time}` : 'Photo'} loading="lazy" />
+        {/* Inside the link, so a click on it opens the photo too */}
+        {apart && (
+          <span className="photo-apart" role="img" aria-label={apart} title={apart}>
+            {/* A broken chain link */}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 17H7A5 5 0 0 1 7 7h2" />
+              <path d="M15 7h2a5 5 0 0 1 4 8" />
+              <path d="M8 12h3" />
+              <path d="M2 2l20 20" />
+            </svg>
+          </span>
+        )}
       </a>
-      {apart && (
-        <span className="photo-apart" role="img" aria-label={apart} title={apart}>
-          {/* A broken chain link */}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 17H7A5 5 0 0 1 7 7h2" />
-            <path d="M15 7h2a5 5 0 0 1 4 8" />
-            <path d="M8 12h3" />
-            <path d="M2 2l20 20" />
-          </svg>
-        </span>
-      )}
     </div>
   )
 }

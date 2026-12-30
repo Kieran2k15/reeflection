@@ -340,6 +340,20 @@ describe('downloading a photo', () => {
     expect(await screen.findByText("Couldn't download it: Server error")).toBeInTheDocument()
   })
 
+  test("a download that fails after moving to another photo isn't shown with that one", async () => {
+    let fail: (reason: Error) => void = () => {}
+    vi.mocked(getPhotoFile).mockReturnValue(new Promise((_, reject) => { fail = reject }))
+    const user = renderViewer()
+
+    await user.click(screen.getByRole('button', { name: 'Download photo' }))
+    await user.click(screen.getByRole('button', { name: 'Next photo' }))
+    fail(new Error('Server error'))
+
+    await waitFor(() => expect(shown()).toBe('/dive/pictures/p2/full'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByText(/Couldn't download it/)).toBeNull()
+  })
+
   test('photoFileName: when it was taken, or its ID', () => {
     expect(photoFileName(photo('p1'))).toBe('photo-2026-12-16-19-01-12.jpg')
     expect(photoFileName(photo('p9', { taken_at: null }))).toBe('photo-p9.jpg')

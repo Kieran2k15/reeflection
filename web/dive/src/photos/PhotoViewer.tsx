@@ -44,6 +44,10 @@ export default function PhotoViewer({ photos, id, readOnly = false, onShow, onCh
   const [downloadError, setDownloadError] = useState('')
   useEffect(() => setDownloadError(''), [id])
 
+  // The photo showing now, for a download that fails after another photo is showing: that failure isn't this one's
+  const showingId = useRef(id)
+  showingId.current = id
+
   // Whether the last mouse press was outside the popup: a click off it closes it, but not a drag that ends there
   const pressedOutside = useRef(false)
 
@@ -113,7 +117,7 @@ export default function PhotoViewer({ photos, id, readOnly = false, onShow, onCh
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000) // once the browser has started saving it
     } catch (err) {
-      setDownloadError(err instanceof Error ? err.message : String(err))
+      if (showingId.current === photo.id) setDownloadError(err instanceof Error ? err.message : String(err))
     }
   }
 
