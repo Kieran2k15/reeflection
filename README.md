@@ -53,10 +53,16 @@ web/                   web frontend(s)
   dive/                dive frontend (React + TypeScript + Vite)
     src/App.tsx          sign-in check, top bar, and routes
     src/api.ts           API wrapper
-    src/format.ts        formats for dates, depths, durations for display
-    src/highlights.ts    chart highlights from the ones the API worked out
-    src/pages/           Frontend pages
-    src/components/      Frontend UI components
+    src/dives/           the Dives list and a dive's page: table, chart, notes, settings, reflection
+    src/dive-details/    a dive's details (weather, gear, gas...) and the form pieces for them
+    src/dive-site/       maps and the position picker
+    src/add-dives/       Upload dives: files, typed in by hand, logbook page scans
+    src/trips/           trips, their pages, covers and the trip picker
+    src/photos/          photo grids, upload, the viewer, the Photos page
+    src/summary/         the Summary and Stats pages
+    src/sign-in/         the sign-in page and its sample dive
+    src/shared/          used everywhere: dialogs, inline editing, formatting, the user menu
+    src/test/            test setup and fixtures
     src/assets/          Assets
     public/              Resources
     src/styles.css       CSS Styles
