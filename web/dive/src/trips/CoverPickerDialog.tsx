@@ -35,6 +35,9 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  // The trip's photos couldn't be loaded: said on the Photos tab, and the sketches can still be picked
+  const [photosError, setPhotosError] = useState('')
+
   // Each time the dialog opens, load both and start from the trip's current cover. A cover that isn't offered (ex. a
   // sketch that was removed, or a photo moved out of the trip) shows as the default
   useEffect(() => {
@@ -47,13 +50,26 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
     setPicked(null)
     setChosen(false)
     setError('')
+    setPhotosError('')
 
     // Ignore a reply that comes back after the dialog closed or moved to another trip
     let current = true
 
-    Promise.all([getPhotos({ tripId: trip.id }), getDrawings()])
-      .then(([tripPhotos, drawings]) => {
+    // Each on its own: the sketches can be picked without the photos. Without the sketches (and the Default among them)
+    // nothing can be, so that failure is the whole picker's
+    Promise.allSettled([getPhotos({ tripId: trip.id }), getDrawings()])
+      .then(([photosResult, drawingsResult]) => {
         if (!current) return
+
+        if (drawingsResult.status === 'rejected') {
+          setError(`Couldn't load the pictures: ${message(drawingsResult.reason)}`)
+          return
+        }
+
+        const drawings = drawingsResult.value
+        const tripPhotos = photosResult.status === 'fulfilled' ? photosResult.value : []
+        if (photosResult.status === 'rejected') setPhotosError(`Couldn't load the trip's photos: ${message(photosResult.reason)}`)
+
         const drawable = drawings.filter((picture) => hasDrawing(picture.id) && picture.id !== defaultPicture(trip.id))
         const isPhoto = tripPhotos.some((photo) => photo.id === trip.cover_id)
         const isSketch = drawable.some((picture) => picture.id === trip.cover_id)
@@ -63,9 +79,6 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
 
         // Its photos first, unless the cover is a sketch picked on purpose (or there are no photos)
         setTab(isPhoto || (!isSketch && tripPhotos.length > 0) ? 'photos' : 'sketches')
-      })
-      .catch((err) => {
-        if (current) setError(`Couldn't load the pictures: ${err.message}`)
       })
 
     return () => { current = false }
@@ -144,7 +157,9 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
 
               {tab === 'photos' && photos.length === 0 && (
                 <div className="cover-picker cover-picker-empty">
-                  <p className="muted">No photos in this trip yet. Add them on the trip's Photos tab, then pick one here.</p>
+                  {photosError
+                    ? <p className="error">{photosError}</p>
+                    : <p className="muted">No photos in this trip yet. Add them on the trip's Photos tab, then pick one here.</p>}
                 </div>
               )}
               {tab === 'photos' && photos.length > 0 && (
@@ -168,4 +183,9 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
       )}
     </ConfirmDialog>
   )
+}
+
+// What went wrong, as words
+function message(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason)
 }

@@ -245,6 +245,19 @@ describe('CoverPickerDialog', () => {
     expect(setTripCover).toHaveBeenCalledWith('t1', null)
   })
 
+  test("photos that won't load: said on the Photos tab, and a sketch can still be picked and saved", async () => {
+    vi.mocked(getPhotos).mockRejectedValue(new Error('server down'))
+    const { user } = await renderPicker(makeTrip({ id: 't1', name: 'Sipadan' }))
+    expect(screen.getByRole('button', { name: 'Sketches' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Sketch 1' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(setTripCover).toHaveBeenCalledWith('t1', MANTA.id)
+
+    await user.click(screen.getByRole('button', { name: 'Photos' }))
+    expect(screen.getByText("Couldn't load the trip's photos: server down")).toBeInTheDocument()
+  })
+
   test('Cancel closes without saving', async () => {
     const { onClose, user } = await renderPicker(makeTrip({ id: 't1', name: 'Sipadan' }))
     await user.click(screen.getByRole('button', { name: 'Sketch 1' }))
