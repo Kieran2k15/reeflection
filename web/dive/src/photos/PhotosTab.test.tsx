@@ -113,27 +113,18 @@ describe('PhotosTab', () => {
     expect(uploadPhotos).toHaveBeenCalledWith(expect.any(Array), undefined, expect.any(Function))
   })
 
-  test('deletes a photo after asking', async () => {
+  // Deleting is in the viewer (PhotoViewer's tests cover asking and failing): no delete button on the tiles
+  test('deletes a photo from the viewer, not the grid', async () => {
     vi.mocked(deletePhoto).mockResolvedValue()
     const { user, onDeleted } = renderTab([photo('p1')])
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: /^Delete the photo taken at / }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('Delete this photo?')
+    await user.click(screen.getByRole('img'))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete photo' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
 
     expect(deletePhoto).toHaveBeenCalledWith('p1')
     expect(onDeleted).toHaveBeenCalledWith('p1')
-  })
-
-  test("deleting that fails says why, and keeps the photo", async () => {
-    vi.mocked(deletePhoto).mockRejectedValue(new Error('server down'))
-    const { user, onDeleted } = renderTab([photo('p1')])
-
-    await user.click(screen.getByRole('button', { name: /^Delete the photo/ }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
-
-    expect(await within(screen.getByRole('dialog')).findByText('server down')).toBeInTheDocument()
-    expect(onDeleted).not.toHaveBeenCalled()
   })
 
   test('loading (no box to drop in yet), then none yet: the big box', () => {

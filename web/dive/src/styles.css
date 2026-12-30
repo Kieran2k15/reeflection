@@ -378,6 +378,7 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .about ul { margin: 0; padding-left: 20px; line-height: 1.7; }
 .page-head { display: flex; flex-direction: column; gap: 4px; }
 .page-head p { margin: 0; }
+
 .upload-note { margin: 0; }
 
 /* Scan logbook tab (ScanLogbook.tsx) */
@@ -781,6 +782,9 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .drop-zone:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .drop-zone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .drop-zone-files { margin-top: 8px; font-size: 14px; overflow-wrap: anywhere; }
+/* The slim one across the Photos page, above its sections */
+.drop-bar { padding: 10px 16px; border-width: 1px; font-size: 14px; }
+.drop-bar strong { color: var(--accent); font-weight: 500; }
 
 /* Children would fire dragleave on the box as the file passes over them, making it flicker */
 .drop-zone.dragging * { pointer-events: none; }
@@ -1014,33 +1018,24 @@ img.trip-cover { object-fit: cover; } /* a photo as the cover: cropped to fill, 
    across as fit. Two across on a phone */
 .photo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .photo-grid-large { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+
+/* Photos page: the photos under headings for trips, dives and days (photos/PhotoSections.tsx) */
+.photo-sections { display: flex; flex-direction: column; gap: 24px; }
+.photo-section { display: flex; flex-direction: column; gap: 8px; }
+.photo-section-head { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 16px; }
+.photo-section-head .muted { font-size: 13px; font-weight: 400; }
 @media (max-width: 760px) { .photo-grid, .photo-grid-large { grid-template-columns: repeat(2, 1fr); gap: 8px; } }
 .photo-tile { position: relative; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: var(--bg-subtle); }
 .photo-tile a { display: block; width: 100%; height: 100%; cursor: zoom-in; }
 .photo-tile a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } /* inside: the tile clips anything outside it */
 .photo-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-/* When it was taken, along the bottom */
-.photo-time {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  padding: 4px 8px;
-  background: rgba(0, 0, 0, 0.5);
-  color: #fff;
-  font-size: 12px;
-  text-align: right;
+/* A photo shown with a dive's (or trip's) but not on it: a dashed outline and a broken-link mark, top left */
+.photo-tile-apart { outline: 2px dashed var(--muted); outline-offset: -2px; }
+.photo-apart {
+  position: absolute; top: 6px; left: 6px; display: flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff;
 }
-
-/* Delete, in the top corner. Big enough to tap */
-.photo-delete {
-  position: absolute; top: 6px; right: 6px;
-  display: flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px;
-  border: 0; border-radius: 18px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  cursor: pointer;
-}
-.photo-delete:hover, .photo-delete:focus-visible { background: rgba(0, 0, 0, 0.8); }
 
 /* Photo viewer (photos/PhotoViewer.tsx): a popup over the dimmed page, the photo on black with its details
    beside it. Fills the screen on a phone. [open] only: a closed <dialog> must stay hidden */
@@ -1063,6 +1058,7 @@ img.trip-cover { object-fit: cover; } /* a photo as the cover: cropped to fill, 
 }
 .photo-viewer-button:hover, .photo-viewer-button:focus-visible { background: rgba(0, 0, 0, 0.75); }
 .photo-viewer-close { position: absolute; top: 12px; right: 12px; }
+.photo-viewer-download { position: absolute; top: 12px; right: 60px; } /* beside Close */
 .photo-viewer-previous, .photo-viewer-next { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 22px; }
 .photo-viewer-previous { left: 12px; }
 .photo-viewer-next { right: 12px; }
@@ -1080,6 +1076,10 @@ img.trip-cover { object-fit: cover; } /* a photo as the cover: cropped to fill, 
 }
 .photo-viewer-dives:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .photo-viewer-info .link-button { padding: 0; font-size: 14px; }
+/* Delete, at the bottom of the details, red. Asking first there too */
+.photo-viewer-delete { margin-top: auto; align-self: flex-start; display: flex; flex-direction: column; gap: 8px; }
+.photo-viewer-info .link-button.photo-viewer-delete { color: var(--error); }
+.photo-viewer-delete-actions { display: flex; gap: 8px; }
 .photo-viewer-taken { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .photo-viewer-taken input {
   padding: 6px 8px;

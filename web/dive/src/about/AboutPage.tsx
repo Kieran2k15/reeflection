@@ -51,7 +51,7 @@ export default function AboutPage(): ReactElement {
             (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>)
           </li>
           <li>Maps: <a href="https://cloud.google.com/maps-platform/terms" target="_blank" rel="noreferrer">Google Maps</a></li>
-          <li>Icons: <a href="https://lucide.dev" target="_blank" rel="noreferrer">Lucide</a> (ISC)</li>
+          <li>Icons: <a href="https://lucide.dev" target="_blank" rel="noreferrer">Lucide</a> (ISC), some from <a href="https://feathericons.com" target="_blank" rel="noreferrer">Feather</a> (MIT)</li>
           <li>
             Code: <a href="https://react.dev" target="_blank" rel="noreferrer">React</a>,{' '}
             <a href="https://reactrouter.com" target="_blank" rel="noreferrer">React Router</a>,{' '}

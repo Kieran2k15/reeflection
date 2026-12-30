@@ -1,18 +1,22 @@
 import { useState, type ReactElement } from 'react'
 import { Link } from 'react-router'
-import { deletePhoto, type Photo, type PhotoPlace, type UploadedPhoto } from '../api'
+import { type Photo, type PhotoPlace, type UploadedPhoto } from '../api'
 import { uploadPhotos, type PhotoUploadResult } from './photoUploads'
-import ConfirmDialog from '../shared/ConfirmDialog'
 import PhotoTile from './PhotoTile'
 import PhotoViewer from './PhotoViewer'
+import PhotoSections, { sectionPhotos, type PhotoSection } from './PhotoSections'
 
-// A dive's or trip's Photos tab: add photos (dropped or picked), and all of its photos, each one deletable. A trip's are
-// its own and its dives', and photos added there are the trip's own. With no place, every photo (the Photos page), and
-// photos added there are on no dive or trip. With none yet, a big box to drop them in. Once
-// there are some, a small "+ Add photos" tile at the start of the grid, like Trips
-export default function PhotosTab({ place, photos, error, onUploaded, onDeleted }: {
+// A dive's or trip's Photos tab: add photos (dropped or picked), and all of its photos, each opening in the viewer
+// (where it can be deleted). A trip's are its own and its dives', and photos added there are the trip's own. With no
+// place, every photo (the Photos page), and photos added there are on no dive or trip. With none yet, a big box to
+// drop them in. Once there are some, a small "+ Add photos" tile at the start of the grid, like Trips. With sections
+// (the Photos page), the photos show under headings (trips, dives, days), with a slim "+ Add photos" bar above them.
+// On the Photos page, photos added during this visit go on top, under "Just added", wherever their dates would put
+// them
+export default function PhotosTab({ place, photos, sections, error, onUploaded, onDeleted }: {
   place?: PhotoPlace // where photos added here go
   photos: Photo[] | null
+  sections?: PhotoSection[] // the same photos, under headings
   error: string // loading the photos failed
   onUploaded: () => void // read the photos again (also after one is moved to another dive or trip)
   onDeleted: (id: string) => void
@@ -24,13 +28,18 @@ export default function PhotosTab({ place, photos, error, onUploaded, onDeleted 
   // What happened to the last upload's photos
   const [results, setResults] = useState<PhotoUploadResult[] | null>(null)
 
-  // The photo being deleted (asked first), and whether that failed
-  const [deleting, setDeleting] = useState<Photo | null>(null)
-  const [deleteBusy, setDeleteBusy] = useState(false)
-  const [deleteError, setDeleteError] = useState('')
-
   // The photo open in the viewer
   const [viewing, setViewing] = useState<string | null>(null)
+
+  // Photos added during this visit, newest upload first. The Photos page only: a dive's or trip's are few, in time
+  // order
+  const [justAdded, setJustAdded] = useState<string[]>([])
+
+  // One photo's tile: opens the viewer (where it can be deleted). apart: marked as not on the dive or trip it shows
+  // with
+  function tile(photo: Photo, apart?: string): ReactElement {
+    return <PhotoTile key={photo.id} photo={photo} withDay={!place || 'tripId' in place} apart={apart} onOpen={() => setViewing(photo.id)} />
+  }
 
   async function upload(files: File[]): Promise<void> {
     if (files.length === 0 || progress) return
@@ -42,23 +51,26 @@ export default function PhotosTab({ place, photos, error, onUploaded, onDeleted 
 
     setProgress(null)
     setResults(done)
+    if (!place) {
+      const added = done.flatMap((result) => result.uploaded && !result.uploaded.duplicate ? [result.uploaded.id] : [])
+      setJustAdded((earlier) => [...added, ...earlier])
+    }
     onUploaded()
   }
 
-  async function confirmDelete(): Promise<void> {
-    if (!deleting) return
-    setDeleteBusy(true)
-    setDeleteError('')
-    try {
-      await deletePhoto(deleting.id)
-      onDeleted(deleting.id)
-      setDeleting(null)
-    } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setDeleteBusy(false)
-    }
-  }
+  // Just added first, then the rest: in their sections, or in one grid when there are none
+  const addedIds = new Set(justAdded)
+  const added = justAdded.flatMap((id) => photos?.filter((photo) => photo.id === id) ?? [])
+  const rest = photos?.filter((photo) => !addedIds.has(photo.id)) ?? []
+  const notAdded = (list: Photo[]) => list.filter((photo) => !addedIds.has(photo.id))
+  const restSections = sections?.map((section): PhotoSection => 'sameDay' in section
+    ? { ...section, photos: notAdded(section.photos), sameDay: notAdded(section.sameDay) }
+    : { ...section, photos: notAdded(section.photos) })
+    .filter((section) => sectionPhotos(section).length > 0)
+  const shownSections: PhotoSection[] | undefined = added.length > 0 ? [{ kind: 'added', photos: added }, ...(restSections ?? [])] : restSections
+
+  // Back and forward go through the photos in the order they show
+  const inOrder = shownSections ? [...shownSections.flatMap(sectionPhotos), ...(sections ? [] : rest)] : photos ?? []
 
   return (
     <>
@@ -72,37 +84,33 @@ export default function PhotosTab({ place, photos, error, onUploaded, onDeleted 
       {results && <UploadSummary results={results} shown={photos ?? []} />}
 
       {/* Some: the small add tile, then the photos. How many is on the tab */}
-      {photos !== null && photos.length > 0 && (
+      {photos !== null && photos.length > 0 && !shownSections && (
         <div className="photo-grid photo-grid-large">
           <AddPhotos tile progress={progress} onFiles={upload} />
-          {photos.map((photo) => (
-            <PhotoTile key={photo.id} photo={photo} withDay={!place || 'tripId' in place} onOpen={() => setViewing(photo.id)} onDelete={() => { setDeleteError(''); setDeleting(photo) }} />
-          ))}
+          {photos.map((photo) => tile(photo))}
         </div>
       )}
 
-      {viewing && photos && <PhotoViewer photos={photos} id={viewing} onShow={setViewing} onChanged={onUploaded} onClose={() => setViewing(null)} />}
+      {/* In sections: a slim bar to add photos, then a heading and grid for each (and with only "Just added", the rest in
+          one grid under it) */}
+      {photos !== null && photos.length > 0 && shownSections && (
+        <>
+          <AddPhotos bar progress={progress} onFiles={upload} />
+          <PhotoSections sections={shownSections} tile={tile} />
+          {!sections && rest.length > 0 && <div className="photo-grid photo-grid-large">{rest.map((photo) => tile(photo))}</div>}
+        </>
+      )}
 
-      <ConfirmDialog
-        open={deleting !== null}
-        title="Delete this photo?"
-        confirmLabel="Delete"
-        danger
-        busy={deleteBusy}
-        onConfirm={confirmDelete}
-        onCancel={() => setDeleting(null)}
-      >
-        <p>It can't be undone.</p>
-        {deleteError && <p className="error">{deleteError}</p>}
-      </ConfirmDialog>
+      {viewing && photos && <PhotoViewer photos={inOrder} id={viewing} onShow={setViewing} onChanged={onUploaded} onDeleted={onDeleted} onClose={() => setViewing(null)} />}
     </>
   )
 }
 
-// Where photos are dropped, or clicked to pick them: a big box, or with tile a small one the size of a photo.
-// Shows the upload's progress while it runs
-function AddPhotos({ tile = false, progress, onFiles }: {
+// Where photos are dropped, or clicked to pick them: a big box, with tile a small one the size of a photo, or with bar
+// a slim one across the page (above the Photos page's sections). Shows the upload's progress while it runs
+function AddPhotos({ tile = false, bar = false, progress, onFiles }: {
   tile?: boolean
+  bar?: boolean
   progress: { done: number, total: number } | null
   onFiles: (files: File[]) => void
 }): ReactElement {
@@ -110,7 +118,7 @@ function AddPhotos({ tile = false, progress, onFiles }: {
   // A photo is being dragged over it
   const [dragging, setDragging] = useState(false)
 
-  const classes = (tile ? 'photo-tile photo-add' : 'drop-zone') + (dragging ? ' dragging' : '')
+  const classes = (bar ? 'drop-zone drop-bar' : tile ? 'photo-tile photo-add' : 'drop-zone') + (dragging ? ' dragging' : '')
 
   return (
     <label
@@ -137,8 +145,8 @@ function AddPhotos({ tile = false, progress, onFiles }: {
         }}
       />
       {progress && <strong>Adding photos... {progress.done} of {progress.total}</strong>}
-      {!progress && tile && <strong>+ Add photos</strong>}
-      {!progress && !tile && (
+      {!progress && (tile || bar) && <strong>+ Add photos</strong>}
+      {!progress && !tile && !bar && (
         <>
           <strong>Drop photos here</strong>
           <span className="muted">JPEG, PNG or WebP</span>

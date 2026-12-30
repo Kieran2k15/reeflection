@@ -11,20 +11,22 @@ export function photoTime(photo: Photo, withDay = false): string | null {
   return `${new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${time}`
 }
 
-// One photo's thumbnail, cropped to fill its tile, with when it was taken along the bottom (withDay: the day too, for
-// a trip's photos). A click calls onOpen (its grid opens PhotoViewer). It's still a link to the full-size photo, so
-// Cmd-click or a middle click opens that in a new tab. With onDelete, a delete button in the corner
-export default function PhotoTile({ photo, withDay = false, onOpen, onDelete }: {
+// One photo's thumbnail, cropped to fill its tile. When it was taken is in its name, for screen readers (withDay: the
+// day too, for a trip's photos), and in the viewer. A click calls onOpen (its grid opens PhotoViewer, where it can be
+// deleted). It's still a link to the full-size photo, so Cmd-click or a middle click opens that in a new tab. With
+// apart (ex. "Not on this dive"), a dashed outline and an unlinked-chain mark saying so: shown with a dive's photos,
+// but not on it
+export default function PhotoTile({ photo, withDay = false, apart, onOpen }: {
   photo: Photo
   withDay?: boolean
+  apart?: string
   onOpen?: () => void
-  onDelete?: () => void
 }): ReactElement {
 
   const time = photoTime(photo, withDay)
 
   return (
-    <div className="photo-tile">
+    <div className={apart ? 'photo-tile photo-tile-apart' : 'photo-tile'}>
       <a
         href={photoURL(photo.id, 'full')}
         target="_blank"
@@ -37,14 +39,17 @@ export default function PhotoTile({ photo, withDay = false, onOpen, onDelete }: 
         }}
       >
         <img src={photoURL(photo.id, 'thumb')} alt={time ? `Photo taken at ${time}` : 'Photo'} loading="lazy" />
-        {time && <span className="photo-time" aria-hidden="true">{time}</span>}
       </a>
-      {onDelete && (
-        <button type="button" className="photo-delete" aria-label={time ? `Delete the photo taken at ${time}` : 'Delete this photo'} onClick={onDelete}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
+      {apart && (
+        <span className="photo-apart" role="img" aria-label={apart} title={apart}>
+          {/* A broken chain link */}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 17H7A5 5 0 0 1 7 7h2" />
+            <path d="M15 7h2a5 5 0 0 1 4 8" />
+            <path d="M8 12h3" />
+            <path d="M2 2l20 20" />
           </svg>
-        </button>
+        </span>
       )}
     </div>
   )

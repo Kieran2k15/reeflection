@@ -4,14 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { getDive, getTrip, getTrips, listDives, updatePhoto, type Photo } from '../api'
+import { deletePhoto, getDive, getPhotoFile, getTrip, getTrips, listDives, updatePhoto, type Photo } from '../api'
 import { makeDive, makeTrip } from '../test/fixtures'
 import PhotosPanel from './PhotosPanel'
-import PhotoViewer, { photoTakenAt } from './PhotoViewer'
+import PhotoViewer, { photoFileName, photoTakenAt } from './PhotoViewer'
 
 vi.mock('../api', async (importOriginal) => ({
   ...await importOriginal<typeof import('../api')>(),
-  getDive: vi.fn(), getTrip: vi.fn(), getTrips: vi.fn(), listDives: vi.fn(), updatePhoto: vi.fn(),
+  getDive: vi.fn(), getTrip: vi.fn(), getTrips: vi.fn(), listDives: vi.fn(), updatePhoto: vi.fn(), deletePhoto: vi.fn(), getPhotoFile: vi.fn(),
 }))
 
 const photo = (id: string, fields: Partial<Photo> = {}): Photo =>
@@ -25,6 +25,7 @@ beforeEach(() => {
   vi.mocked(getTrips).mockResolvedValue(TRIPS)
   vi.mocked(listDives).mockImplementation(async (tripId = '') => DIVES.filter((dive) => !tripId || dive.trip_id === tripId))
   vi.mocked(updatePhoto).mockResolvedValue()
+  vi.mocked(deletePhoto).mockReset().mockResolvedValue()
 })
 
 const TRIPS = [makeTrip({ id: 't1', name: 'Raja Ampat' }), makeTrip({ id: 't2', name: 'Bonaire' })]
@@ -40,15 +41,16 @@ afterEach(() => {
 })
 
 // The viewer as a grid uses it: which photo is open, kept by the parent
-function Viewer({ photos = PHOTOS, start = 'p1', readOnly = false, onChanged, onClose = () => {} }: {
+function Viewer({ photos = PHOTOS, start = 'p1', readOnly = false, onChanged, onDeleted, onClose = () => {} }: {
   photos?: Photo[]
   start?: string
   readOnly?: boolean
   onChanged?: () => void
+  onDeleted?: (id: string) => void
   onClose?: () => void
 }) {
   const [id, setId] = useState(start)
-  return <PhotoViewer photos={photos} id={id} readOnly={readOnly} onShow={setId} onChanged={onChanged} onClose={onClose} />
+  return <PhotoViewer photos={photos} id={id} readOnly={readOnly} onShow={setId} onChanged={onChanged} onDeleted={onDeleted} onClose={onClose} />
 }
 
 function renderViewer(props: Parameters<typeof Viewer>[0] = {}) {
@@ -125,7 +127,7 @@ describe('PhotoViewer', () => {
 
   test('one photo: no back, forward or count', () => {
     renderViewer({ photos: [PHOTOS[0]] })
-    expect(within(viewer()).queryByRole('button', { name: /photo$/ })).toBeNull()
+    expect(within(viewer()).queryByRole('button', { name: /^(Previous|Next) photo$/ })).toBeNull()
     expect(within(viewer()).queryByText('1 of 1')).toBeNull()
   })
 
@@ -309,6 +311,98 @@ describe('moving a photo to another dive or trip', () => {
     expect(within(viewer()).queryByRole('combobox')).toBeNull()
     expect(within(viewer()).queryByRole('button', { name: 'Change trip' })).toBeNull()
     expect(within(viewer()).queryByRole('button', { name: 'Change dive' })).toBeNull()
+  })
+})
+
+describe('downloading a photo', () => {
+
+  test('saves the full-size copy, named for when it was taken', async () => {
+    const blob = new Blob(['jpeg'], { type: 'image/jpeg' })
+    vi.mocked(getPhotoFile).mockResolvedValue(blob)
+    URL.createObjectURL = vi.fn(() => 'blob:photo')
+    URL.revokeObjectURL = vi.fn()
+    let saved: { href: string, download: string } | null = null
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved = { href: this.href, download: this.download }
+    })
+    const user = renderViewer()
+
+    await user.click(screen.getByRole('button', { name: 'Download photo' }))
+
+    expect(getPhotoFile).toHaveBeenCalledWith('p1')
+    await waitFor(() => expect(saved).toEqual({ href: 'blob:photo', download: 'photo-2026-12-16-19-01-12.jpg' }))
+  })
+
+  test("a download that fails says why", async () => {
+    vi.mocked(getPhotoFile).mockRejectedValue(new Error('Server error'))
+    const user = renderViewer({ readOnly: true }) // the demo can download too
+    await user.click(screen.getByRole('button', { name: 'Download photo' }))
+    expect(await screen.findByText("Couldn't download it: Server error")).toBeInTheDocument()
+  })
+
+  test('photoFileName: when it was taken, or its ID', () => {
+    expect(photoFileName(photo('p1'))).toBe('photo-2026-12-16-19-01-12.jpg')
+    expect(photoFileName(photo('p9', { taken_at: null }))).toBe('photo-p9.jpg')
+  })
+})
+
+describe('deleting a photo', () => {
+
+  test('asks first, then deletes it and says so', async () => {
+    const onDeleted = vi.fn()
+    const user = renderViewer({ onDeleted })
+
+    await user.click(screen.getByRole('button', { name: 'Delete photo' }))
+    expect(deletePhoto).not.toHaveBeenCalled()
+    expect(screen.getByText("Delete this photo? It can't be undone.")).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(deletePhoto).toHaveBeenCalledWith('p1')
+    expect(onDeleted).toHaveBeenCalledWith('p1')
+  })
+
+  test('Cancel keeps it', async () => {
+    const user = renderViewer({ onDeleted: vi.fn() })
+    await user.click(screen.getByRole('button', { name: 'Delete photo' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(deletePhoto).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Delete photo' })).toBeInTheDocument()
+  })
+
+  test('a delete that fails says why, and the photo stays', async () => {
+    vi.mocked(deletePhoto).mockRejectedValue(new Error('Server error'))
+    const onDeleted = vi.fn()
+    const user = renderViewer({ onDeleted })
+    await user.click(screen.getByRole('button', { name: 'Delete photo' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText("Couldn't delete it: Server error")).toBeInTheDocument()
+    expect(onDeleted).not.toHaveBeenCalled()
+  })
+
+  test('moving to another photo stops asking', async () => {
+    const user = renderViewer({ onDeleted: vi.fn() })
+    await user.click(screen.getByRole('button', { name: 'Delete photo' }))
+    await user.click(screen.getByRole('button', { name: 'Next photo' }))
+    expect(screen.getByRole('button', { name: 'Delete photo' })).toBeInTheDocument()
+  })
+
+  // An Overview reads its photos again after a delete. The photo goes straight away, even if that never comes back
+  test("on an Overview, the deleted photo goes without waiting for the photos to be read again", async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter><PhotosPanel photos={[PHOTOS[0], PHOTOS[1]]} readOnly={false} addLabel="Add photos" onShowAll={() => {}} onChanged={() => {}} /></MemoryRouter>)
+
+    await user.click(screen.getAllByRole('img')[0])
+    await user.click(screen.getByRole('button', { name: 'Delete photo' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(deletePhoto).toHaveBeenCalledWith('p1')
+    await waitFor(() => expect(shown()).toBe('/dive/pictures/p2/full')) // the viewer moved on
+    expect(document.querySelectorAll('.photo-grid img')).toHaveLength(1)
+  })
+
+  test('read-only, or nowhere to delete it from: no delete', () => {
+    renderViewer({ readOnly: true, onDeleted: vi.fn() })
+    expect(screen.queryByRole('button', { name: 'Delete photo' })).toBeNull()
   })
 })
 
