@@ -26,7 +26,10 @@ api/
     users/             users and their login methods (users, identities tables)
     places/            nearest town for GPS coordinates (GeoNames list built into the binary)
     dive/              dive features, including log upload endpoint
-      handler.go         endpoints: upload, list dives, get dive, delete
+      handler.go         the routes, the stores the endpoints use, and shared limits
+      upload.go          POST /dive/dives/upload: dive computer files
+      dives.go           list, get, change and delete dives
+      new_dive.go        dives entered by hand or read from a logbook page
       config.go          GET /dive/config (Google Maps key for the frontend)
       detect.go          works out a file's format (FIT or UDDF)
       parse.go           parses raw dive files (parse_fit.go: Garmin, parse_uddf.go: Shearwater)

@@ -11,7 +11,7 @@ export function apiFetch(path: string, init?: RequestInit) {
 }
 
 //
-// Types, matching the Go JSON (api/internal/dive/parse.go and handler.go)
+// Types, matching the Go JSON (api/internal/dive/parse.go, dives.go and the other endpoint files)
 //
 
 // GET /auth/me
