@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactElement } from 'react'
+import { Link } from 'react-router'
 import { reprocessDives, type User } from '../api'
 import { initials } from './format'
 import { useDismiss } from './useDismiss'
@@ -81,6 +82,9 @@ export default function UserMenu({ user, readOnly, onSignOut }: {
 
           {/* Reprocess status */}
           {reprocessStatus && <div className="menu-status">{reprocessStatus}</div>}
+
+          {/* Support, legal and credits */}
+          <Link className="menu-item" role="menuitem" to="/about" onClick={() => setOpen(false)}>About</Link>
 
           {/* Sign-out button */}
           <button className="menu-item" role="menuitem" onClick={onSignOut}>
