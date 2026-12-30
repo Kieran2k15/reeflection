@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { getDive, getTrip, listDives, photoURL, updatePhoto, type Dive, type Photo, type Trip } from '../api'
+import { deletePhoto, getDive, getPhotoFile, getTrip, listDives, photoURL, updatePhoto, type Dive, type Photo, type Trip } from '../api'
 import { formatDate, formatDiveWhen, formatTime } from '../shared/format'
 import { PencilIcon } from '../shared/InlineEdit'
 import TripPicker from '../trips/TripPicker'
@@ -8,6 +8,12 @@ import TripPicker from '../trips/TripPicker'
 // When a photo was taken, in full, ex. "Tuesday, December 16, 2026 at 7:01 PM". null if the photo doesn't say
 export function photoTakenAt(photo: Photo): string | null {
   return photo.taken_at ? formatTakenAt(photo.taken_at) : null
+}
+
+// The name a downloaded photo is saved as: when it was taken, ex. "photo-2026-12-16-19-01-12.jpg", or its ID if it
+// doesn't say
+export function photoFileName(photo: Photo): string {
+  return `photo-${photo.taken_at ? photo.taken_at.replace(/[:T]/g, '-') : photo.id}.jpg`
 }
 
 // A local time like "2026-12-16T19:01:12", in full
@@ -20,17 +26,27 @@ function formatTakenAt(takenAt: string): string {
 // A popup over the page showing one of photos, big, with when it was taken and where it is beside it (below on a
 // phone, where it fills the screen). Back and forward go through photos (also the arrow keys). Closes with the X,
 // Escape, or a click outside it. id: the photo showing; onShow: show another. Unless readOnly, its trip and dive can
-// be changed there; onChanged then reads the photos again (a photo moved off this dive or trip leaves its grid)
-export default function PhotoViewer({ photos, id, readOnly = false, onShow, onChanged = () => {}, onClose }: {
+// be changed there; onChanged then reads the photos again (a photo moved off this dive or trip leaves its grid). With
+// onDeleted, it can be deleted there too, which then takes it out of photos
+export default function PhotoViewer({ photos, id, readOnly = false, onShow, onChanged = () => {}, onDeleted, onClose }: {
   photos: Photo[]
   id: string
   readOnly?: boolean
   onShow: (id: string) => void
   onChanged?: () => void
+  onDeleted?: (id: string) => void
   onClose: () => void
 }): ReactElement | null {
 
   const ref = useRef<HTMLDialogElement>(null)
+
+  // Saving the photo failed: why. Cleared by the next photo
+  const [downloadError, setDownloadError] = useState('')
+  useEffect(() => setDownloadError(''), [id])
+
+  // The photo showing now, for a download that fails after another photo is showing: that failure isn't this one's
+  const showingId = useRef(id)
+  showingId.current = id
 
   // Whether the last mouse press was outside the popup: a click off it closes it, but not a drag that ends there
   const pressedOutside = useRef(false)
@@ -90,6 +106,21 @@ export default function PhotoViewer({ photos, id, readOnly = false, onShow, onCh
 
   const taken = photoTakenAt(showing)
 
+  // Saves the photo showing (its full-size copy) to the computer
+  async function download(photo: Photo): Promise<void> {
+    setDownloadError('')
+    try {
+      const url = URL.createObjectURL(await getPhotoFile(photo.id))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = photoFileName(photo)
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000) // once the browser has started saving it
+    } catch (err) {
+      if (showingId.current === photo.id) setDownloadError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
   return (
     <dialog
       ref={ref}
@@ -110,6 +141,12 @@ export default function PhotoViewer({ photos, id, readOnly = false, onShow, onCh
         />
 
         {photos.length > 1 && <span className="photo-viewer-count">{index + 1} of {photos.length}</span>}
+
+        <button type="button" className="photo-viewer-button photo-viewer-download" onClick={() => download(showing)} aria-label="Download photo" title="Download">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+          </svg>
+        </button>
 
         <button type="button" className="photo-viewer-button photo-viewer-close" onClick={onClose} aria-label="Close" title="Close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -134,7 +171,9 @@ export default function PhotoViewer({ photos, id, readOnly = false, onShow, onCh
       </div>
 
       <aside className="photo-viewer-info">
-        <PhotoDetails key={showing.id} photo={showing} readOnly={readOnly} onChanged={onChanged} onLeave={onClose} />
+        {downloadError && <p className="error">Couldn't download it: {downloadError}</p>}
+        <PhotoDetails key={`details-${showing.id}`} photo={showing} readOnly={readOnly} onChanged={onChanged} onLeave={onClose} />
+        {!readOnly && onDeleted && <PhotoDelete key={`delete-${showing.id}`} photo={showing} onDeleted={onDeleted} />}
       </aside>
     </dialog>
   )
@@ -476,5 +515,45 @@ function DivePicker({ tripId, diveId, onPick, children }: {
       )}
       {error && <p className="error">{error}</p>}
     </>
+  )
+}
+
+// Deleting the photo, at the bottom of the details. Asks first, there in the popup: a second popup over this one would
+// be one too many. Once it's deleted, onDeleted takes it out of the list, and the viewer moves on to the next one
+function PhotoDelete({ photo, onDeleted }: { photo: Photo, onDeleted: (id: string) => void }): ReactElement {
+
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function remove(): Promise<void> {
+    setBusy(true)
+    setError('')
+    try {
+      await deletePhoto(photo.id)
+      onDeleted(photo.id)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setBusy(false)
+    }
+  }
+
+  if (!asking) {
+    return <button type="button" className="link-button photo-viewer-delete" onClick={() => setAsking(true)}>Delete photo</button>
+  }
+
+  return (
+    <div className="photo-viewer-delete" role="group" aria-label="Delete this photo">
+      <p>Delete this photo? It can't be undone.</p>
+      <div className="photo-viewer-delete-actions">
+        <button type="button" className="button button-small button-danger" onClick={remove} disabled={busy}>
+          {busy ? 'Deleting...' : 'Delete'}
+        </button>
+        <button type="button" className="button button-small button-secondary" onClick={() => setAsking(false)} disabled={busy}>
+          Cancel
+        </button>
+      </div>
+      {error && <p className="error">Couldn't delete it: {error}</p>}
+    </div>
   )
 }

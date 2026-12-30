@@ -15,15 +15,19 @@ export default function PhotosPanel({ photos, readOnly, heading, addLabel, withD
   addLabel: string // the prompt with none yet, ex. "Add photos from this dive"
   withDay?: boolean // the day on each photo too, for a trip
   onShowAll: () => void // opens the Photos tab
-  onChanged?: () => void // a photo was moved to another dive or trip (in the viewer): read them again
+  onChanged?: () => void // a photo was moved to another dive or trip, or deleted (in the viewer): read them again
 }): ReactElement | null {
 
   // The photo open in the viewer. Back and forward go through all of them, not just the few shown
   const [viewing, setViewing] = useState<string | null>(null)
 
-  if (photos === null) return null
+  // Photos deleted in the viewer: gone straight away, not when the reload comes back (or never, if it fails)
+  const [deleted, setDeleted] = useState<string[]>([])
 
-  if (photos.length === 0) {
+  if (photos === null) return null
+  const shown = photos.filter((photo) => !deleted.includes(photo.id))
+
+  if (shown.length === 0) {
     if (readOnly) return null
     return (
       <button type="button" className="add-prompt" onClick={onShowAll}>
@@ -39,7 +43,7 @@ export default function PhotosPanel({ photos, readOnly, heading, addLabel, withD
 
   const showAll = !readOnly && (
     <button className="link-button" onClick={onShowAll}>
-      {photos.length === 1 ? 'All photos →' : `All ${photos.length} photos →`}
+      {shown.length === 1 ? 'All photos →' : `All ${shown.length} photos →`}
     </button>
   )
 
@@ -53,10 +57,20 @@ export default function PhotosPanel({ photos, readOnly, heading, addLabel, withD
         </div>
       )}
       <div className="photo-grid">
-        {photos.slice(0, OVERVIEW_PHOTOS).map((photo) => <PhotoTile key={photo.id} photo={photo} withDay={withDay} onOpen={() => setViewing(photo.id)} />)}
+        {shown.slice(0, OVERVIEW_PHOTOS).map((photo) => <PhotoTile key={photo.id} photo={photo} withDay={withDay} onOpen={() => setViewing(photo.id)} />)}
       </div>
       {!heading && showAll && <p className="photo-panel-more">{showAll}</p>}
-      {viewing && <PhotoViewer photos={photos} id={viewing} readOnly={readOnly} onShow={setViewing} onChanged={onChanged} onClose={() => setViewing(null)} />}
+      {viewing && (
+        <PhotoViewer
+          photos={shown}
+          id={viewing}
+          readOnly={readOnly}
+          onShow={setViewing}
+          onChanged={onChanged}
+          onDeleted={onChanged && ((id) => { setDeleted((earlier) => [...earlier, id]); onChanged() })}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </section>
   )
 }

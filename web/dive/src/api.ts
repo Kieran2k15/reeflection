@@ -598,6 +598,13 @@ export async function updatePhoto(id: string, changes: { dive_id?: string, trip_
   if (!res.ok) throw await failure(res)
 }
 
+// A photo's full-size copy, to save it. Read with fetch: the API is on another site, so a link can't download it
+export async function getPhotoFile(id: string): Promise<Blob> {
+  const res = await apiFetch(`/dive/pictures/${encodeURIComponent(id)}/full`)
+  if (!res.ok) throw await failure(res)
+  return res.blob()
+}
+
 // Deletes one of the user's photos, and its files
 export async function deletePhoto(id: string): Promise<void> {
   const res = await apiFetch(`/dive/pictures/${encodeURIComponent(id)}`, { method: 'DELETE' })

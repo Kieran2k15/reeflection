@@ -3,11 +3,14 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { deletePhoto, getPhotos, type Photo } from '../api'
+import { deletePhoto, getPhotos, getTrips, listDives, type Photo } from '../api'
+import { makeDive, makeTrip } from '../test/fixtures'
 import { uploadPhotos } from './photoUploads'
 import PhotosPage from './PhotosPage'
 
-vi.mock('../api', async (importOriginal) => ({ ...await importOriginal<typeof import('../api')>(), getPhotos: vi.fn(), deletePhoto: vi.fn() }))
+vi.mock('../api', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../api')>(), getPhotos: vi.fn(), deletePhoto: vi.fn(), getTrips: vi.fn(), listDives: vi.fn(),
+}))
 vi.mock('./photoUploads', () => ({ uploadPhotos: vi.fn() }))
 
 const photo = (id: string, dive_id: string | null = null): Photo => ({ id, dive_id, trip_id: null, taken_at: '2026-12-16T19:01:12', width: 2048, height: 1365 })
@@ -17,6 +20,8 @@ beforeEach(() => {
   vi.mocked(getPhotos).mockReset()
   vi.mocked(deletePhoto).mockReset()
   vi.mocked(uploadPhotos).mockReset()
+  vi.mocked(getTrips).mockReset().mockResolvedValue([]) // no trips: one grid, as before
+  vi.mocked(listDives).mockReset().mockResolvedValue([])
 })
 
 function renderPage(readOnly = false) {
@@ -25,6 +30,62 @@ function renderPage(readOnly = false) {
 }
 
 describe('PhotosPage', () => {
+
+  test('photos under their trips and dives, newest first', async () => {
+    vi.mocked(getPhotos).mockResolvedValue([photo('p1', 'd2'), photo('p2', 'd1'), photo('p3', 'd3')])
+    vi.mocked(getTrips).mockResolvedValue([makeTrip({ id: 't1', name: 'Raja Ampat', last_dive: '2026-11-20' }), makeTrip({ id: 't2', name: 'Bonaire', last_dive: '2026-09-09' })])
+    vi.mocked(listDives).mockResolvedValue([
+      makeDive({ id: 'd1', trip_id: 't1' }), makeDive({ id: 'd2', trip_id: null, site_name: 'Breakwater', dive_date: '2026-10-05' }), makeDive({ id: 'd3', trip_id: 't2' }),
+    ])
+    renderPage()
+
+    const headings = await screen.findAllByRole('heading', { level: 2 })
+    expect(headings.map((h) => h.textContent)).toEqual(['Raja Ampat', expect.stringMatching(/^Breakwater/), 'Bonaire'])
+    expect(screen.getAllByRole('img')).toHaveLength(3)
+    expect(screen.getByText('+ Add photos')).toBeInTheDocument()
+  })
+
+  test('photos added go on top, under Just added, though their dates are older', async () => {
+    vi.mocked(getPhotos)
+      .mockResolvedValueOnce([photo('p1', 'd1')])
+      .mockResolvedValueOnce([photo('p1', 'd1'), { ...photo('p9'), taken_at: '2020-01-01T10:00:00' }])
+    vi.mocked(getTrips).mockResolvedValue([makeTrip({ id: 't1', name: 'Raja Ampat' })])
+    vi.mocked(listDives).mockResolvedValue([makeDive({ id: 'd1', trip_id: 't1' })])
+    vi.mocked(uploadPhotos).mockResolvedValue([{ file: file('a.jpg'), uploaded: { id: 'p9', diveId: null, tripId: null, duplicate: false } }])
+    const user = renderPage()
+    await screen.findByRole('heading', { name: 'Raja Ampat' })
+
+    await user.upload(document.querySelector<HTMLInputElement>('input[type=file]')!, [file('a.jpg')])
+
+    await screen.findByRole('heading', { name: 'Just added' })
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Just added', 'Raja Ampat'])
+  })
+
+  test("a photo on nothing, from the day of a dive with photos, shows with them, marked as not on it", async () => {
+    vi.mocked(getPhotos).mockResolvedValue([photo('p1', 'd1'), photo('p2')]) // both Dec 16
+    vi.mocked(listDives).mockResolvedValue([makeDive({ id: 'd1', trip_id: null, site_name: 'Breakwater', dive_date: '2026-12-16' })])
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: /^Breakwater/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: 'Not on this dive' })).toHaveLength(1)
+  })
+
+  test('a click on the not-on-this-dive mark opens the photo too', async () => {
+    vi.mocked(getPhotos).mockResolvedValue([photo('p1', 'd1'), photo('p2')]) // both Dec 16
+    vi.mocked(listDives).mockResolvedValue([makeDive({ id: 'd1', trip_id: null, site_name: 'Breakwater', dive_date: '2026-12-16' })])
+    const user = renderPage()
+
+    await user.click(await screen.findByRole('img', { name: 'Not on this dive' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  test("the trips don't load: the photos in one grid", async () => {
+    vi.mocked(getPhotos).mockResolvedValue([photo('p1', 'd1')])
+    vi.mocked(getTrips).mockRejectedValue(new Error('Server error'))
+    renderPage()
+    expect(await screen.findByRole('img')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+  })
 
   test('every photo, with the day on each, and a tile to add more', async () => {
     vi.mocked(getPhotos).mockResolvedValue([photo('p1', 'd1'), photo('p2')])
@@ -82,11 +143,12 @@ describe('PhotosPage', () => {
     const user = renderPage()
     await screen.findAllByRole('img')
 
-    await user.click(screen.getAllByRole('button', { name: /^Delete the photo/ })[0])
+    await user.click(screen.getAllByRole('img')[0])
+    await user.click(screen.getByRole('button', { name: 'Delete photo' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
 
     expect(deletePhoto).toHaveBeenCalledWith('p1')
-    await vi.waitFor(() => expect(screen.getAllByRole('img')).toHaveLength(1))
+    await vi.waitFor(() => expect(document.querySelectorAll('.photo-grid img')).toHaveLength(1)) // the viewer moves on to p2
   })
 
   test("a failure to load says why", async () => {

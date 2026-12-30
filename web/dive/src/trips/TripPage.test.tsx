@@ -11,6 +11,7 @@ vi.mock('../api', () => ({
   batchUpdateDives: vi.fn().mockResolvedValue(1),
   deleteTrip: vi.fn().mockResolvedValue(undefined),
   deletePhoto: vi.fn(),
+  getDive: vi.fn().mockResolvedValue(null), // the photo viewer looks up a photo's dive
   getPhotos: vi.fn().mockResolvedValue([]),
   photoURL: (id: string, size: string) => `/dive/pictures/${id}/${size}`,
   getTrip: vi.fn(),
@@ -254,11 +255,13 @@ describe('Trip page', () => {
     renderTripPage('t-raja', { query: '?tab=photos' })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Delete this photo' }))
+    // From the viewer: the tiles have no delete button
+    await user.click(await screen.findByRole('img', { name: 'Photo' }))
+    await user.click(screen.getByRole('button', { name: 'Delete photo' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
 
     expect(deletePhoto).toHaveBeenCalledWith('p1')
     await vi.waitFor(() => expect(listDives).toHaveBeenCalledTimes(2))
-    expect(screen.queryByRole('img', { name: /^Photo/ })).toBeNull()
+    await vi.waitFor(() => expect(screen.queryByRole('img', { name: /^Photo/ })).toBeNull()) // the last one: the viewer closes too
   })
 })
