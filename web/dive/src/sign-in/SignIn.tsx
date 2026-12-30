@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { signInURL, startDemo, type User } from '../api'
 import GoogleSignInButton from './GoogleSignInButton'
 import LandingDive from './LandingDive'
@@ -44,6 +45,12 @@ export default function SignIn({ onDemo }: { onDemo: (user: User) => void }) {
             {busy ? 'Starting demo...' : 'Explore a demo'}
           </button>
         </div>
+
+        {/* Agreeing to the terms: shown next to the buttons, so signing in is agreeing */}
+        <p className="muted signin-agree">
+          By signing in or exploring the demo, you agree to the <Link to="/terms">Terms of use</Link> and{' '}
+          <Link to="/privacy">Privacy policy</Link>.
+        </p>
 
         {/* Error string */}
         {error && <p className="error">Couldn't start the demo: {error}</p>}

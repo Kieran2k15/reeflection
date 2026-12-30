@@ -8,6 +8,8 @@ Live at **https://reeflection.ai** (API at https://api.reeflection.ai). The sign
 
 Go API on AWS (EC2, RDS Postgres, S3), React + TypeScript frontend on CloudFront.
 
+The code is published to be read, not reused: it isn't open source (see [LICENSE](LICENSE)).
+
 ## Layout
 
 ```

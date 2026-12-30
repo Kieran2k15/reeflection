@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
 import { getDiveConfig, getMe, signOut, type DiveConfig, type User } from './api'
 import { Logo } from './shared/Logo'
@@ -13,6 +13,9 @@ import SignIn from './sign-in/SignIn'
 import Footer from './shared/Footer'
 import AddDive from './add-dives/AddDive'
 import PhotosPage from './photos/PhotosPage'
+import AboutPage from './about/AboutPage'
+import PrivacyPage from './about/PrivacyPage'
+import TermsPage from './about/TermsPage'
 
 export default function App() {
 
@@ -63,10 +66,16 @@ export default function App() {
     return <p className="page-status">Loading...</p>
   }
 
+  // Signed out: the sign-in page, except /about, /privacy and /terms, which anyone can read
   if (user === null) {
     return (
       <>
-        <SignIn onDemo={setUser} />
+        <Routes>
+          <Route path="/about" element={<PublicPage><AboutPage /></PublicPage>} />
+          <Route path="/privacy" element={<PublicPage><PrivacyPage /></PublicPage>} />
+          <Route path="/terms" element={<PublicPage><TermsPage /></PublicPage>} />
+          <Route path="*" element={<SignIn onDemo={setUser} />} />
+        </Routes>
         <Footer />
       </>
     )
@@ -124,6 +133,9 @@ export default function App() {
           <Route path="/dives" element={<DiveList mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/dives/:id" element={<DivePage mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/photos" element={<PhotosPage readOnly={readOnly} />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route path="/add" element={readOnly ? <Navigate to="/summary" replace /> : <AddDive mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} />} />
           {/* The old address, ex. a bookmark */}
           <Route path="/upload" element={<Navigate to="/add" replace />} />
@@ -142,5 +154,20 @@ function NotFound() {
       <p>Page not found.</p>
       <Link to="/dives">Back to your dives</Link>
     </div>
+  )
+}
+
+// A page anyone can read, signed out: the logo and a way to sign in above it
+function PublicPage({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <Link to="/" className="brand"><Logo height={28} /></Link>
+          <div className="account"><Link to="/" className="button button-small">Sign in</Link></div>
+        </div>
+      </header>
+      <main className="page">{children}</main>
+    </>
   )
 }
