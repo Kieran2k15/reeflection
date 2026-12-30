@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { getSummary, listDives, type Dive, type MonthCount, type User } from '../api'
 import LatestDivePanel from './LatestDivePanel'
+import LatestPhotosPanel from './LatestPhotosPanel'
 import DiveSiteMap, { divePosition } from '../dive-site/DiveSiteMap'
 import DivesByMonthChart from './DivesByMonthChart'
 import RecentTrips from '../trips/RecentTrips'
@@ -78,8 +79,11 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
 
       <div className="summary-row">
 
-        {/* The latest dive */}
-        <LatestDivePanel />
+        {/* Left-hand column: the latest photos (hidden with none), then the latest dive */}
+        <div className="summary-main">
+          <LatestPhotosPanel readOnly={user.read_only ?? false} />
+          <LatestDivePanel />
+        </div>
 
         {/* Right-hand column: dives per month, recent trips, then recent dives */}
         <div className="summary-side">
