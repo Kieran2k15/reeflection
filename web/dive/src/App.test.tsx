@@ -2,13 +2,16 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { getMe } from './api'
+import { getDiveConfig, getMe } from './api'
 import App from './App'
 
-vi.mock('./api', async (importOriginal) => ({ ...await importOriginal<typeof import('./api')>(), getMe: vi.fn() }))
+vi.mock('./api', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./api')>(), getMe: vi.fn(), getDiveConfig: vi.fn(),
+}))
 
 beforeEach(() => {
   vi.mocked(getMe).mockReset().mockResolvedValue(null) // signed out
+  vi.mocked(getDiveConfig).mockReset().mockResolvedValue({ google_maps_javascript_api_key: '' })
 })
 
 function renderAt(path: string) {
@@ -42,5 +45,21 @@ describe('App, signed out', () => {
     expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms')
     expect(screen.getByRole('link', { name: 'Terms of use' })).toHaveAttribute('href', '/terms') // agreeing at sign-in
     expect(screen.queryByRole('heading', { name: 'About REEFlection' })).toBeNull()
+  })
+})
+
+describe('App, signed in', () => {
+
+  // The same pages, inside the app's own header, with no Sign in button
+  test.each([
+    ['/about', 'About REEFlection'],
+    ['/privacy', 'Privacy policy'],
+    ['/terms', 'Terms of use'],
+  ])('%s opens in the app', async (path, heading) => {
+    vi.mocked(getMe).mockResolvedValue({ rktube_id: 'u1', email: 'diver@example.com', name: 'Diver' })
+    renderAt(path)
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Summary' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull()
   })
 })
