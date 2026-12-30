@@ -3,7 +3,7 @@ import { type Dive, type Trip } from '../api'
 // Test data: a trip or dive with sensible defaults, and only the fields a test cares about set
 
 export function makeTrip(fields: Partial<Trip> & { id: string, name: string }): Trip {
-  return { cover_id: null, first_dive: null, last_dive: null, dive_count: 0, ...fields }
+  return { cover_id: null, first_dive: null, last_dive: null, dive_count: 0, photo_count: 0, ...fields }
 }
 
 export function makeDive(fields: Partial<Dive> & { id: string }): Dive {

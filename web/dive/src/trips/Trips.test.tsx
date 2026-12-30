@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { batchUpdateDives, createTrip, getDrawings, getTrip, getTrips, listDives, setTripCover } from '../api'
+import { batchUpdateDives, createTrip, getDrawings, getPhotos, getTrip, getTrips, listDives, setTripCover } from '../api'
 import { makeDive, makeTrip } from '../test/fixtures'
 import { coverUrls } from './tripCovers'
 import Trips from './Trips'
@@ -12,6 +12,7 @@ vi.mock('../api', () => ({
   batchUpdateDives: vi.fn(),
   createTrip: vi.fn(),
   getDrawings: vi.fn(),
+  getPhotos: vi.fn(),
   getTrip: vi.fn(),
   getTrips: vi.fn(),
   listDives: vi.fn(),
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.mocked(getTrip).mockReset().mockResolvedValue(BONAIRE)
   vi.mocked(setTripCover).mockReset().mockResolvedValue(undefined)
   vi.mocked(getDrawings).mockReset().mockResolvedValue([{ id: 'da26e91d-7be0-f7bb-b7c1-f06f8f5acd24' }])
+  vi.mocked(getPhotos).mockReset().mockResolvedValue([])
 })
 
 // The scene picture's URL on a trip's card
@@ -92,7 +94,7 @@ describe('Trips page', () => {
     expect(cardScene('Cozumel')).not.toBe(manta)
 
     await user.click(screen.getByRole('button', { name: 'Change the cover for Cozumel' }))
-    await user.click(await screen.findByRole('button', { name: 'Picture 1' }))
+    await user.click(await screen.findByRole('button', { name: 'Sketch 1' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(setTripCover).toHaveBeenCalledWith('t-cozumel', 'da26e91d-7be0-f7bb-b7c1-f06f8f5acd24')

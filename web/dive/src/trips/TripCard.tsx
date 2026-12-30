@@ -4,8 +4,9 @@ import { type Trip } from '../api'
 import { formatDateRange } from '../shared/format'
 import { PencilIcon } from '../shared/InlineEdit'
 import TripCover from './TripCover'
+import PhotosIcon from '../photos/PhotosIcon'
 
-// One trip on the Trips page: its picture, name, dates and number of dives, linking to its dives.
+// One trip on the Trips page: its picture, name, dates, number of dives and photos, linking to its dives.
 // onEditCover adds a button over the picture to change it (not on read-only pages)
 export default function TripCard({ trip, onEditCover }: { trip: Trip, onEditCover?: () => void }): ReactElement {
   return (
@@ -18,7 +19,16 @@ export default function TripCard({ trip, onEditCover }: { trip: Trip, onEditCove
           <span className="muted">
             {trip.first_dive && trip.last_dive ? formatDateRange(trip.first_dive, trip.last_dive) : 'No dives yet'}
           </span>
-          <span className="muted">{trip.dive_count} {trip.dive_count === 1 ? 'dive' : 'dives'}</span>
+          <span className="muted trip-card-counts">
+            {trip.dive_count} {trip.dive_count === 1 ? 'dive' : 'dives'}
+            {/* A camera with how many photos, once there are some, like a dive in the Dives list */}
+            {trip.photo_count > 0 && (
+              <span className="trip-card-photos">
+                <PhotosIcon count={trip.photo_count} />
+                <span aria-hidden="true">{trip.photo_count}</span>
+              </span>
+            )}
+          </span>
         </div>
       </Link>
 
