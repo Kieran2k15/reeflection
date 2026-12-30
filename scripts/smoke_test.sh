@@ -15,6 +15,9 @@ FRONTEND=https://reeflection.ai
 # Origins that must be rejected: a lookalike subdomain (proves exact matching), and another site
 BAD_ORIGINS=(https://not.reeflection.ai https://google.ca)
 
+# An ID nothing has. Changes to it are refused for the demo before anything is looked up (403, not 404)
+ZERO=00000000-0000-0000-0000-000000000000
+
 FAILED=0
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -79,8 +82,9 @@ step "API $API"
 expect_status "healthz is up" 200 --retry 5 --retry-delay 2 --retry-connrefused "$API/healthz"
 
 # APIs that require sign-in should return 401
-expect_status "/auth/me needs sign-in" 401 "$API/auth/me"
-expect_status "/dive/dives needs sign-in" 401 "$API/dive/dives"
+for path in /auth/me /dive/dives /dive/trips /dive/pictures /dive/summary; do
+  expect_status "$path needs sign-in" 401 "$API$path"
+done
 
 # Sign-in starts at Google, and only for allowed frontends (open-redirect protection)
 expect_header "login redirects to Google" Location "https://accounts.google.com/*" \
@@ -94,6 +98,12 @@ expect_header "CORS Vary: Origin" Vary "*Origin*" -H "Origin: $FRONTEND" "$API/h
 # Preflight, the browser asks before a POST with a JSON body
 expect_status "preflight from frontend" 204 -X OPTIONS \
   -H "Origin: $FRONTEND" -H "Access-Control-Request-Method: POST" "$API/dive/dives/upload"
+
+# Every change on the dive, trip and photo pages is a PATCH or DELETE, asked about the same way
+for method in PATCH DELETE; do
+  expect_header "preflight allows $method" Access-Control-Allow-Methods "*$method*" -X OPTIONS \
+    -H "Origin: $FRONTEND" -H "Access-Control-Request-Method: $method" "$API/dive/dives/$ZERO"
+done
 
 # Bad origins: no sign-in redirect, no CORS headers, no preflight approval.
 # The origin is in each check's name, so a failure says which one
@@ -115,12 +125,37 @@ trap 'rm -f "$JAR"' EXIT
 # Sign in to the demo from the frontend (-c saves the session cookie into the jar)
 expect_body "demo sign-in" '"read_only":true' -X POST -H "Origin: $FRONTEND" -c "$JAR" "$API/auth/demo"
 
-# With the demo cookie (-b): signed in and read-only, can read dives, can't change anything
+# With the demo cookie (-b): signed in and read-only, can read everything, can't change anything
 expect_body "demo session is read-only" '"read_only":true' -b "$JAR" "$API/auth/me"
-expect_status "demo can list dives" 200 -b "$JAR" "$API/dive/dives"
-expect_status "demo can't upload" 403 -X POST -b "$JAR" "$API/dive/dives/upload"
-expect_status "demo can't delete" 403 -X POST -b "$JAR" -H "Content-Type: application/json" \
-  -d '{"ids":["00000000-0000-0000-0000-000000000000"]}' "$API/dive/dives/delete"
+
+# Each page's data loads (Barry has dives and trips; no photos yet, so an empty list)
+for path in /dive/dives /dive/dives/latest /dive/trips /dive/summary /dive/drawings /dive/pictures; do
+  expect_status "demo can read $path" 200 -b "$JAR" "$API$path"
+done
+
+# Every route that changes data refuses the demo (RequireWritable). A new write route goes in this list
+WRITES=(
+  "POST /dive/dives/upload"
+  "POST /dive/dives/create"
+  "POST /dive/dives/scan"
+  "POST /dive/dives/delete"
+  "POST /dive/dives/reprocess"
+  "PATCH /dive/dives"
+  "PATCH /dive/dives/$ZERO"
+  "DELETE /dive/dives/$ZERO"
+  "POST /dive/dives/$ZERO/reprocess"
+  "POST /dive/dives/$ZERO/reflection"
+  "POST /dive/trips"
+  "PATCH /dive/trips/$ZERO"
+  "DELETE /dive/trips/$ZERO"
+  "POST /dive/pictures"
+  "PATCH /dive/pictures/$ZERO"
+  "DELETE /dive/pictures/$ZERO"
+)
+for write in "${WRITES[@]}"; do
+  read -r method path <<<"$write"
+  expect_status "demo can't $method $path" 403 -X "$method" -b "$JAR" "$API$path"
+done
 
 step "Frontend $FRONTEND"
 
