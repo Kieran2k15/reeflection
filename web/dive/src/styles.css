@@ -294,8 +294,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .site-cell > .inline-edit > a { font-size: 16px; font-weight: 500; }
 .table td.site-cell { white-space: normal; min-width: 12em; }
 .notes-button { display: inline-flex; vertical-align: middle; margin-left: 4px; }
-/* Small icons after a dive's source in the dives list: has a position (GpsIcon), has photos (PhotosIcon) */
-.gps-icon { display: inline-flex; vertical-align: middle; margin-left: 4px; padding: 3px; color: var(--muted); }
+/* Small icons after a dive's source in the dives list: has a position (GpsIcon), has photos (PhotosIcon, on trip cards too) */
+.info-icon { display: inline-flex; vertical-align: middle; margin-left: 4px; padding: 3px; color: var(--muted); }
 
 /* Dives table icons column: source, position, photos, notes. In a row, or two rows of two when there are four */
 .table .info-cell { white-space: nowrap; padding-left: 4px; padding-right: 4px; text-align: center; }
@@ -866,9 +866,16 @@ div.trip-card:has(.trip-card-link:hover) { border-color: var(--accent); }
 
 /* Trip picture dialog: a scrolling grid of the pictures, the picked one outlined */
 .dialog:has(.cover-picker) { width: min(640px, calc(100vw - 32px)); }
-.cover-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 60vh; overflow-y: auto; padding: 3px; }
+/* The same height on either tab, however many there are, so the dialog doesn't jump when switching; the longer list scrolls */
+.cover-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 8px; height: min(60vh, 400px); overflow-y: auto; padding: 3px; }
+/* grid-auto-rows: max-content: rows keep their tiles' full height and the list scrolls. Without it the rows squash to fit the
+   height, since a tile clips what's in it (overflow: hidden) */
+.cover-picker-empty { display: block; }
+.cover-picker-empty p { margin: 0; }
 .cover-option { position: relative; padding: 0; border: 3px solid transparent; border-radius: 8px; overflow: hidden; background: none; cursor: pointer; }
 .cover-option .trip-cover { height: 56px; }
+.cover-picker-tabs { margin-bottom: 12px; }
+img.trip-cover { object-fit: cover; } /* a photo as the cover: cropped to fill, like the sketches */
 .cover-option:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .cover-option[aria-pressed="true"] { border-color: var(--accent); }
 .cover-option-labels { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 4px; }
@@ -876,6 +883,9 @@ div.trip-card:has(.trip-card-link:hover) { border-color: var(--accent); }
 .trip-cover { display: block; width: 100%; height: 150px; }
 .trip-card-body { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 8px; font-size: 12px; }
 .trip-card-name { font-size: 14px; font-weight: 600; }
+.trip-card-counts { display: flex; align-items: center; gap: 10px; }
+.trip-card-photos { display: inline-flex; align-items: center; }
+.trip-card-photos .info-icon { margin-left: 0; padding: 0 3px 0 0; }
 .trip-add { border-style: dashed; align-items: center; justify-content: center; color: var(--accent); font-weight: 600; cursor: pointer; }
 .trip-add:hover { border-color: var(--accent); }
 

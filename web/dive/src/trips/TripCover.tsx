@@ -1,9 +1,19 @@
-import { type ReactElement } from 'react'
-import { coverUrls } from './tripCovers'
+import { useState, type ReactElement } from 'react'
+import { photoURL } from '../api'
+import { coverUrls, hasDrawing } from './tripCovers'
 
-// A trip's cover picture: a water background with a scene on top (tripCovers.ts).
-// cover is the picture the user picked (Trip.cover_id), or null for one picked from the trip's ID
+// A trip's cover picture. cover is the picture the user picked (Trip.cover_id): one of their photos, or a sketch (a
+// water background with a scene on top, tripCovers.ts). null, or a picture that can't be shown (ex. a sketch that was
+// removed, or a photo that's gone), gets a sketch picked from the trip's ID
 export default function TripCover({ id, cover }: { id: string, cover: string | null }): ReactElement {
+
+  // The photo that didn't load, so the sketch shows instead
+  const [broken, setBroken] = useState<string | null>(null)
+
+  // Not a sketch: one of the user's photos
+  if (cover && !hasDrawing(cover) && broken !== cover) {
+    return <img className="trip-cover" src={photoURL(cover, 'thumb')} alt="" onError={() => setBroken(cover)} />
+  }
 
   const { water, scene } = coverUrls(id, cover)
 

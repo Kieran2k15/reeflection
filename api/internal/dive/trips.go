@@ -23,9 +23,10 @@ type Trip struct {
 	CoverID *string `json:"cover_id"`
 
 	// Generated on read, not stored in DB
-	FirstDive *LocalDate `json:"first_dive"`
-	LastDive  *LocalDate `json:"last_dive"`
-	DiveCount int        `json:"dive_count"`
+	FirstDive  *LocalDate `json:"first_dive"`
+	LastDive   *LocalDate `json:"last_dive"`
+	DiveCount  int        `json:"dive_count"`
+	PhotoCount int        `json:"photo_count"`
 }
 
 // The settings a user can change on a trip.

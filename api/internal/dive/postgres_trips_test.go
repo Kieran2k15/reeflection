@@ -224,6 +224,59 @@ func TestPostgresTripDates(t *testing.T) {
 	}
 }
 
+// A trip's photo count: its own photos and its dives', not a deleted dive's or another trip's
+func TestPostgresTripPhotoCount(t *testing.T) {
+	ctx := context.Background()
+	s := testPostgres(t)
+	owner := testPostgresUser(t, s)
+
+	dives, _ := ParseFile(FormatUDDF, twoDiveUDDF)
+	if err := s.SaveDives(ctx, owner, "uploads/test/two.uddf", "two.uddf", FormatUDDF, dives); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.ListDives(ctx, owner, "")
+	trip, _ := s.CreateTrip(ctx, owner, "Raja Ampat")
+	elsewhere, _ := s.CreateTrip(ctx, owner, "Bonaire")
+	for _, dive := range list {
+		if err := s.UpdateDive(ctx, owner, dive.ID, DiveChanges{TripID: &trip.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	add := func(place PicturePlace) {
+		if err := s.CreatePicture(ctx, owner, NewPicture{PicturePlace: place, ID: newPictureID()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(PicturePlace{TripID: &trip.ID})    // the trip's own
+	add(PicturePlace{DiveID: &list[0].ID}) // on its dives
+	add(PicturePlace{DiveID: &list[1].ID})
+	add(PicturePlace{TripID: &elsewhere.ID}) // another trip's
+	add(PicturePlace{})                      // on nothing
+
+	count := func(id string) int {
+		got, err := s.GetTrip(ctx, owner, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.PhotoCount
+	}
+	if got := count(trip.ID); got != 3 {
+		t.Errorf("got %d photos, want 3", got)
+	}
+	if trips, _ := s.GetTrips(ctx, owner); len(trips) != 2 || trips[0].PhotoCount+trips[1].PhotoCount != 4 {
+		t.Errorf("list: got %+v, want 3 and 1 photos", trips)
+	}
+
+	// A deleted dive's photo no longer counts, like it no longer shows on the trip's Photos tab
+	if _, _, err := s.DeleteDives(ctx, owner, []string{list[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got := count(trip.ID); got != 2 {
+		t.Errorf("after deleting a dive: got %d photos, want 2", got)
+	}
+}
+
 // Moving a dive into a trip sets trip_assigned, so automatic grouping will leave it alone.
 // Another user's trip, an unknown trip or a bad ID changes nothing. "" takes the dive out of its trip
 func TestPostgresUpdateDiveTrip(t *testing.T) {

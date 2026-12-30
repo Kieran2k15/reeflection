@@ -1,4 +1,4 @@
-// The drawn cover pictures for trips, until trips have cover photos.
+// The sketches for trip covers (a trip's cover can also be one of its photos, TripCover.tsx).
 // A water background with a scene on top, both .svg files (200x100) in assets/trip-covers.
 // The user can pick the scene (a built-in Picture, its file is named by the picture's ID, Trip.cover_id).
 // Otherwise it, and always the water, is picked from the trip's ID

@@ -440,6 +440,7 @@ export type Trip = {
   first_dive: string | null // its first dive's date, ex. "2026-12-11"
   last_dive: string | null
   dive_count: number
+  photo_count: number // its own photos and its dives'
 }
 
 // Gets a list of the user's trips, newest is first
@@ -492,7 +493,7 @@ export async function setTripCover(id: string, pictureId: string | null): Promis
 // Picture APIs (api/internal/dive/pictures.go)
 //
 
-// A picture a trip can have as its cover: a built-in drawing (tripCovers.ts draws it by ID), or later the user's own photo
+// A picture a trip can have as its cover: a built-in sketch (tripCovers.ts draws it by ID), or one of the user's photos
 export type Picture = {
   id: string
 }

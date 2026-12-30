@@ -21,7 +21,8 @@ func scanTrip(row pgx.Row, trip *Trip) error {
 		&trip.CoverID,
 		&firstDive,
 		&lastDive,
-		&trip.DiveCount); err != nil {
+		&trip.DiveCount,
+		&trip.PhotoCount); err != nil {
 		return err
 	}
 
@@ -36,11 +37,17 @@ func scanTrip(row pgx.Row, trip *Trip) error {
 	return nil
 }
 
+// How many photos a trip has, as a column of a query on trips t: its own and its dives' (not a deleted dive's), the
+// same photos as GET /dive/pictures?trip_id=
+const tripPhotoCount = `(SELECT count(*) FROM pictures p
+	                   LEFT JOIN dives pd ON pd.id = p.dive_id AND pd.deleted_at IS NULL
+	                   WHERE p.user_id = t.user_id AND (p.trip_id = t.id OR pd.trip_id = t.id))`
+
 // Returns the user's trips, newest first by their first dive
 // Trips with no dives yet come first, newest made first
 func (s *PostgresStore) GetTrips(ctx context.Context, userID string) ([]Trip, error) {
 
-	query := `SELECT t.id, t.name, t.cover_id, min(d.dive_date), max(d.dive_date), count(d.id)
+	query := `SELECT t.id, t.name, t.cover_id, min(d.dive_date), max(d.dive_date), count(d.id), ` + tripPhotoCount + `
 	          FROM trips t
 	          LEFT JOIN dives d ON d.trip_id = t.id AND d.deleted_at IS NULL
 	          WHERE t.user_id = $1
@@ -101,7 +108,7 @@ func (s *PostgresStore) GetTrip(ctx context.Context, userID, tripID string) (Tri
 
 	var trip Trip
 
-	query := `SELECT t.id, t.name, t.cover_id, min(d.dive_date), max(d.dive_date), count(d.id)
+	query := `SELECT t.id, t.name, t.cover_id, min(d.dive_date), max(d.dive_date), count(d.id), ` + tripPhotoCount + `
 	          FROM trips t
 	          LEFT JOIN dives d ON d.trip_id = t.id AND d.deleted_at IS NULL
 	          WHERE t.id = $1 AND t.user_id = $2
