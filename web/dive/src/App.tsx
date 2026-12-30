@@ -12,6 +12,7 @@ import DivePage from './pages/DivePage'
 import SignIn from './pages/SignIn'
 import Footer from './components/Footer'
 import AddDive from './pages/AddDive'
+import PhotosPage from './pages/PhotosPage'
 
 export default function App() {
 
@@ -98,6 +99,7 @@ export default function App() {
             <NavLink to="/summary">Summary</NavLink>
             <NavLink to="/dives">Dives</NavLink>
             <NavLink to="/trips">Trips</NavLink>
+            <NavLink to="/photos">Photos</NavLink>
             <NavLink to="/stats">Stats</NavLink>
           </nav>
 
@@ -121,6 +123,7 @@ export default function App() {
           <Route path="/trips/:id" element={<TripPage mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/dives" element={<DiveList mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/dives/:id" element={<DivePage mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
+          <Route path="/photos" element={<PhotosPage readOnly={readOnly} />} />
           <Route path="/add" element={readOnly ? <Navigate to="/summary" replace /> : <AddDive mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} />} />
           {/* The old address, ex. a bookmark */}
           <Route path="/upload" element={<Navigate to="/add" replace />} />

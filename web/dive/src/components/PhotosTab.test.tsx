@@ -101,6 +101,18 @@ describe('PhotosTab', () => {
     expect(within(summary).getByRole('link', { name: 'another trip' })).toHaveAttribute('href', '/trips/t9?tab=photos')
   })
 
+  // The Photos page: every photo, and new ones go on no dive or trip
+  test('with no place: uploads to neither, and shows the day', async () => {
+    vi.mocked(uploadPhotos).mockResolvedValue([])
+    render(<MemoryRouter><PhotosTab photos={[photo('p1')]} error="" onUploaded={() => {}} onDeleted={() => {}} /></MemoryRouter>)
+    const user = userEvent.setup()
+
+    expect(screen.getByRole('img')).toHaveAccessibleName(/^Photo taken at Dec 16, /)
+
+    await pick(user, [file('a.jpg')])
+    expect(uploadPhotos).toHaveBeenCalledWith(expect.any(Array), undefined, expect.any(Function))
+  })
+
   test('deletes a photo after asking', async () => {
     vi.mocked(deletePhoto).mockResolvedValue()
     const { user, onDeleted } = renderTab([photo('p1')])
