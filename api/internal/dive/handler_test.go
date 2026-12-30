@@ -130,6 +130,13 @@ func (f *fakeStore) UpdatePicture(ctx context.Context, userID, pictureID string,
 		if changes.TripID != nil || set.DiveID != nil {
 			p.TripID = set.TripID
 		}
+		if changes.TakenAt != nil {
+			p.TakenAt = nil
+			if *changes.TakenAt != "" {
+				taken := *changes.TakenAt
+				p.TakenAt = &taken
+			}
+		}
 		return nil
 	}
 	return ErrPictureNotFound

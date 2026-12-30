@@ -83,7 +83,7 @@ export default function TripPage({ mapsKey, readOnly }: { mapsKey: string, readO
   // The first few photos, the rest on the Photos tab
   const photosPanel = trip && (
     <PhotosPanel photos={photos} readOnly={readOnly} heading="Photos" addLabel="Add photos from this trip" withDay
-      onShowAll={() => setSearchParams({ tab: 'photos' }, { replace: true })} />
+      onShowAll={() => setSearchParams({ tab: 'photos' }, { replace: true })} onChanged={reloadDivesAndPhotos} />
   )
 
   return (
@@ -135,7 +135,7 @@ export default function TripPage({ mapsKey, readOnly }: { mapsKey: string, readO
 
       {/* key: a fresh tab for each trip, so an upload's summary doesn't carry over */}
       {tab === 'photos' && trip && (
-        <PhotosTab key={id} place={{ tripId: id }} photos={photos} error={photosError} onUploaded={reloadPhotos} onDeleted={photoDeleted} />
+        <PhotosTab key={id} place={{ tripId: id }} photos={photos} error={photosError} onUploaded={reloadDivesAndPhotos} onDeleted={photoDeleted} />
       )}
 
       {tab === 'settings' && trip && <TripSettings trip={trip} />}

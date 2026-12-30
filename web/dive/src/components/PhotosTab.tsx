@@ -4,6 +4,7 @@ import { deletePhoto, type Photo, type PhotoPlace, type UploadedPhoto } from '..
 import { uploadPhotos, type PhotoUploadResult } from '../photoUploads'
 import ConfirmDialog from './ConfirmDialog'
 import PhotoTile from './PhotoTile'
+import PhotoViewer from './PhotoViewer'
 
 // A dive's or trip's Photos tab: add photos (dropped or picked), and all of its photos, each one deletable. A trip's are
 // its own and its dives', and photos added there are the trip's own. With no place, every photo (the Photos page), and
@@ -13,7 +14,7 @@ export default function PhotosTab({ place, photos, error, onUploaded, onDeleted 
   place?: PhotoPlace // where photos added here go
   photos: Photo[] | null
   error: string // loading the photos failed
-  onUploaded: () => void // read the photos again
+  onUploaded: () => void // read the photos again (also after one is moved to another dive or trip)
   onDeleted: (id: string) => void
 }): ReactElement {
 
@@ -27,6 +28,9 @@ export default function PhotosTab({ place, photos, error, onUploaded, onDeleted 
   const [deleting, setDeleting] = useState<Photo | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+
+  // The photo open in the viewer
+  const [viewing, setViewing] = useState<string | null>(null)
 
   async function upload(files: File[]): Promise<void> {
     if (files.length === 0 || progress) return
@@ -72,10 +76,12 @@ export default function PhotosTab({ place, photos, error, onUploaded, onDeleted 
         <div className="photo-grid photo-grid-large">
           <AddPhotos tile progress={progress} onFiles={upload} />
           {photos.map((photo) => (
-            <PhotoTile key={photo.id} photo={photo} withDay={!place || 'tripId' in place} onDelete={() => { setDeleteError(''); setDeleting(photo) }} />
+            <PhotoTile key={photo.id} photo={photo} withDay={!place || 'tripId' in place} onOpen={() => setViewing(photo.id)} onDelete={() => { setDeleteError(''); setDeleting(photo) }} />
           ))}
         </div>
       )}
+
+      {viewing && photos && <PhotoViewer photos={photos} id={viewing} onShow={setViewing} onChanged={onUploaded} onClose={() => setViewing(null)} />}
 
       <ConfirmDialog
         open={deleting !== null}

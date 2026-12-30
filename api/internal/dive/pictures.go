@@ -35,10 +35,12 @@ type PicturePlace struct {
 }
 
 // Changes to a picture (PATCH /dive/pictures/:id). Like PATCH /dive/dives/:id: a field left out is unchanged, ""
-// clears it, and an ID sets it. Setting a dive clears the trip, and setting a trip clears the dive (never both)
+// clears it, and an ID sets it. Setting a dive clears the trip, and setting a trip clears the dive (never both).
+// taken_at: when it was taken, a local time like takenAtLayout (ex. fixing a camera clock that was wrong)
 type PictureChanges struct {
-	DiveID *string `json:"dive_id"`
-	TripID *string `json:"trip_id"`
+	DiveID  *string `json:"dive_id"`
+	TripID  *string `json:"trip_id"`
+	TakenAt *string `json:"taken_at"`
 }
 
 // The dive and trip being set, not cleared or left alone: the ones that must be the owner's
@@ -233,7 +235,7 @@ func (h *Handler) deletePicture(c *gin.Context) {
 
 // ENDPOINT: PATCH /dive/pictures/:id
 // Changes a picture. Only the fields sent change (see PictureChanges): {"trip_id": "..."} moves it into a trip (off
-// its dive), {"dive_id": ""} takes it off its dive
+// its dive), {"dive_id": ""} takes it off its dive, {"taken_at": "2026-12-16T19:01:12"} sets when it was taken
 func (h *Handler) updatePicture(c *gin.Context) {
 
 	ownerID := auth.Owner(c)
@@ -247,6 +249,14 @@ func (h *Handler) updatePicture(c *gin.Context) {
 	if err := decoder.Decode(&changes); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
 		return
+	}
+
+	// A time, like an upload's, or "" to clear it
+	if changes.TakenAt != nil && *changes.TakenAt != "" {
+		if _, err := time.Parse(takenAtLayout, *changes.TakenAt); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "taken_at must be a local time like 2026-12-16T19:01:12, with no time zone"})
+			return
+		}
 	}
 
 	// Not setting both, and the dive or trip being set must be the owner's own. Another user's, or an unknown ID, is
@@ -263,7 +273,7 @@ func (h *Handler) updatePicture(c *gin.Context) {
 	}
 
 	if err != nil {
-		log.Printf("ERROR dive picture %s: moving it failed: %v", c.Param("id"), err)
+		log.Printf("ERROR dive picture %s: changing it failed: %v", c.Param("id"), err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not update picture"})
 		return
 	}

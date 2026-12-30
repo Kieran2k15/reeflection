@@ -241,7 +241,7 @@ export default function DivePage({ mapsKey, readOnly }: { mapsKey: string, readO
           <DiveStats dive={dive} showSafetyStop />
 
           {/* The first few photos, the rest on the Photos tab */}
-          <PhotosPanel photos={photos} readOnly={readOnly} addLabel="Add photos from this dive" onShowAll={() => showTab('photos')} />
+          <PhotosPanel photos={photos} readOnly={readOnly} addLabel="Add photos from this dive" onShowAll={() => showTab('photos')} onChanged={reloadPhotos} />
 
           {/* The dive chart, when there's depth data to draw (not for a dive entered by hand) */}
           {samples.length > 1 && (

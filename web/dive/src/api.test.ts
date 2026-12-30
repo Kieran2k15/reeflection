@@ -97,6 +97,7 @@ describe.each<[string, () => Promise<unknown>, string, string, unknown]>([
   ['setTripCover back to the default', () => api.setTripCover('t1', null), 'PATCH', '/dive/trips/t1', { cover_id: '' }],
   ['deleteTrip', () => api.deleteTrip('t1'), 'DELETE', '/dive/trips/t1', undefined],
   ['deletePhoto', () => api.deletePhoto('p1'), 'DELETE', '/dive/pictures/p1', undefined],
+  ['updatePhoto', () => api.updatePhoto('p1', { dive_id: 'd2' }), 'PATCH', '/dive/pictures/p1', { dive_id: 'd2' }],
   ['startDemo', () => api.startDemo(), 'POST', '/auth/demo', undefined],
   ['reprocessDives', () => api.reprocessDives(), 'POST', '/dive/dives/reprocess', undefined],
   ['reprocessDive', () => api.reprocessDive('d1'), 'POST', '/dive/dives/d1/reprocess', undefined],

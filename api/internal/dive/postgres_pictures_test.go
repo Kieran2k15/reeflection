@@ -526,6 +526,34 @@ func TestPostgresUpdatePicture(t *testing.T) {
 		}
 	}
 
+	// When it was taken: set, left alone by a move, then cleared
+	taken := "2026-12-16T19:01:00"
+	takenAt := func() any {
+		p, err := s.GetPicture(ctx, owner, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return derefString(p.TakenAt)
+	}
+	if err := s.UpdatePicture(ctx, owner, id, PictureChanges{TakenAt: &taken}); err != nil {
+		t.Fatal(err)
+	}
+	if got := takenAt(); got != taken {
+		t.Errorf("set: taken at %v, want %s", got, taken)
+	}
+	if err := s.UpdatePicture(ctx, owner, id, PictureChanges{TripID: &tripID}); err != nil {
+		t.Fatal(err)
+	}
+	if got := takenAt(); got != taken {
+		t.Errorf("after a move: taken at %v, want %s still", got, taken)
+	}
+	if err := s.UpdatePicture(ctx, owner, id, PictureChanges{TakenAt: &clear, TripID: &clear}); err != nil {
+		t.Fatal(err)
+	}
+	if got := takenAt(); got != "none" {
+		t.Errorf("cleared: taken at %v, want none", got)
+	}
+
 	if err := s.UpdatePicture(ctx, owner, id, PictureChanges{DiveID: &diveID, TripID: &tripID}); err == nil || errors.Is(err, ErrPictureNotFound) {
 		t.Errorf("both: got %v, want refused", err)
 	}

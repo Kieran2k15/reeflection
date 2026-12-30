@@ -219,12 +219,17 @@ func (s *PostgresStore) UpdatePicture(ctx context.Context, userID, pictureID str
 
 	// Each column: whether it changes, and to what (nil clears it)
 	changeDive, changeTrip := changes.DiveID != nil || set.TripID != nil, changes.TripID != nil || set.DiveID != nil
+	var takenAt *string
+	if changes.TakenAt != nil && *changes.TakenAt != "" {
+		takenAt = changes.TakenAt
+	}
 
 	query := `UPDATE pictures SET dive_id = CASE WHEN $3 THEN $4::uuid ELSE dive_id END,
-	                              trip_id = CASE WHEN $5 THEN $6::uuid ELSE trip_id END
+	                              trip_id = CASE WHEN $5 THEN $6::uuid ELSE trip_id END,
+	                              taken_at = CASE WHEN $7 THEN $8::timestamp ELSE taken_at END
 	          WHERE id = $1 AND user_id = $2`
 
-	tag, err := s.pool.Exec(ctx, query, pictureID, userID, changeDive, set.DiveID, changeTrip, set.TripID)
+	tag, err := s.pool.Exec(ctx, query, pictureID, userID, changeDive, set.DiveID, changeTrip, set.TripID, changes.TakenAt != nil, takenAt)
 
 	// The ID isn't even a valid UUID (Postgres error 22P02): no such picture
 	var pgErr *pgconn.PgError
