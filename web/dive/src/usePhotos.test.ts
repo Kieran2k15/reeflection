@@ -31,6 +31,14 @@ describe('usePhotos', () => {
     expect(result.current.photos).toEqual([photo('p2')])
   })
 
+  // The Photos page
+  test("'all': every photo", async () => {
+    vi.mocked(getPhotos).mockResolvedValueOnce([photo('p1')])
+    const { result } = renderHook(() => usePhotos('all'))
+    await waitFor(() => expect(result.current.photos).toEqual([photo('p1')]))
+    expect(getPhotos).toHaveBeenCalledWith(undefined)
+  })
+
   test("another dive: the previous dive's photos go while its own load", async () => {
     vi.mocked(getPhotos).mockResolvedValueOnce([photo('p1')])
     const { result, rerender } = renderHook(({ id }) => usePhotos({ diveId: id }), { initialProps: { id: 'd1' } })

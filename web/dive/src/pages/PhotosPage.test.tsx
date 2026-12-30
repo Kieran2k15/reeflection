@@ -31,7 +31,7 @@ describe('PhotosPage', () => {
     renderPage()
 
     expect(await screen.findAllByRole('img')).toHaveLength(2)
-    expect(getPhotos).toHaveBeenCalledWith()
+    expect(getPhotos).toHaveBeenCalledWith(undefined)
     expect(screen.getAllByRole('img')[0]).toHaveAccessibleName(/^Photo taken at Dec 16, /)
     expect(screen.getByText('+ Add photos')).toBeInTheDocument()
   })
@@ -53,6 +53,27 @@ describe('PhotosPage', () => {
     expect(uploadPhotos).toHaveBeenCalledWith([expect.objectContaining({ name: 'a.jpg' })], undefined, expect.any(Function))
     expect(await screen.findByRole('img')).toBeInTheDocument()
     expect(getPhotos).toHaveBeenCalledTimes(2)
+  })
+
+  // Two uploads in a row: the first one's read comes back last, and doesn't replace the second's
+  test('a slow older read does not replace a newer one', async () => {
+    let finishFirst: (photos: Photo[]) => void = () => {}
+    vi.mocked(getPhotos)
+      .mockResolvedValueOnce([])
+      .mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve }))
+      .mockResolvedValueOnce([photo('p1'), photo('p2')])
+    vi.mocked(uploadPhotos).mockResolvedValue([])
+    const user = renderPage()
+    await screen.findByText('Drop photos here')
+
+    const input = () => document.querySelector<HTMLInputElement>('input[type=file]')!
+    await user.upload(input(), [file('a.jpg')])
+    await user.upload(input(), [file('b.jpg')])
+    expect(await screen.findAllByRole('img')).toHaveLength(2)
+
+    finishFirst([photo('p1')])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.getAllByRole('img')).toHaveLength(2)
   })
 
   test('a deleted photo goes from the page', async () => {

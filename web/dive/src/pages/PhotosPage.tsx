@@ -1,25 +1,13 @@
-import { useEffect, useState } from 'react'
-import { getPhotos, type Photo } from '../api'
 import PhotosTab from '../components/PhotosTab'
 import PhotoTile from '../components/PhotoTile'
+import { usePhotos } from '../usePhotos'
 
 // Every photo the user uploaded, newest first: on a dive, in a trip, or neither. Photos added here are on neither.
 // Read-only (the demo) just shows them
 export default function PhotosPage({ readOnly = false }: { readOnly?: boolean }) {
 
   // null while loading
-  const [photos, setPhotos] = useState<Photo[] | null>(null)
-  const [error, setError] = useState('')
-
-  // Reloading keeps the photos shown until the new list arrives
-  function load(): void {
-    setError('')
-    getPhotos()
-      .then(setPhotos)
-      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
-  }
-
-  useEffect(load, [])
+  const { photos, error, reload, remove } = usePhotos('all')
 
   return (
     <>
@@ -42,8 +30,8 @@ export default function PhotosPage({ readOnly = false }: { readOnly?: boolean })
         <PhotosTab
           photos={photos}
           error={error}
-          onUploaded={load}
-          onDeleted={(id) => setPhotos((list) => list?.filter((photo) => photo.id !== id) ?? null)}
+          onUploaded={reload}
+          onDeleted={remove}
         />
       )}
     </>
