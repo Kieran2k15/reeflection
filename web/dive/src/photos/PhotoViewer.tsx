@@ -168,8 +168,8 @@ export default function PhotoViewer({ photos, id, readOnly = false, onShow, onCh
 
       <aside className="photo-viewer-info">
         {downloadError && <p className="error">Couldn't download it: {downloadError}</p>}
-        <PhotoDetails key={showing.id} photo={showing} readOnly={readOnly} onChanged={onChanged} onLeave={onClose} />
-        {!readOnly && onDeleted && <PhotoDelete key={showing.id} photo={showing} onDeleted={onDeleted} />}
+        <PhotoDetails key={`details-${showing.id}`} photo={showing} readOnly={readOnly} onChanged={onChanged} onLeave={onClose} />
+        {!readOnly && onDeleted && <PhotoDelete key={`delete-${showing.id}`} photo={showing} onDeleted={onDeleted} />}
       </aside>
     </dialog>
   )
