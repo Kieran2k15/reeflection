@@ -222,6 +222,22 @@ describe('CoverPickerDialog', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  test("clicking Default on a cover it doesn't offer, then Save, resets it", async () => {
+    vi.mocked(getPhotos).mockResolvedValue([BOAT])
+    const { onPicked, user } = await renderPicker(makeTrip({ id: 't1', name: 'Sipadan', cover_id: TURTLE.id }))
+    await user.click(screen.getByRole('button', { name: 'Sketches' }))
+    await user.click(screen.getByRole('button', { name: 'Default' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(setTripCover).toHaveBeenCalledWith('t1', null)
+    expect(onPicked).toHaveBeenCalledWith('t1', null)
+  })
+
+  test('double-clicking the picture already picked saves it', async () => {
+    const { user } = await renderPicker(makeTrip({ id: 't1', name: 'Sipadan', cover_id: CRAB.id }))
+    await user.dblClick(screen.getByRole('button', { name: 'Sketch 2' }))
+    expect(setTripCover).toHaveBeenCalledWith('t1', CRAB.id)
+  })
+
   test('picking the default for a cover it does offer saves it', async () => {
     const { user } = await renderPicker(makeTrip({ id: 't1', name: 'Sipadan', cover_id: CRAB.id }))
     await user.click(screen.getByRole('button', { name: 'Default' }))

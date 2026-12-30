@@ -17,6 +17,7 @@ describe('TripCover', () => {
   test("one of the user's photos: its thumbnail", () => {
     const { container } = render(<TripCover id="t1" cover={PHOTO} />)
     expect(container.querySelector('img')?.getAttribute('src')).toBe(`/dive/pictures/${PHOTO}/thumb`)
+    expect(container.querySelector('img')).toHaveAttribute('loading', 'lazy') // the picker lists them all
   })
 
   // ex. a photo deleted since, or a sketch that was removed

@@ -27,9 +27,10 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
   // The picture picked so far, a photo's or a sketch's ID. null = the default
   const [picked, setPicked] = useState<string | null>(null)
 
-  // What showed as picked when it opened. Saving that changes nothing, so it's left alone: a cover the picker doesn't
-  // offer (ex. a photo moved out of the trip since) shows as the default, and Save mustn't swap it for the default
-  const [opened, setOpened] = useState<string | null>(null)
+  // Whether one has been clicked. Until then Save changes nothing: a cover the picker doesn't offer (ex. a photo moved
+  // out of the trip since) shows as the default, and an untouched Save mustn't swap it for the default. Clicking
+  // Default and saving does reset it
+  const [chosen, setChosen] = useState(false)
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -44,7 +45,7 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
     setSketches(null)
     setTab(null)
     setPicked(null)
-    setOpened(null)
+    setChosen(false)
     setError('')
 
     // Ignore a reply that comes back after the dialog closed or moved to another trip
@@ -59,7 +60,6 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
         setPhotos(tripPhotos)
         setSketches(drawable)
         setPicked(isPhoto || isSketch ? trip.cover_id : null)
-        setOpened(isPhoto || isSketch ? trip.cover_id : null)
 
         // Its photos first, unless the cover is a sketch picked on purpose (or there are no photos)
         setTab(isPhoto || (!isSketch && tripPhotos.length > 0) ? 'photos' : 'sketches')
@@ -71,13 +71,14 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
     return () => { current = false }
   }, [trip])
 
-  // Stores a picture on the trip. Waits for a save already going, so a double-click doesn't save twice
-  async function save(cover: string | null): Promise<void> {
+  // Stores a picture on the trip. Waits for a save already going, so a double-click doesn't save twice.
+  // clicked: one was clicked (a double-click passes true, before its click's state has landed)
+  async function save(cover: string | null, clicked = chosen): Promise<void> {
 
     if (!trip || saving) return
 
-    // Nothing changed: close, keeping the cover as it is
-    if (cover === opened) {
+    // None clicked: close, keeping the cover as it is
+    if (!clicked) {
       onClose()
       return
     }
@@ -109,8 +110,8 @@ export default function CoverPickerDialog({ trip, onClose, onPicked }: {
         aria-label={label}
         aria-pressed={picked === id}
         title={title}
-        onClick={() => setPicked(id)}
-        onDoubleClick={() => save(id)}
+        onClick={() => { setPicked(id); setChosen(true) }}
+        onDoubleClick={() => save(id, true)}
         disabled={saving}
       >
         <TripCover id={tripId} cover={id} />

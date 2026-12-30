@@ -12,7 +12,8 @@ export default function TripCover({ id, cover }: { id: string, cover: string | n
 
   // Not a sketch: one of the user's photos
   if (cover && !hasDrawing(cover) && broken !== cover) {
-    return <img className="trip-cover" src={photoURL(cover, 'thumb')} alt="" onError={() => setBroken(cover)} />
+    // Lazy: the cover picker shows every photo in the trip, most scrolled out of view
+    return <img className="trip-cover" src={photoURL(cover, 'thumb')} alt="" loading="lazy" onError={() => setBroken(cover)} />
   }
 
   const { water, scene } = coverUrls(id, cover)
