@@ -638,9 +638,10 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .stat-tile dd a.temp-cold { color: var(--temp-cold); }
 .stat-tile dd a.temp-warm { color: var(--temp-warm); }
 
-/* Summary page: last dive (wider) next to the recent dives list. One column on narrow screens */
+/* Summary page: the latest photos and latest dive (wider), next to the month chart, trips and recent dives. One column
+   on narrow screens */
 .summary-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.summary-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.summary-main, .summary-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (max-width: 900px) { .summary-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* Tighter table rows, for small lists like Recent dives. No line under the last row (the panel has a border) */
@@ -1018,6 +1019,13 @@ img.trip-cover { object-fit: cover; } /* a photo as the cover: cropped to fill, 
    across as fit. Two across on a phone */
 .photo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .photo-grid-large { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+/* The Summary page's latest photos (LatestPhotosPanel): two rows of four, or of three on a phone, where it hides the
+   last two */
+.photo-grid.photo-grid-latest { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 760px) {
+  .photo-grid.photo-grid-latest { grid-template-columns: repeat(3, 1fr); }
+  .photo-grid-latest > :nth-child(n + 7) { display: none; }
+}
 
 /* Photos page: the photos under headings for trips, dives and days (photos/PhotoSections.tsx) */
 .photo-sections { display: flex; flex-direction: column; gap: 24px; }
