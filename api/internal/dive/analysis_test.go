@@ -1,6 +1,11 @@
 package dive
 
-import "testing"
+import (
+	"math/rand"
+	"slices"
+	"testing"
+	"time"
+)
 
 // Builds samples every step seconds, moving between depths at a steady rate.
 // legs: {depth, seconds} pairs, starting from the surface: e.g. {20, 120} = down to 20 m over 2 minutes
@@ -259,5 +264,114 @@ func TestNDLEvents(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A dive of many small ascents (a crafted file, or a very long one) is analysed quickly, and keeps at most
+// maxHighlightsPerKind of them. Measuring each ascent across every sample took over a minute on such a file
+func TestManyAscentsQuickAndCapped(t *testing.T) {
+
+	legs := [][2]float64{{25, 120}}
+	for range 2000 {
+		legs = append(legs,
+			[2]float64{15, 40}, // up 10 m at 15 m/min: a warning
+			[2]float64{15, 30}, // level
+			[2]float64{25, 60}, // back down at 10 m/min: fine
+		)
+	}
+	samples := profile(1, legs...) // about 260,000 samples, 2000 fast ascents
+
+	started := time.Now()
+	got := ofKind(analyzeSamples(samples), HighlightAscent)
+	if took := time.Since(started); took > 3*time.Second {
+		t.Errorf("took %v, want well under a second", took)
+	}
+
+	if len(got) != maxHighlightsPerKind {
+		t.Fatalf("got %d ascents, want %d", len(got), maxHighlightsPerKind)
+	}
+	if !slices.IsSortedFunc(got, func(a, b DiveHighlight) int { return a.StartSeconds - b.StartSeconds }) {
+		t.Error("not in time order")
+	}
+}
+
+// travelled gives the same answer as looking at every sample, as it did before
+func TestTravelledMatchesEverySample(t *testing.T) {
+
+	everySample := func(samples []Sample, h DiveHighlight, direction float64) float64 {
+		furthest := 0.0
+		for _, s := range samples {
+			if s.Seconds >= h.StartSeconds && s.Seconds <= h.EndSeconds {
+				furthest = max(furthest, (h.StartDepthM-s.DepthM)*direction)
+			}
+		}
+		return furthest
+	}
+
+	random := rand.New(rand.NewSource(1))
+	for range 500 {
+		var samples []Sample
+		for i := range 1 + random.Intn(200) {
+			samples = append(samples, Sample{Seconds: i * (1 + random.Intn(3)), DepthM: random.Float64() * 40})
+		}
+		slices.SortStableFunc(samples, bySeconds)
+
+		start := random.Intn(samples[len(samples)-1].Seconds + 5)
+		h := DiveHighlight{StartSeconds: start, EndSeconds: start + random.Intn(60), StartDepthM: random.Float64() * 40}
+		for _, direction := range []float64{1, -1} {
+			if got, want := travelled(samples, h, direction), everySample(samples, h, direction); got != want {
+				t.Fatalf("got %v, want %v (stretch %+v)", got, want, h)
+			}
+		}
+	}
+}
+
+// Over the cap, the most severe are kept (by level, then rate), in time order
+func TestMostSevere(t *testing.T) {
+
+	rate := func(r float64) *float64 { return &r }
+	var highlights []DiveHighlight
+	for i := range 70 {
+		h := DiveHighlight{Kind: HighlightAscent, Level: LevelMinor, StartSeconds: i * 100, MaxRateMMin: rate(10)}
+		switch i % 10 {
+		case 3:
+			h.Level, h.MaxRateMMin = LevelCritical, rate(30)
+		case 6:
+			h.Level, h.MaxRateMMin = LevelWarn, rate(15)
+		}
+		highlights = append(highlights, h)
+	}
+
+	got := mostSevere(highlights)
+	if len(got) != maxHighlightsPerKind {
+		t.Fatalf("got %d, want %d", len(got), maxHighlightsPerKind)
+	}
+	levels := map[string]int{}
+	for _, h := range got {
+		levels[h.Level]++
+	}
+	if levels[LevelCritical] != 7 || levels[LevelWarn] != 7 {
+		t.Errorf("kept %v, want all 7 critical and all 7 warn", levels)
+	}
+	if !slices.IsSortedFunc(got, func(a, b DiveHighlight) int { return a.StartSeconds - b.StartSeconds }) {
+		t.Error("not in time order")
+	}
+
+	// At or under the cap: unchanged
+	if few := highlights[:5]; len(mostSevere(few)) != 5 {
+		t.Error("changed a short list")
+	}
+}
+
+// Samples out of time order give the same highlights as in order
+func TestAnalyzeSamplesOutOfOrder(t *testing.T) {
+	samples := profile(10, [2]float64{22, 120}, [2]float64{8, 30}, [2]float64{8, 60})
+	want := analyzeSamples(samples)
+
+	shuffled := slices.Clone(samples)
+	rand.New(rand.NewSource(2)).Shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
+
+	if got := analyzeSamples(shuffled); len(got) != len(want) || (len(got) > 0 && got[0] != want[0]) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
