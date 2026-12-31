@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router'
-import { SUPPORT_EMAIL } from './support'
 
 // Small print under every page, signed in or not: About (support, legal, credits), privacy, terms and support
 export default function Footer(): ReactElement {
@@ -12,7 +11,7 @@ export default function Footer(): ReactElement {
           <Link to="/about">About</Link>
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>
-          <a href={`mailto:${SUPPORT_EMAIL}`}>Support</a>
+          <Link to="/support">Support</Link>
         </span>
       </div>
     </footer>

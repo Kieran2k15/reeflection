@@ -16,6 +16,7 @@ import PhotosPage from './photos/PhotosPage'
 import AboutPage from './about/AboutPage'
 import PrivacyPage from './about/PrivacyPage'
 import TermsPage from './about/TermsPage'
+import SupportPage from './about/SupportPage'
 
 export default function App() {
 
@@ -66,12 +67,13 @@ export default function App() {
     return <p className="page-status">Loading...</p>
   }
 
-  // Signed out: the sign-in page, except /about, /privacy and /terms, which anyone can read
+  // Signed out: the sign-in page, except /about, /support, /privacy and /terms, which anyone can read
   if (user === null) {
     return (
       <>
         <Routes>
           <Route path="/about" element={<PublicPage><AboutPage /></PublicPage>} />
+          <Route path="/support" element={<PublicPage><SupportPage /></PublicPage>} />
           <Route path="/privacy" element={<PublicPage><PrivacyPage /></PublicPage>} />
           <Route path="/terms" element={<PublicPage><TermsPage /></PublicPage>} />
           <Route path="*" element={<SignIn onDemo={setUser} />} />
@@ -134,6 +136,7 @@ export default function App() {
           <Route path="/dives/:id" element={<DivePage mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} readOnly={readOnly} />} />
           <Route path="/photos" element={<PhotosPage readOnly={readOnly} />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/support" element={<SupportPage user={user} />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/add" element={readOnly ? <Navigate to="/summary" replace /> : <AddDive mapsKey={diveConfig?.google_maps_javascript_api_key ?? ''} />} />

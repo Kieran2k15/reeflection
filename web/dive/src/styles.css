@@ -376,6 +376,11 @@ h1 .unnamed { color: var(--muted); font-weight: 500; }
 .about { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
 .about .panel p { margin: 0; line-height: 1.55; }
 .about ul { margin: 0; padding-left: 20px; line-height: 1.7; }
+/* Support page (about/SupportPage.tsx): the form, then thanks once it's sent */
+.support-form { display: flex; flex-direction: column; gap: 12px; }
+.support-form .button { align-self: flex-start; }
+.support-form .error { margin: 0; }
+.support-sent { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .page-head { display: flex; flex-direction: column; gap: 4px; }
 .page-head p { margin: 0; }
 
