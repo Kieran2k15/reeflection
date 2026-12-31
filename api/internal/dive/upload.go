@@ -77,6 +77,13 @@ func (h *Handler) upload(c *gin.Context) {
 			continue
 		}
 
+		// A FIT file has its own, smaller limit (see ParseFile). Checked here too, so it isn't stored
+		if res.Format == FormatFIT && len(data) > maxFITBytes {
+			res.Status, res.Error = "rejected", "too large for a FIT dive file (a dive is usually under 300 KB)"
+			results = append(results, res)
+			continue
+		}
+
 		// Name the file by a hash of its contents to avoid duplicates
 		sum := sha256.Sum256(data)
 		res.Key = "uploads/" + ownerID + "/" + hex.EncodeToString(sum[:]) + "." + string(res.Format)

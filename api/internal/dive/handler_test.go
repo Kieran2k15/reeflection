@@ -757,6 +757,28 @@ func TestUploadStoresValidFilesAndRejectsOthers(t *testing.T) {
 	}
 }
 
+// A FIT file over maxFITBytes is turned away before it's stored or read (a big one can take gigabytes to decode)
+func TestUploadRejectsLargeFIT(t *testing.T) {
+	store, r := testServer(true)
+
+	// A FIT header (".FIT" at bytes 8-11), padded past the limit
+	big := make([]byte, maxFITBytes+1)
+	copy(big, fitData[:12])
+
+	results := uploadResults(t, testUpload(r, map[string][]byte{"big.fit": big}))
+	if results[0].Status != "rejected" || !strings.Contains(results[0].Error, "too large") {
+		t.Errorf("got %q (%q), want rejected as too large", results[0].Status, results[0].Error)
+	}
+	if len(store.saved) != 0 {
+		t.Errorf("got %d stored files, want 0", len(store.saved))
+	}
+
+	// Also not parsed, ex. by a reprocess of one stored before the limit
+	if _, err := ParseFile(FormatFIT, big); err == nil {
+		t.Error("ParseFile read a FIT file over the limit")
+	}
+}
+
 func TestSameFileTwiceIsDuplicate(t *testing.T) {
 	store, r := testServer(true)
 
