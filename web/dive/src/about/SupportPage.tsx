@@ -8,8 +8,9 @@ import { useScrollToTop } from '../shared/useScrollToTop'
 export const MESSAGE_MAX = 5000
 const FIELD_MAX = 200
 
-// /support: a form for bugs, questions and ideas, sent to Sentry's User Feedback (with the release and any recent error,
-// so a bug report comes with its context), and the support address for anyone who'd rather email. Public, like /about.
+// /support: a form for bugs, questions and ideas, sent to Sentry's User Feedback (with the release, and linked to the
+// last error reported on this visit, if any, so a bug report comes with its context), and the support address for
+// anyone who'd rather email. Public, like /about.
 // Signed in, the name and email start as the account's (not the demo's: those aren't the visitor's)
 export default function SupportPage({ user }: { user?: User }): ReactElement {
   useScrollToTop()
@@ -42,6 +43,7 @@ export default function SupportPage({ user }: { user?: User }): ReactElement {
         email: email.trim().slice(0, FIELD_MAX) || undefined,
         source: 'support-page',
         url: window.location.href,
+        associatedEventId: Sentry.lastEventId(), // the last error reported on this visit, if any
       })
       setSent(true)
     } catch (err) {

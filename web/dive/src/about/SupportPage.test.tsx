@@ -7,11 +7,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { User } from '../api'
 import SupportPage, { MESSAGE_MAX } from './SupportPage'
 
-vi.mock('@sentry/react', () => ({ sendFeedback: vi.fn(), getClient: vi.fn() }))
+vi.mock('@sentry/react', () => ({ sendFeedback: vi.fn(), getClient: vi.fn(), lastEventId: vi.fn() }))
 
 beforeEach(() => {
   vi.mocked(Sentry.sendFeedback).mockReset().mockResolvedValue('event-1')
   vi.mocked(Sentry.getClient).mockReset().mockReturnValue({} as ReturnType<typeof Sentry.getClient>) // Sentry is on
+  vi.mocked(Sentry.lastEventId).mockReset().mockReturnValue(undefined) // no error yet on this visit
 })
 
 const DIVER: User = { rktube_id: 'u1', name: 'Kieran', email: 'kieran@example.com' }
@@ -55,6 +56,14 @@ describe('SupportPage', () => {
     renderPage()
     expect(messageBox()).toHaveAttribute('maxLength', String(MESSAGE_MAX))
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute('maxLength', '200')
+  })
+
+  test('linked to the last error on this visit, if there was one', async () => {
+    vi.mocked(Sentry.lastEventId).mockReturnValue('error-7')
+    const user = renderPage()
+    await user.type(messageBox(), 'It crashed')
+    await user.click(screen.getByRole('button', { name: 'Send' }))
+    expect(Sentry.sendFeedback).toHaveBeenCalledWith(expect.objectContaining({ associatedEventId: 'error-7' }))
   })
 
   test('nothing to send until there is a message', async () => {
