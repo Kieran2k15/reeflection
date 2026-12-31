@@ -85,6 +85,7 @@ type Handler struct {
 	googleMapsApiKey    string
 	reflectionGenerator ReflectionGenerator
 	logbookScanner      LogbookScanner
+	claudeLimits        *claudeLimiter // reflections and scans: per user and overall each day, and at once
 }
 
 func New(fileStore FileStore,
@@ -99,6 +100,7 @@ func New(fileStore FileStore,
 		reflectionGenerator: reflectionGenerator,
 		logbookScanner:      logbookScanner,
 		googleMapsApiKey:    googleMapsApiKey,
+		claudeLimits:        newClaudeLimiter(),
 	}
 }
 

@@ -89,6 +89,14 @@ func (h *Handler) scanLogbook(c *gin.Context) {
 	sum := sha256.Sum256(data)
 	key := logbookPrefix(ownerID) + hex.EncodeToString(sum[:]) + "." + extension
 
+	// Rate limiter for claude API requests
+	release, err := h.claudeLimits.start(c.Request.Context(), "scan", ownerID, scansPerUserPerDay)
+	if err != nil {
+		claudeLimitResponse(c, err, fmt.Sprintf("You've reached today's limit of %d logbook pages. Try again tomorrow", scansPerUserPerDay))
+		return
+	}
+	defer release()
+
 	dives, err := h.logbookScanner.ScanLogbook(c.Request.Context(), data, mediaType)
 	if err != nil {
 		log.Printf("ERROR dive scanning logbook photo %s failed: %v", key, err)
