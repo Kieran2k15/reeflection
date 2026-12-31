@@ -15,7 +15,10 @@ export default function AboutPage(): ReactElement {
 
       <section className="panel" aria-labelledby="about-support">
         <h2 id="about-support">Support</h2>
-        <p>Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> for bugs, questions or ideas.</p>
+        <p>
+          For bugs, questions or ideas, use the <Link to="/support">support form</Link>, or email{' '}
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+        </p>
       </section>
 
       <section className="panel" aria-labelledby="about-safety">

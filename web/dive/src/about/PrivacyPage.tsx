@@ -41,7 +41,7 @@ export default function PrivacyPage(): ReactElement {
           <li><a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer">Cloudflare</a>: carries traffic to our server, and forwards support emails</li>
           <li><a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noreferrer">Anthropic</a> (Claude): reads your dives and notes to write reflections, and your logbook pages when you scan them</li>
           <li><a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google</a>: sign-in and maps</li>
-          <li><a href="https://sentry.io/privacy/" target="_blank" rel="noreferrer">Sentry</a>: crash reports, minus your name, email and IP</li>
+          <li><a href="https://sentry.io/privacy/" target="_blank" rel="noreferrer">Sentry</a>: crash reports, minus your name, email and IP. Also what you send with the support form, with the name and email you put in, plus the page and browser details Sentry adds</li>
         </ul>
       </section>
 

@@ -13,6 +13,7 @@ describe('AboutPage', () => {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
     }
     expect(screen.getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', '/privacy')
+    expect(screen.getByRole('link', { name: 'support form' })).toHaveAttribute('href', '/support')
     expect(screen.getByRole('link', { name: 'terms of use' })).toHaveAttribute('href', '/terms')
     expect(screen.getByText(/not open source/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'GeoNames' })).toHaveAttribute('href', 'https://www.geonames.org')

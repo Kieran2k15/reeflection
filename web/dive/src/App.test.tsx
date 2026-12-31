@@ -33,6 +33,11 @@ describe('App, signed out', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/')
   })
 
+  test('anyone can reach /support', async () => {
+    renderAt('/support')
+    expect(await screen.findByRole('heading', { name: 'Support' })).toBeInTheDocument()
+  })
+
   test('anyone can read /terms', async () => {
     renderAt('/terms')
     expect(await screen.findByRole('heading', { name: 'Terms of use' })).toBeInTheDocument()
@@ -43,6 +48,7 @@ describe('App, signed out', () => {
     expect(await screen.findByRole('link', { name: 'About' })).toHaveAttribute('href', '/about')
     expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy')
     expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms')
+    expect(screen.getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/support')
     expect(screen.getByRole('link', { name: 'Terms of use' })).toHaveAttribute('href', '/terms') // agreeing at sign-in
     expect(screen.queryByRole('heading', { name: 'About REEFlection' })).toBeNull()
   })
