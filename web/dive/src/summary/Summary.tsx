@@ -73,7 +73,8 @@ export default function Summary({ user, mapsKey }: { user: User; mapsKey: string
           <div className="panel-head">
             <h2>Dive sites</h2>
           </div>
-          <DiveSiteMap dives={dives} mapsKey={mapsKey} className="dive-map-all" />
+          {/* The standard map's height (shorter than a trip's), so the photos and latest dive under it stay in view */}
+          <DiveSiteMap dives={dives} mapsKey={mapsKey} />
         </section>
       )}
 
