@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/aws/arn"
 )
 
 type config struct {
@@ -35,6 +37,9 @@ type config struct {
 
 	// Dive APIs (/dive/*). Turned on by DIVE_BUCKET (coming from rktube.service)
 	DiveBucket string // DIVE_BUCKET, S3 bucket for the original uploaded files
+
+	// For Sign-up SNS alerts
+	SignupTopicARN string // SIGNUP_TOPIC_ARN, from rktube.service
 
 	// Sentry environment variables
 	SentryDSN         string // SENTRY_DSN from Parameter Store
@@ -66,6 +71,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		AnthropicAPIKey:         getenv("ANTHROPIC_API_KEY"),
 		DatabaseURL:             getenv("DATABASE_URL"),
 		DiveBucket:              getenv("DIVE_BUCKET"),
+		SignupTopicARN:          getenv("SIGNUP_TOPIC_ARN"),
 		SentryDSN:               getenv("SENTRY_DSN"),
 		SentryEnvironment:       getenv("SENTRY_ENVIRONMENT"),
 	}
@@ -144,9 +150,20 @@ func loadConfig(getenv func(string) string) (config, error) {
 		problems = append(problems, "DIVE_BUCKET needs sign-in (GOOGLE_CLIENT_ID)")
 	}
 
+	if cfg.SignupTopicARN != "" && !isTopicARN(cfg.SignupTopicARN) {
+		problems = append(problems, fmt.Sprintf("SIGNUP_TOPIC_ARN: %q should be a topic's ARN, like arn:aws:sns:us-west-2:123456789012:reeflection-signups", cfg.SignupTopicARN))
+	}
+
 	if len(problems) > 0 {
 		return config{}, errors.New(strings.Join(problems, "; "))
 	}
 
 	return cfg, nil
+}
+
+// Whether s is an SNS topic's ARN (arn:aws:sns:<region>:<account>:<topic>) with every part filled in.
+// A subscription ARN adds its ID after the topic name (":5406bc82-..."), so it isn't one
+func isTopicARN(s string) bool {
+	a, err := arn.Parse(s)
+	return err == nil && a.Service == "sns" && a.Region != "" && a.AccountID != "" && a.Resource != "" && !strings.Contains(a.Resource, ":")
 }

@@ -100,7 +100,7 @@ func (a *Auth) googleCallback(c *gin.Context) {
 
 	// Find this person's rktube user ID, if it doesn't exist yet, make one
 	// This is the db access bit
-	rktubeID, err := a.users.FindOrCreate(c.Request.Context(), "google", g.GoogleID, g.Email, g.Name)
+	rktubeID, created, err := a.users.FindOrCreate(c.Request.Context(), "google", g.GoogleID, g.Email, g.Name)
 	if err != nil {
 		log.Printf("ERROR auth find or create user failed: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not complete sign-in"})
@@ -109,6 +109,11 @@ func (a *Auth) googleCallback(c *gin.Context) {
 
 	// Create User struct with the rktube ID/email/name
 	u := User{RktubeID: rktubeID, Email: g.Email, Name: g.Name}
+
+	// Someone new: the sign-up alert, if there is one
+	if created && a.onSignUp != nil {
+		a.onSignUp(u, "google")
+	}
 
 	// Write back the signed-in cookie
 	a.writeCookie(c, sessionCookie, u, sessionAge)

@@ -15,6 +15,7 @@ Environment=BASE_URL=https://api.reeflection.ai
 Environment=GOOGLE_CLIENT_ID=688792889305-rjsfm95ej9rscma0tjmtoum5j7h21323.apps.googleusercontent.com
 Environment=AWS_REGION=us-west-2
 Environment=DIVE_BUCKET=rktube-dive-494170326739
+Environment=SIGNUP_TOPIC_ARN=arn:aws:sns:us-west-2:494170326739:reeflection-signups
 Environment=FRONTEND_URLS=https://reeflection.ai
 Environment=ADMIN_USER_IDS=2ad4b2e2-d15f-4798-ac34-d44518bd471f
 Environment=SENTRY_ENVIRONMENT=production

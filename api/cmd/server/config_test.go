@@ -84,6 +84,11 @@ func TestLoadConfigErrors(t *testing.T) {
 		{"dive without sign-in", map[string]string{"GOOGLE_CLIENT_ID": "", "DIVE_BUCKET": "bucket"}, "DIVE_BUCKET needs sign-in"},
 		{"frontend with a path", map[string]string{"FRONTEND_URLS": "https://dive.rktube.io/app"}, "FRONTEND_URLS"},
 		{"frontend without scheme", map[string]string{"FRONTEND_URLS": "dive.rktube.io"}, "FRONTEND_URLS"},
+		{"signup topic not an ARN", map[string]string{"SIGNUP_TOPIC_ARN": "reeflection-signups"}, "SIGNUP_TOPIC_ARN"},
+		{"signup topic ARN with empty parts", map[string]string{"SIGNUP_TOPIC_ARN": "arn:aws:sns:::"}, "SIGNUP_TOPIC_ARN"},
+		{"signup topic ARN without account", map[string]string{"SIGNUP_TOPIC_ARN": "arn:aws:sns:us-west-2::reeflection-signups"}, "SIGNUP_TOPIC_ARN"},
+		{"signup topic ARN of another service", map[string]string{"SIGNUP_TOPIC_ARN": "arn:aws:sqs:us-west-2:123456789012:reeflection-signups"}, "SIGNUP_TOPIC_ARN"},
+		{"signup subscription ARN", map[string]string{"SIGNUP_TOPIC_ARN": "arn:aws:sns:us-west-2:123456789012:reeflection-signups:5406bc82-118b-4407-a031-f7be97fc1dc4"}, "SIGNUP_TOPIC_ARN"},
 	}
 
 	for _, tt := range tests {
@@ -131,5 +136,20 @@ func TestLoadConfigAdmins(t *testing.T) {
 	want := []string{"2ad4b2e2-d15f-4798-ac34-d44518bd471f", "00000000-0000-0000-5afe-00000000dec0"}
 	if !slices.Equal(cfg.AdminUserIDs, want) {
 		t.Fatalf("got %v, want %v", cfg.AdminUserIDs, want)
+	}
+}
+
+// A topic's ARN turns sign-up alerts on
+func TestLoadConfigSignupTopic(t *testing.T) {
+
+	env := signInEnv()
+	env["SIGNUP_TOPIC_ARN"] = "arn:aws:sns:us-west-2:123456789012:reeflection-signups"
+
+	cfg, err := loadConfig(getenvFrom(env))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SignupTopicARN != env["SIGNUP_TOPIC_ARN"] {
+		t.Errorf("got %q", cfg.SignupTopicARN)
 	}
 }

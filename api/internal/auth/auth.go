@@ -40,6 +40,9 @@ type Config struct {
 	Users              Users  // finds or creates the rktube user at sign-in (users.Store)
 	Frontends          []string
 	Admins             []string // list of admin user IDs
+
+	// Called when someone signs in for the first time (ex. the sign-up alert)
+	OnSignUp func(u User, provider string)
 }
 
 type Auth struct {
@@ -49,6 +52,7 @@ type Auth struct {
 	users            Users
 	frontends        map[string]bool
 	admins           map[string]bool
+	onSignUp         func(u User, provider string)
 }
 
 func New(cfg Config) (*Auth, error) {
@@ -79,6 +83,7 @@ func New(cfg Config) (*Auth, error) {
 		users:            cfg.Users,
 		frontends:        frontends,
 		admins:           admins,
+		onSignUp:         cfg.OnSignUp,
 	}, nil
 }
 
