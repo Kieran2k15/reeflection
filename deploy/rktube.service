@@ -3,6 +3,10 @@ Description=rktube Go API
 After=network-online.target
 Wants=network-online.target
 
+# Never stop restarting it. By default systemd gives up after 5 failures in 10 seconds, which a crash loop (ex. a
+# request that runs it out of memory, sent over and over) can reach, leaving the API down until a manual restart
+StartLimitIntervalSec=0
+
 [Service]
 Environment=PORT=443
 Environment=TLS_CERT_FILE=/etc/rktube/tls/cert.pem
@@ -14,6 +18,12 @@ Environment=DIVE_BUCKET=rktube-dive-494170326739
 Environment=FRONTEND_URLS=https://reeflection.ai
 Environment=ADMIN_USER_IDS=2ad4b2e2-d15f-4798-ac34-d44518bd471f
 Environment=SENTRY_ENVIRONMENT=production
+
+# Memory, on a 1 GB server with no swap. GOMEMLIMIT: Go collects garbage harder as it nears this, rather than growing
+# until the kernel kills it (a photo or dive file can take hundreds of MB to process). MemoryMax: past this, systemd
+# kills and restarts it cleanly, before the whole machine starts thrashing and gets too slow to reach
+Environment=GOMEMLIMIT=550MiB
+MemoryMax=800M
 EnvironmentFile=/etc/rktube/secrets.env
 ExecStart=/usr/local/bin/rktube
 Restart=always

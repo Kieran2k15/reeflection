@@ -9,21 +9,22 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Saves a dive's highlights, inside the caller's transaction (like saveSamples)
+// Saves a dive's highlights, inside the caller's transaction, with COPY like saveSamples: one round trip, not one per
+// highlight
 func saveHighlights(ctx context.Context, tx pgx.Tx, diveID string, highlights []DiveHighlight) error {
 
-	query := `INSERT INTO dive_highlights (dive_id, kind, level, start_s, end_s, start_depth_m, end_depth_m, max_rate_m_min)
-	          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+	// One row per highlight, columns in the same order as the list below
+	_, err := tx.CopyFrom(
+		ctx,
+		pgx.Identifier{"dive_highlights"},
+		[]string{"dive_id", "kind", "level", "start_s", "end_s", "start_depth_m", "end_depth_m", "max_rate_m_min"},
+		pgx.CopyFromSlice(len(highlights), func(i int) ([]any, error) {
+			h := highlights[i]
+			return []any{diveID, h.Kind, h.Level, h.StartSeconds, h.EndSeconds, h.StartDepthM, h.EndDepthM, h.MaxRateMMin}, nil
+		}))
 
-	for _, highlight := range highlights {
-
-		_, err := tx.Exec(ctx, query,
-			diveID, highlight.Kind, highlight.Level, highlight.StartSeconds, highlight.EndSeconds,
-			highlight.StartDepthM, highlight.EndDepthM, highlight.MaxRateMMin)
-
-		if err != nil {
-			return fmt.Errorf("insert highlight: %w", err)
-		}
+	if err != nil {
+		return fmt.Errorf("copy highlights: %w", err)
 	}
 
 	return nil

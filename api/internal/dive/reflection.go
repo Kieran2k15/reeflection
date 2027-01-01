@@ -5,6 +5,7 @@ package dive
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -82,6 +83,14 @@ func (h *Handler) createReflection(c *gin.Context) {
 		return
 	}
 
+	// Rate limiter for claude API requests
+	release, err := h.claudeLimits.start(ctx, "reflection", ownerID, reflectionsPerUserPerDay)
+	if err != nil {
+		claudeLimitResponse(c, err, fmt.Sprintf("You've reached today's limit of %d reflections. Try again tomorrow", reflectionsPerUserPerDay))
+		return
+	}
+	defer release()
+
 	// Generate a reflection for this dive
 	reflection, err := h.reflectionGenerator.Reflect(ctx, dive)
 	if err != nil {
@@ -99,4 +108,17 @@ func (h *Handler) createReflection(c *gin.Context) {
 
 	log.Printf("INFO dive user %s reflection for dive %s (%s)", ownerID, dive.ID, reflection.Model)
 	c.JSON(http.StatusOK, reflection)
+}
+
+// Error messages once claude limits are hit
+func claudeLimitResponse(c *gin.Context, err error, userMessage string) {
+	switch {
+	case errors.Is(err, errUserDailyLimit):
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": userMessage})
+	case errors.Is(err, errDailyLimit):
+		log.Printf("WARNING dive the daily limit of %d Claude calls for everyone is reached", claudeCallsPerDay)
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "REEFlection's AI is resting until tomorrow. Try again then"})
+	default:
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "busy, try again"})
+	}
 }

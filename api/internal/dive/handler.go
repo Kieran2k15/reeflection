@@ -16,6 +16,7 @@ import (
 const (
 	maxRequestBytes = 100 << 20 // 100 MB per upload request
 	maxFileBytes    = 20 << 20  // 20 MB per file
+	maxFITBytes     = 2 << 20   // 2 MB per FIT file (see ParseFile)
 	maxUpdateBytes  = 64 << 10  // 64 KB per edit (PATCH /dive/dives and /dive/dives/:id, POST /dive/dives/create, POST and PATCH /dive/trips)
 )
 
@@ -84,6 +85,7 @@ type Handler struct {
 	googleMapsApiKey    string
 	reflectionGenerator ReflectionGenerator
 	logbookScanner      LogbookScanner
+	claudeLimits        *claudeLimiter // reflections and scans: per user and overall each day, and at once
 }
 
 func New(fileStore FileStore,
@@ -98,6 +100,7 @@ func New(fileStore FileStore,
 		reflectionGenerator: reflectionGenerator,
 		logbookScanner:      logbookScanner,
 		googleMapsApiKey:    googleMapsApiKey,
+		claudeLimits:        newClaudeLimiter(),
 	}
 }
 

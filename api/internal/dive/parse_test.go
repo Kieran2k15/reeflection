@@ -81,6 +81,66 @@ func TestParseFileErrors(t *testing.T) {
 	}
 }
 
+// One file is parsed at a time (diveParseSlots): a second waits while the slot is taken, then goes ahead, and the
+// slot is always given back, even when parsing fails. Not parallel: the slot is shared by every test
+func TestParseFileOneAtATime(t *testing.T) {
+
+	parsed := func() chan error {
+		done := make(chan error, 1)
+		go func() {
+			_, err := ParseFile(FormatUDDF, twoDiveUDDF)
+			done <- err
+		}()
+		return done
+	}
+
+	// Another parse holds the slot: this one waits
+	diveParseSlots <- struct{}{}
+	done := parsed()
+	select {
+	case <-done:
+		t.Fatal("parsed while the slot was taken")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	// The slot frees: it goes ahead
+	<-diveParseSlots
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("parse: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("still waiting after the slot was freed")
+	}
+
+	// Given back after a success and after failures (unreadable data, a FIT file over the limit, an unknown format)
+	ParseFile(FormatUDDF, twoDiveUDDF)
+	ParseFile(FormatUDDF, []byte("<uddf><profiledata>"))
+	ParseFile(FormatFIT, make([]byte, maxFITBytes+1))
+	ParseFile(FormatUnknown, []byte("hello"))
+	if n := len(diveParseSlots); n != 0 {
+		t.Fatalf("%d slots still taken, want 0", n)
+	}
+
+	// A FIT file over the limit is turned away without waiting for the slot
+	diveParseSlots <- struct{}{}
+	defer func() { <-diveParseSlots }()
+	refused := make(chan error, 1)
+	go func() {
+		_, err := ParseFile(FormatFIT, make([]byte, maxFITBytes+1))
+		refused <- err
+	}()
+	select {
+	case err := <-refused:
+		if err == nil {
+			t.Error("read a FIT file over the limit")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("an oversized FIT file waited for the slot")
+	}
+}
+
 // For logging optional strings
 func derefString(v *string) any {
 	if v == nil {

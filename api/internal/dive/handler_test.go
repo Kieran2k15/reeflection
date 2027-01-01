@@ -757,6 +757,28 @@ func TestUploadStoresValidFilesAndRejectsOthers(t *testing.T) {
 	}
 }
 
+// A FIT file over maxFITBytes is turned away before it's stored or read (a big one can take gigabytes to decode)
+func TestUploadRejectsLargeFIT(t *testing.T) {
+	store, r := testServer(true)
+
+	// A FIT header (".FIT" at bytes 8-11), padded past the limit
+	big := make([]byte, maxFITBytes+1)
+	copy(big, fitData[:12])
+
+	results := uploadResults(t, testUpload(r, map[string][]byte{"big.fit": big}))
+	if results[0].Status != "rejected" || !strings.Contains(results[0].Error, "too large") {
+		t.Errorf("got %q (%q), want rejected as too large", results[0].Status, results[0].Error)
+	}
+	if len(store.saved) != 0 {
+		t.Errorf("got %d stored files, want 0", len(store.saved))
+	}
+
+	// Also not parsed, ex. by a reprocess of one stored before the limit
+	if _, err := ParseFile(FormatFIT, big); err == nil {
+		t.Error("ParseFile read a FIT file over the limit")
+	}
+}
+
 func TestSameFileTwiceIsDuplicate(t *testing.T) {
 	store, r := testServer(true)
 
@@ -981,6 +1003,73 @@ func TestDeleteDivesBatch(t *testing.T) {
 	}
 	if code, _ := testDeleteBatch(t, r, make([]string, maxDeleteIDs+1)); code != http.StatusBadRequest {
 		t.Errorf("too many ids: got %d, want 400", code)
+	}
+}
+
+// A body over maxUpdateBytes is refused before it's read into memory, so a huge one can't run the server out of it.
+// Its dives stay. Unknown fields are refused too
+func TestDeleteDivesBodyLimit(t *testing.T) {
+	_, r := testServer(true)
+	testUpload(r, map[string][]byte{"two.uddf": twoDiveUDDF})
+
+	var list []Dive
+	testGet(t, r, "/dive/dives", &list)
+	id := list[0].ID
+
+	send := func(body string) int {
+		req := httptest.NewRequest(http.MethodPost, "/dive/dives/delete", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w.Code
+	}
+
+	// A valid request for a real dive, padded with whitespace past the limit: without it, this would delete the dive
+	tooBig := `{"ids":["` + id + `"]` + strings.Repeat(" ", maxUpdateBytes) + `}`
+	if code := send(tooBig); code != http.StatusBadRequest {
+		t.Errorf("over %d bytes: got %d, want 400", maxUpdateBytes, code)
+	}
+	if code := send(`{"ids":["` + id + `"],"all":true}`); code != http.StatusBadRequest {
+		t.Errorf("unknown field: got %d, want 400", code)
+	}
+
+	body := `{"ids":["` + id + `"]}`
+	for _, tt := range []struct {
+		name   string
+		suffix string
+	}{
+		{"second object", ` {"ids":[]}`},
+		{"second value", ` null`},
+		{"invalid trailing data", ` garbage`},
+		{"oversized trailing whitespace", strings.Repeat(" ", maxUpdateBytes)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if code := send(body + tt.suffix); code != http.StatusBadRequest {
+				t.Errorf("got %d, want 400", code)
+			}
+		})
+	}
+
+	testGet(t, r, "/dive/dives", &list)
+	if len(list) != 2 {
+		t.Errorf("got %d dives, want both still there", len(list))
+	}
+
+	if code := send(body + " \n\t"); code != http.StatusOK {
+		t.Errorf("trailing whitespace: got %d, want 200", code)
+	}
+	testGet(t, r, "/dive/dives", &list)
+	if len(list) != 1 {
+		t.Errorf("got %d dives after valid delete, want 1", len(list))
+	}
+
+	// 1000 IDs, the most allowed, fit within the limit
+	ids := make([]string, maxDeleteIDs)
+	for i := range ids {
+		ids[i] = "00000000-0000-0000-0000-000000000000"
+	}
+	if code, _ := testDeleteBatch(t, r, ids); code != http.StatusOK {
+		t.Errorf("%d ids: got %d, want 200", maxDeleteIDs, code)
 	}
 }
 

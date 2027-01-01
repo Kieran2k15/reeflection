@@ -3,7 +3,12 @@ package dive
 // Dive analysis beyond log data.
 // Finds the parts of a dive worth highlighting (safety stop, fast ascents and descents, deco)
 
-import "math"
+import (
+	"cmp"
+	"math"
+	"slices"
+	"sort"
+)
 
 // Highlight kinds and levels. Must match the CHECK constraints on dive_highlights (schema.sql)
 const (
@@ -49,6 +54,9 @@ const (
 	rateWindowS    = 15
 	rateMinSpanS   = 10
 	rateMinTravelM = 3.0
+
+	// The most highlights of one kind a dive keeps
+	maxHighlightsPerKind = 50
 )
 
 // Deco is the computer's no-deco limit at 0 underwater. Deeper than 1 m, so a 0 at the surface (ex. Shearwater's first sample) doesn't count
@@ -74,17 +82,54 @@ type DiveFlag struct {
 // Parse the samples and generate highlights
 func analyzeSamples(samples []Sample) []DiveHighlight {
 
+	// The checks rely on samples in time order (travelled looks a stretch up by time). The parsers and the database
+	// give them in order; a copy is sorted just in case
+	if !slices.IsSortedFunc(samples, bySeconds) {
+		samples = slices.Clone(samples)
+		slices.SortStableFunc(samples, bySeconds)
+	}
+
 	var highlights []DiveHighlight
 
 	if stop := analyzeSamplesForSafetyStop(samples); stop != nil {
 		highlights = append(highlights, *stop)
 	}
 
-	highlights = append(highlights, analyzeSamplesForAscents(samples)...)
-	highlights = append(highlights, analyzeSamplesForDescents(samples)...)
-	highlights = append(highlights, analyzeSamplesForDeco(samples)...)
+	highlights = append(highlights, mostSevere(analyzeSamplesForAscents(samples))...)
+	highlights = append(highlights, mostSevere(analyzeSamplesForDescents(samples))...)
+	highlights = append(highlights, mostSevere(analyzeSamplesForDeco(samples))...)
 
 	return highlights
+}
+
+func bySeconds(a, b Sample) int {
+	return cmp.Compare(a.Seconds, b.Seconds)
+}
+
+// At most maxHighlightsPerKind of one kind's highlights: the most severe (by level, then the fastest rate), back in
+// time order
+func mostSevere(highlights []DiveHighlight) []DiveHighlight {
+
+	if len(highlights) <= maxHighlightsPerKind {
+		return highlights
+	}
+
+	rank := map[string]int{LevelOK: 0, LevelMinor: 1, LevelWarn: 2, LevelCritical: 3}
+	rate := func(h DiveHighlight) float64 {
+		if h.MaxRateMMin == nil {
+			return 0
+		}
+		return *h.MaxRateMMin
+	}
+
+	kept := slices.Clone(highlights)
+	slices.SortStableFunc(kept, func(a, b DiveHighlight) int {
+		return cmp.Or(cmp.Compare(rank[b.Level], rank[a.Level]), cmp.Compare(rate(b), rate(a)))
+	})
+	kept = kept[:maxHighlightsPerKind]
+
+	slices.SortFunc(kept, func(a, b DiveHighlight) int { return cmp.Compare(a.StartSeconds, b.StartSeconds) })
+	return kept
 }
 
 // Stretches the dive computer had the diver in deco. A warning, since recreational dives stay out of deco.
@@ -299,14 +344,20 @@ func rateHighlights(samples []Sample, kind string, direction float64, minorRate,
 	return kept
 }
 
-// How far a stretch went up (direction 1) or down (direction -1) from where it started, in metres
+// How far a stretch went up (direction 1) or down (direction -1) from where it started, in metres.
+// Samples are in time order (analyzeSamples), so it looks at the stretch's own samples only: from the first at its
+// start (a binary search) to the last before its end. Looking at every sample, for every stretch, took over a minute
+// on a file of many small up-and-downs
 func travelled(samples []Sample, highlight DiveHighlight, direction float64) float64 {
 
+	first := sort.Search(len(samples), func(i int) bool { return samples[i].Seconds >= highlight.StartSeconds })
+
 	furthest := 0.0
-	for _, s := range samples {
-		if s.Seconds >= highlight.StartSeconds && s.Seconds <= highlight.EndSeconds {
-			furthest = max(furthest, (highlight.StartDepthM-s.DepthM)*direction)
+	for _, s := range samples[first:] {
+		if s.Seconds > highlight.EndSeconds {
+			break
 		}
+		furthest = max(furthest, (highlight.StartDepthM-s.DepthM)*direction)
 	}
 
 	return furthest

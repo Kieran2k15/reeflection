@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 
@@ -227,7 +228,21 @@ func (h *Handler) deleteDives(c *gin.Context) {
 		IDs []string `json:"ids"`
 	}
 
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.IDs) == 0 || len(req.IDs) > maxDeleteIDs {
+	// Reject requests with unknown fields, and bodies over 64 KB
+	decoder := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, maxUpdateBytes))
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	if len(req.IDs) == 0 || len(req.IDs) > maxDeleteIDs {
 		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("send 1 to %d dive ids", maxDeleteIDs)})
 		return
 	}
