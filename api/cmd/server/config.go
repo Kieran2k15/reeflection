@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/aws/arn"
 )
 
 type config struct {
@@ -148,9 +150,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 		problems = append(problems, "DIVE_BUCKET needs sign-in (GOOGLE_CLIENT_ID)")
 	}
 
-	// A topic's ARN is arn:aws:sns:<region>:<account>:<topic>. A subscription's has one more part (its ID)
-	if arn := cfg.SignupTopicARN; arn != "" && (!strings.HasPrefix(arn, "arn:aws:sns:") || strings.Count(arn, ":") != 5) {
-		problems = append(problems, fmt.Sprintf("SIGNUP_TOPIC_ARN: %q should be a topic's ARN, like arn:aws:sns:us-west-2:123456789012:reeflection-signups", arn))
+	if cfg.SignupTopicARN != "" && !isTopicARN(cfg.SignupTopicARN) {
+		problems = append(problems, fmt.Sprintf("SIGNUP_TOPIC_ARN: %q should be a topic's ARN, like arn:aws:sns:us-west-2:123456789012:reeflection-signups", cfg.SignupTopicARN))
 	}
 
 	if len(problems) > 0 {
@@ -158,4 +159,11 @@ func loadConfig(getenv func(string) string) (config, error) {
 	}
 
 	return cfg, nil
+}
+
+// Whether s is an SNS topic's ARN (arn:aws:sns:<region>:<account>:<topic>) with every part filled in.
+// A subscription ARN adds its ID after the topic name (":5406bc82-..."), so it isn't one
+func isTopicARN(s string) bool {
+	a, err := arn.Parse(s)
+	return err == nil && a.Service == "sns" && a.Region != "" && a.AccountID != "" && a.Resource != "" && !strings.Contains(a.Resource, ":")
 }

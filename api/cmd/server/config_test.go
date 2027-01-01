@@ -85,6 +85,9 @@ func TestLoadConfigErrors(t *testing.T) {
 		{"frontend with a path", map[string]string{"FRONTEND_URLS": "https://dive.rktube.io/app"}, "FRONTEND_URLS"},
 		{"frontend without scheme", map[string]string{"FRONTEND_URLS": "dive.rktube.io"}, "FRONTEND_URLS"},
 		{"signup topic not an ARN", map[string]string{"SIGNUP_TOPIC_ARN": "reeflection-signups"}, "SIGNUP_TOPIC_ARN"},
+		{"signup topic ARN with empty parts", map[string]string{"SIGNUP_TOPIC_ARN": "arn:aws:sns:::"}, "SIGNUP_TOPIC_ARN"},
+		{"signup topic ARN without account", map[string]string{"SIGNUP_TOPIC_ARN": "arn:aws:sns:us-west-2::reeflection-signups"}, "SIGNUP_TOPIC_ARN"},
+		{"signup topic ARN of another service", map[string]string{"SIGNUP_TOPIC_ARN": "arn:aws:sqs:us-west-2:123456789012:reeflection-signups"}, "SIGNUP_TOPIC_ARN"},
 		{"signup subscription ARN", map[string]string{"SIGNUP_TOPIC_ARN": "arn:aws:sns:us-west-2:123456789012:reeflection-signups:5406bc82-118b-4407-a031-f7be97fc1dc4"}, "SIGNUP_TOPIC_ARN"},
 	}
 
