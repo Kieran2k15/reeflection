@@ -44,14 +44,20 @@ func TestFindOrCreateSameLogin(t *testing.T) {
 
 	googleID := uniqueID("g-111")
 
-	first, err := s.FindOrCreate(ctx, "google", googleID, "kieran@example.com", "Kieran")
+	first, created, err := s.FindOrCreate(ctx, "google", googleID, "kieran@example.com", "Kieran")
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !created {
+		t.Error("first sign-in: created is false, want true")
+	}
 
-	second, err := s.FindOrCreate(ctx, "google", googleID, "kieran@example.com", "Kieran")
+	second, created, err := s.FindOrCreate(ctx, "google", googleID, "kieran@example.com", "Kieran")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if created {
+		t.Error("second sign-in: created is true, want false")
 	}
 
 	if first != second {
@@ -77,15 +83,15 @@ func TestFindOrCreateDifferentLogins(t *testing.T) {
 	// Same ID number at two providers: still two different logins
 	id123, id456 := uniqueID("123"), uniqueID("456")
 
-	a, err := s.FindOrCreate(ctx, "google", id123, "a@example.com", "A")
+	a, _, err := s.FindOrCreate(ctx, "google", id123, "a@example.com", "A")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := s.FindOrCreate(ctx, "google", id456, "b@example.com", "B")
+	b, _, err := s.FindOrCreate(ctx, "google", id456, "b@example.com", "B")
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.FindOrCreate(ctx, "github", id123, "c@example.com", "C")
+	c, _, err := s.FindOrCreate(ctx, "github", id123, "c@example.com", "C")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +106,7 @@ func TestGetUser(t *testing.T) {
 	ctx := context.Background()
 	s := testStore(t)
 
-	id, err := s.FindOrCreate(ctx, "google", uniqueID("g-333"), "get@example.com", "Getter")
+	id, _, err := s.FindOrCreate(ctx, "google", uniqueID("g-333"), "get@example.com", "Getter")
 	if err != nil {
 		t.Fatal(err)
 	}

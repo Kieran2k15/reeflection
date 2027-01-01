@@ -107,24 +107,25 @@ func (s *Store) GetUser(ctx context.Context, id string) (email, name string, fou
 	return email, name, true, nil
 }
 
-// Returns the rktube user ID for a login, creating a new user on first sign-in.
+// Returns the rktube user ID for a login, creating a new user on first sign-in (created is true then).
 //
 // provider is the login method ("google") and providerID is that provider's ID for the user.
 // email and name are only used when creating a new user.
-func (s *Store) FindOrCreate(ctx context.Context, provider, providerID, email, name string) (string, error) {
+func (s *Store) FindOrCreate(ctx context.Context, provider, providerID, email, name string) (id string, created bool, err error) {
 
 	// Check if user exists
-	id, err := s.FindUser(ctx, provider, providerID)
+	id, err = s.FindUser(ctx, provider, providerID)
 	if err != nil {
 		log.Printf("ERROR while finding user %v", err)
-		return "", err
+		return "", false, err
 	}
 
 	if id != "" {
 		log.Printf("INFO user found: %s", id)
-		return id, nil
+		return id, false, nil
 	}
 
 	// Create new user
-	return s.CreateUser(ctx, provider, providerID, email, name)
+	id, err = s.CreateUser(ctx, provider, providerID, email, name)
+	return id, err == nil, err
 }

@@ -96,6 +96,12 @@ aws iam put-role-policy --role-name "$ROLE" --policy-name dive-uploads --policy-
   \"Statement\": [{\"Effect\": \"Allow\", \"Action\": [\"s3:PutObject\", \"s3:GetObject\", \"s3:DeleteObject\"], \"Resource\": \"arn:aws:s3:::$DIVE_BUCKET/*\"}]
 }"
 
+# Lets the server send sign-up alerts to its SNS topic (the topic and its email subscription are made in the console)
+aws iam put-role-policy --role-name "$ROLE" --policy-name signup-alerts --policy-document "{
+  \"Version\": \"2012-10-17\",
+  \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"sns:Publish\", \"Resource\": \"arn:aws:sns:$AWS_DEFAULT_REGION:$ACCOUNT:reeflection-signups\"}]
+}"
+
 # Create instance profile if it doesn't exist
 if ! aws iam get-instance-profile --instance-profile-name "$ROLE" >/dev/null 2>&1; then
   

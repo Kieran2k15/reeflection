@@ -36,6 +36,9 @@ type config struct {
 	// Dive APIs (/dive/*). Turned on by DIVE_BUCKET (coming from rktube.service)
 	DiveBucket string // DIVE_BUCKET, S3 bucket for the original uploaded files
 
+	// For Sign-up SNS alerts
+	SignupTopicARN string // SIGNUP_TOPIC_ARN, from rktube.service
+
 	// Sentry environment variables
 	SentryDSN         string // SENTRY_DSN from Parameter Store
 	SentryEnvironment string // SENTRY_ENVIRONMENT
@@ -66,6 +69,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		AnthropicAPIKey:         getenv("ANTHROPIC_API_KEY"),
 		DatabaseURL:             getenv("DATABASE_URL"),
 		DiveBucket:              getenv("DIVE_BUCKET"),
+		SignupTopicARN:          getenv("SIGNUP_TOPIC_ARN"),
 		SentryDSN:               getenv("SENTRY_DSN"),
 		SentryEnvironment:       getenv("SENTRY_ENVIRONMENT"),
 	}
@@ -142,6 +146,11 @@ func loadConfig(getenv func(string) string) (config, error) {
 	// Dive data belongs to a user, so the dive APIs need sign-in turned on
 	if cfg.diveEnabled() && !cfg.signInEnabled() {
 		problems = append(problems, "DIVE_BUCKET needs sign-in (GOOGLE_CLIENT_ID)")
+	}
+
+	// A topic's ARN is arn:aws:sns:<region>:<account>:<topic>. A subscription's has one more part (its ID)
+	if arn := cfg.SignupTopicARN; arn != "" && (!strings.HasPrefix(arn, "arn:aws:sns:") || strings.Count(arn, ":") != 5) {
+		problems = append(problems, fmt.Sprintf("SIGNUP_TOPIC_ARN: %q should be a topic's ARN, like arn:aws:sns:us-west-2:123456789012:reeflection-signups", arn))
 	}
 
 	if len(problems) > 0 {

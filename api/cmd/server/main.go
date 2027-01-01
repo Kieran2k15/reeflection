@@ -18,9 +18,11 @@ import (
 	// awsconfig, because this package already has its own config type
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sns"
 	sentrygin "github.com/getsentry/sentry-go/gin"
 	"github.com/gin-gonic/gin"
 
+	"github.com/Kieran2k15/reeflection/internal/alerts"
 	"github.com/Kieran2k15/reeflection/internal/auth"
 	"github.com/Kieran2k15/reeflection/internal/cors"
 	"github.com/Kieran2k15/reeflection/internal/db"
@@ -92,6 +94,20 @@ func run() error {
 		// Closes database connections when run returns
 		defer pool.Close()
 
+		// Sign up alert mail when someone new signs up (SIGNUP_TOPIC_ARN, defined in deploy/rktube.service)
+		var onSignUp func(auth.User, string)
+
+		if cfg.SignupTopicARN != "" {
+
+			awsCfg, err := awsconfig.LoadDefaultConfig(context.Background())
+
+			if err != nil {
+				return fmt.Errorf("AWS config failed: %w", err)
+			}
+
+			onSignUp = alerts.NewSignUps(sns.NewFromConfig(awsCfg), cfg.SignupTopicARN).NewUser
+		}
+
 		// Pass everything to the auth package
 		a, err := auth.New(auth.Config{
 			BaseURL:            cfg.BaseURL,
@@ -101,6 +117,7 @@ func run() error {
 			Users:              users.NewStore(pool), // Wrapper around db w/ users table, passed into auth
 			Frontends:          cfg.FrontendURLs,
 			Admins:             cfg.AdminUserIDs,
+			OnSignUp:           onSignUp,
 		})
 
 		if err != nil {

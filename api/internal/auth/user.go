@@ -9,10 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Users looks up the rktube user for a login, creating one on first sign-in.
+// Users looks up the rktube user for a login, creating one on first sign-in (created is true then).
 // users.Store does this with the database
 type Users interface {
-	FindOrCreate(ctx context.Context, provider, providerID, email, name string) (string, error)
+	FindOrCreate(ctx context.Context, provider, providerID, email, name string) (id string, created bool, err error)
 
 	// A user's email and name by rktube ID
 	GetUser(ctx context.Context, id string) (email, name string, found bool, err error)

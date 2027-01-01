@@ -15,8 +15,8 @@ import (
 // fakeUsers stands in for the database, every login gets the user ID "rktube-<providerID>"
 type fakeUsers struct{}
 
-func (fakeUsers) FindOrCreate(ctx context.Context, provider, providerID, email, name string) (string, error) {
-	return "rktube-" + providerID, nil
+func (fakeUsers) FindOrCreate(ctx context.Context, provider, providerID, email, name string) (string, bool, error) {
+	return "rktube-" + providerID, false, nil
 }
 
 // Users that exist, for GetUser: "diver" and the demo account
