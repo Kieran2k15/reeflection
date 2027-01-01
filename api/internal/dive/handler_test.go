@@ -1033,9 +1033,34 @@ func TestDeleteDivesBodyLimit(t *testing.T) {
 		t.Errorf("unknown field: got %d, want 400", code)
 	}
 
+	body := `{"ids":["` + id + `"]}`
+	for _, tt := range []struct {
+		name   string
+		suffix string
+	}{
+		{"second object", ` {"ids":[]}`},
+		{"second value", ` null`},
+		{"invalid trailing data", ` garbage`},
+		{"oversized trailing whitespace", strings.Repeat(" ", maxUpdateBytes)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if code := send(body + tt.suffix); code != http.StatusBadRequest {
+				t.Errorf("got %d, want 400", code)
+			}
+		})
+	}
+
 	testGet(t, r, "/dive/dives", &list)
 	if len(list) != 2 {
 		t.Errorf("got %d dives, want both still there", len(list))
+	}
+
+	if code := send(body + " \n\t"); code != http.StatusOK {
+		t.Errorf("trailing whitespace: got %d, want 200", code)
+	}
+	testGet(t, r, "/dive/dives", &list)
+	if len(list) != 1 {
+		t.Errorf("got %d dives after valid delete, want 1", len(list))
 	}
 
 	// 1000 IDs, the most allowed, fit within the limit
