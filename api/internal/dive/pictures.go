@@ -169,8 +169,8 @@ func (h *Handler) getPictureDetails(c *gin.Context) {
 // ENDPOINT: GET /dive/pictures/:id/hd
 // GET /dive/pictures/:id/sd
 // GET /dive/pictures/:id/thumb
-// One of the signed-in user's pictures, as a JPEG
-func (h *Handler) getPicture(c *gin.Context, suffix string) {
+// One of the signed-in user's pictures, as a JPEG: size is "hd", "sd" or "thumb"
+func (h *Handler) getPicture(c *gin.Context, size string) {
 
 	ownerID := auth.Owner(c)
 
@@ -188,7 +188,7 @@ func (h *Handler) getPicture(c *gin.Context, suffix string) {
 		return
 	}
 
-	key := pictureFilePrefix(ownerID) + picture.ID + suffix + ".jpg"
+	key := pictureFileKey(ownerID, picture.ID, size)
 
 	data, err := h.fileStore.GetFile(c.Request.Context(), key)
 	if err != nil {
@@ -501,10 +501,18 @@ func (h *Handler) savePicture(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"id": pictureID})
 }
 
-// A picture's files in S3: its HD copy, SD copy and thumbnail, in the order processPhoto makes them
+// One of a picture's files in S3, in a folder of its own: size is "hd", "sd" or "thumb"
+func pictureFileKey(ownerID, pictureID, size string) string {
+	return pictureFilePrefix(ownerID) + pictureID + "/" + size + ".jpg"
+}
+
+// All of a picture's files in S3: its HD copy, SD copy and thumbnail, in the order processPhoto makes them
 func pictureFileKeys(ownerID, pictureID string) []string {
-	prefix := pictureFilePrefix(ownerID) + pictureID
-	return []string{prefix + "_hd.jpg", prefix + "_sd.jpg", prefix + "_thumb.jpg"}
+	return []string{
+		pictureFileKey(ownerID, pictureID, "hd"),
+		pictureFileKey(ownerID, pictureID, "sd"),
+		pictureFileKey(ownerID, pictureID, "thumb"),
+	}
 }
 
 // The response for a photo that's already one of the user's pictures: 303 See Other, pointing at it. A browser's fetch

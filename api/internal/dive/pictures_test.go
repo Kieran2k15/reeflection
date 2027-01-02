@@ -93,10 +93,10 @@ func TestCreatePicture(t *testing.T) {
 		t.Errorf("got size %v x %v, want 2048 x 1365", saved.Width, saved.Height)
 	}
 
-	// The HD copy, SD copy and thumbnail are named after the picture's ID, so the row finds its files. All are JPEGs:
+	// The HD copy, SD copy and thumbnail are in a folder named after the picture's ID, so the row finds its files. All are JPEGs:
 	// the HD copy at its own size (under 4096), the SD copy made smaller to fit 2048, the thumbnail 480
-	prefix := "uploads/" + testUser.RktubeID + "/pictures/" + result.ID
-	for key, want := range map[string][2]int{prefix + "_hd.jpg": {2100, 1400}, prefix + "_sd.jpg": {2048, 1365}, prefix + "_thumb.jpg": {480, 320}} {
+	prefix := "uploads/" + testUser.RktubeID + "/pictures/" + result.ID + "/"
+	for key, want := range map[string][2]int{prefix + "hd.jpg": {2100, 1400}, prefix + "sd.jpg": {2048, 1365}, prefix + "thumb.jpg": {480, 320}} {
 		w, h, err := testJPEGSize(store.saved[key])
 		if err != nil || w != want[0] || h != want[1] {
 			t.Errorf("%s: got %dx%d (%v), want %dx%d. Stored: %v", key, w, h, err, want[0], want[1], keysOf(store.saved))
@@ -163,7 +163,7 @@ func TestCreatePictureUnassigned(t *testing.T) {
 	if saved.DiveID != nil || saved.TripID != nil || saved.TakenAt != nil {
 		t.Errorf("got dive %v, trip %v, taken %v, want none", saved.DiveID, saved.TripID, saved.TakenAt)
 	}
-	key := "uploads/" + testUser.RktubeID + "/pictures/" + saved.ID + "_sd.jpg"
+	key := "uploads/" + testUser.RktubeID + "/pictures/" + saved.ID + "/sd.jpg"
 	if _, _, err := testJPEGSize(store.saved[key]); err != nil {
 		t.Errorf("no JPEG at %s (%v), stored: %v", key, err, keysOf(store.saved))
 	}
@@ -200,9 +200,9 @@ func TestCreatePictureBadTakenAt(t *testing.T) {
 // When a file can't be saved, there's no picture: no row (it's saved last), and every file already in S3 is removed
 func TestCreatePictureSaveFails(t *testing.T) {
 	failing := map[string]func(key string) bool{
-		"the HD copy":   func(key string) bool { return strings.HasSuffix(key, "_hd.jpg") },
-		"the SD copy":   func(key string) bool { return strings.HasSuffix(key, "_sd.jpg") },
-		"the thumbnail": func(key string) bool { return strings.HasSuffix(key, "_thumb.jpg") },
+		"the HD copy":   func(key string) bool { return strings.HasSuffix(key, "/hd.jpg") },
+		"the SD copy":   func(key string) bool { return strings.HasSuffix(key, "/sd.jpg") },
+		"the thumbnail": func(key string) bool { return strings.HasSuffix(key, "/thumb.jpg") },
 	}
 	for name, fails := range failing {
 		t.Run(name, func(t *testing.T) {

@@ -148,9 +148,9 @@ func (h *Handler) Register(rg *gin.RouterGroup, requireUser, resolveOwner gin.Ha
 	// Pictures
 	rg.GET("/pictures", h.getPictures)
 	rg.GET("/pictures/:id", h.getPictureDetails)
-	rg.GET("/pictures/:id/hd", func(c *gin.Context) { h.getPicture(c, "_hd") })
-	rg.GET("/pictures/:id/sd", func(c *gin.Context) { h.getPicture(c, "_sd") })
-	rg.GET("/pictures/:id/thumb", func(c *gin.Context) { h.getPicture(c, "_thumb") })
+	rg.GET("/pictures/:id/hd", func(c *gin.Context) { h.getPicture(c, "hd") })
+	rg.GET("/pictures/:id/sd", func(c *gin.Context) { h.getPicture(c, "sd") })
+	rg.GET("/pictures/:id/thumb", func(c *gin.Context) { h.getPicture(c, "thumb") })
 	rg.DELETE("/pictures/:id", auth.RequireWritable(), h.deletePicture)
 	rg.PATCH("/pictures/:id", auth.RequireWritable(), h.updatePicture)
 	rg.POST("/pictures", auth.RequireWritable(), h.savePicture)

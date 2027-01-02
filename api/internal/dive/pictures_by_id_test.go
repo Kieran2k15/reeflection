@@ -12,9 +12,9 @@ import (
 // Adds a picture for userID in place, with its three files: "hd <id>", "sd <id>" and "thumb <id>", to tell them apart
 func testAddPicture(store *fakeStore, userID, id string, place PicturePlace) {
 	store.pictures = append(store.pictures, fakePicture{userID: userID, Picture: Picture{ID: id, DiveID: place.DiveID, TripID: place.TripID}})
-	store.saved[pictureFilePrefix(userID)+id+"_hd.jpg"] = []byte("hd " + id)
-	store.saved[pictureFilePrefix(userID)+id+"_sd.jpg"] = []byte("sd " + id)
-	store.saved[pictureFilePrefix(userID)+id+"_thumb.jpg"] = []byte("thumb " + id)
+	store.saved[pictureFilePrefix(userID)+id+"/hd.jpg"] = []byte("hd " + id)
+	store.saved[pictureFilePrefix(userID)+id+"/sd.jpg"] = []byte("sd " + id)
+	store.saved[pictureFilePrefix(userID)+id+"/thumb.jpg"] = []byte("thumb " + id)
 }
 
 // The fake store's picture with this ID, or nil
@@ -56,7 +56,7 @@ func TestGetPictureFiles(t *testing.T) {
 	}
 
 	// A row whose file has gone missing is a server problem, not "not found"
-	delete(store.saved, pictureFilePrefix(testUser.RktubeID)+"pic-1_thumb.jpg")
+	delete(store.saved, pictureFilePrefix(testUser.RktubeID)+"pic-1/thumb.jpg")
 	if code := testGet(t, r, "/dive/pictures/pic-1/thumb", nil); code != http.StatusInternalServerError {
 		t.Errorf("missing file: got %d, want 500", code)
 	}
@@ -174,7 +174,7 @@ func TestDeletePicture(t *testing.T) {
 	if testFindPicture(store, "pic-1") != nil {
 		t.Error("the picture is still there")
 	}
-	for _, key := range []string{"pic-1_hd.jpg", "pic-1_sd.jpg", "pic-1_thumb.jpg"} {
+	for _, key := range []string{"pic-1/hd.jpg", "pic-1/sd.jpg", "pic-1/thumb.jpg"} {
 		if _, found := store.saved[pictureFilePrefix(testUser.RktubeID)+key]; found {
 			t.Errorf("%s is still there", key)
 		}
