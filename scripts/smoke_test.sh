@@ -81,8 +81,9 @@ step "API $API"
 # Healthz heck post-deploy
 expect_status "healthz is up" 200 --retry 5 --retry-delay 2 --retry-connrefused "$API/healthz"
 
-# APIs that require sign-in should return 401
-for path in /auth/me /dive/dives /dive/trips /dive/pictures /dive/summary; do
+# APIs that require sign-in should return 401. A photo's files too: a route that didn't exist would be a 404
+for path in /auth/me /dive/dives /dive/trips /dive/pictures /dive/summary \
+  "/dive/pictures/$ZERO/hd" "/dive/pictures/$ZERO/sd" "/dive/pictures/$ZERO/thumb"; do
   expect_status "$path needs sign-in" 401 "$API$path"
 done
 
