@@ -13,7 +13,7 @@ export function photoTime(photo: Photo, withDay = false): string | null {
 
 // One photo's thumbnail, cropped to fill its tile. When it was taken is in its name, for screen readers (withDay: the
 // day too, for a trip's photos), and in the viewer. A click calls onOpen (its grid opens PhotoViewer, where it can be
-// deleted). It's still a link to the full-size photo, so Cmd-click or a middle click opens that in a new tab. With
+// deleted). It's still a link to the HD photo, so Cmd-click or a middle click opens that in a new tab. With
 // apart (ex. "Not on this dive"), a dashed outline and an unlinked-chain mark saying so: shown with a dive's photos,
 // but not on it
 export default function PhotoTile({ photo, withDay = false, apart, onOpen }: {
@@ -28,7 +28,7 @@ export default function PhotoTile({ photo, withDay = false, apart, onOpen }: {
   return (
     <div className={apart ? 'photo-tile photo-tile-apart' : 'photo-tile'}>
       <a
-        href={photoURL(photo.id, 'full')}
+        href={photoURL(photo.id, 'hd')}
         target="_blank"
         rel="noreferrer"
         onClick={(e) => {

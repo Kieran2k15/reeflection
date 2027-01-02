@@ -88,22 +88,22 @@ func TestCreatePicture(t *testing.T) {
 	if derefString(saved.DiveID) != "dive-1" || saved.TripID != nil || derefString(saved.TakenAt) != "2026-12-16T19:01:12" {
 		t.Errorf("got dive %q, trip %q, taken %q", derefString(saved.DiveID), derefString(saved.TripID), derefString(saved.TakenAt))
 	}
-	// The size of the full-size copy saved, not the original's
+	// The size of the SD copy saved, not the original's
 	if saved.Width == nil || saved.Height == nil || *saved.Width != 2048 || *saved.Height != 1365 {
 		t.Errorf("got size %v x %v, want 2048 x 1365", saved.Width, saved.Height)
 	}
 
-	// The photo and its thumbnail are named after the picture's ID, so the row finds its files.
-	// Both are JPEGs, made smaller: the photo to fit 2048, the thumbnail 480
+	// The HD copy, SD copy and thumbnail are named after the picture's ID, so the row finds its files. All are JPEGs:
+	// the HD copy at its own size (under 4096), the SD copy made smaller to fit 2048, the thumbnail 480
 	prefix := "uploads/" + testUser.RktubeID + "/pictures/" + result.ID
-	for key, want := range map[string][2]int{prefix + ".jpg": {2048, 1365}, prefix + "_thumb.jpg": {480, 320}} {
+	for key, want := range map[string][2]int{prefix + "_hd.jpg": {2100, 1400}, prefix + "_sd.jpg": {2048, 1365}, prefix + "_thumb.jpg": {480, 320}} {
 		w, h, err := testJPEGSize(store.saved[key])
 		if err != nil || w != want[0] || h != want[1] {
 			t.Errorf("%s: got %dx%d (%v), want %dx%d. Stored: %v", key, w, h, err, want[0], want[1], keysOf(store.saved))
 		}
 	}
-	if len(store.saved) != 2 {
-		t.Errorf("got %d files, want the photo and its thumbnail: %v", len(store.saved), keysOf(store.saved))
+	if len(store.saved) != 3 {
+		t.Errorf("got %d files, want the HD copy, photo and thumbnail: %v", len(store.saved), keysOf(store.saved))
 	}
 }
 
@@ -163,7 +163,7 @@ func TestCreatePictureUnassigned(t *testing.T) {
 	if saved.DiveID != nil || saved.TripID != nil || saved.TakenAt != nil {
 		t.Errorf("got dive %v, trip %v, taken %v, want none", saved.DiveID, saved.TripID, saved.TakenAt)
 	}
-	key := "uploads/" + testUser.RktubeID + "/pictures/" + saved.ID + ".jpg"
+	key := "uploads/" + testUser.RktubeID + "/pictures/" + saved.ID + "_sd.jpg"
 	if _, _, err := testJPEGSize(store.saved[key]); err != nil {
 		t.Errorf("no JPEG at %s (%v), stored: %v", key, err, keysOf(store.saved))
 	}
@@ -200,7 +200,8 @@ func TestCreatePictureBadTakenAt(t *testing.T) {
 // When a file can't be saved, there's no picture: no row (it's saved last), and every file already in S3 is removed
 func TestCreatePictureSaveFails(t *testing.T) {
 	failing := map[string]func(key string) bool{
-		"the photo":     func(key string) bool { return !strings.HasSuffix(key, "_thumb.jpg") },
+		"the HD copy":   func(key string) bool { return strings.HasSuffix(key, "_hd.jpg") },
+		"the SD copy":   func(key string) bool { return strings.HasSuffix(key, "_sd.jpg") },
 		"the thumbnail": func(key string) bool { return strings.HasSuffix(key, "_thumb.jpg") },
 	}
 	for name, fails := range failing {
@@ -402,8 +403,8 @@ func TestCreatePictureDuplicate(t *testing.T) {
 	if derefString(followed.DiveID) != "dive-1" || followed.TripID != nil {
 		t.Errorf("duplicate: got dive %v, trip %v; want where it already is, dive-1", derefString(followed.DiveID), derefString(followed.TripID))
 	}
-	if len(store.pictures) != 1 || len(store.saved) != 2 || derefString(store.pictures[0].DiveID) != "dive-1" {
-		t.Errorf("got %d pictures (%+v) and %d files, want 1 still on dive-1, and 2", len(store.pictures), store.pictures, len(store.saved))
+	if len(store.pictures) != 1 || len(store.saved) != 3 || derefString(store.pictures[0].DiveID) != "dive-1" {
+		t.Errorf("got %d pictures (%+v) and %d files, want 1 still on dive-1, and 3", len(store.pictures), store.pictures, len(store.saved))
 	}
 
 	// A different photo is new
@@ -572,7 +573,7 @@ func TestCreatePictureRowFailsKeepsFiles(t *testing.T) {
 	if w := testPostPicture(r, `{}`, testPhotoJPEG(40, 30)); w.Code != http.StatusInternalServerError {
 		t.Fatalf("got %d, want 500: %s", w.Code, w.Body)
 	}
-	if len(store.saved) != 2 {
-		t.Errorf("got files %v, want the photo and its thumbnail kept", keysOf(store.saved))
+	if len(store.saved) != 3 {
+		t.Errorf("got files %v, want the HD copy, photo and thumbnail kept", keysOf(store.saved))
 	}
 }

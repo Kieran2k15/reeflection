@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { getPhotos, photoURL, uploadPhoto, type Photo } from '../api'
+import { getPhotoFile, getPhotos, photoURL, uploadPhoto, type Photo } from '../api'
 import { uploadPhotos, PHOTOS_AT_ONCE } from './photoUploads'
 
 // A response as fetch gives it. redirected: fetch followed a redirect to get it
@@ -44,7 +44,14 @@ describe('photo API', () => {
 
   test("a photo's files, for <img src>", () => {
     expect(photoURL('p1', 'thumb')).toBe('/dive/pictures/p1/thumb')
-    expect(photoURL('p1', 'full')).toBe('/dive/pictures/p1/full')
+    expect(photoURL('p1', 'sd')).toBe('/dive/pictures/p1/sd')
+    expect(photoURL('p1', 'hd')).toBe('/dive/pictures/p1/hd')
+  })
+
+  test('downloads the HD copy', async () => {
+    fetchMock.mockResolvedValue(new Response('jpeg bytes'))
+    expect(await (await getPhotoFile('p1')).text()).toBe('jpeg bytes')
+    expect(fetchMock).toHaveBeenCalledWith('/dive/pictures/p1/hd', expect.anything())
   })
 
   test('uploads the photo with its dive, and gives the new ID', async () => {

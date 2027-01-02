@@ -23,7 +23,7 @@ type Picture struct {
 	DiveID  *string `json:"dive_id"`
 	TripID  *string `json:"trip_id"`
 	TakenAt *string `json:"taken_at"`
-	Width   *int    `json:"width"` // of the full-size copy, so a page can make room for it before it loads
+	Width   *int    `json:"width"` // of the SD copy, so a page can make room for it before it loads
 	Height  *int    `json:"height"`
 }
 
@@ -62,7 +62,7 @@ type NewPicture struct {
 
 	ID             string `json:"-"` // made here (newPictureID), so the files are saved under it first. Required
 	OriginalSHA256 string `json:"-"` // of the uploaded file, worked out here: never taken from the client
-	Width, Height  int    `json:"-"` // of the full-size copy saved, after processing
+	Width, Height  int    `json:"-"` // of the SD copy saved, after processing
 }
 
 // Format for TakenAt field, a local time with no zone
@@ -147,7 +147,7 @@ func (h *Handler) getPictures(c *gin.Context) {
 }
 
 // ENDPOINT: GET /dive/pictures/:id
-// One of the signed-in user's pictures: where it is, when it was taken, and its size. The files are /full and /thumb
+// One of the signed-in user's pictures: where it is, when it was taken, and its size. The files are /hd, /sd and /thumb
 func (h *Handler) getPictureDetails(c *gin.Context) {
 
 	picture, err := h.diveStore.GetPicture(c.Request.Context(), auth.Owner(c), c.Param("id"))
@@ -166,9 +166,11 @@ func (h *Handler) getPictureDetails(c *gin.Context) {
 	c.JSON(http.StatusOK, picture)
 }
 
-// ENDPOINT: GET /dive/pictures/:id/full and /dive/pictures/:id/thumb
-// One of the signed-in user's pictures, as a JPEG: the full-size copy or its thumbnail
-func (h *Handler) getPicture(c *gin.Context, thumbnail bool) {
+// ENDPOINT: GET /dive/pictures/:id/hd
+// GET /dive/pictures/:id/sd
+// GET /dive/pictures/:id/thumb
+// One of the signed-in user's pictures, as a JPEG
+func (h *Handler) getPicture(c *gin.Context, suffix string) {
 
 	ownerID := auth.Owner(c)
 
@@ -186,10 +188,7 @@ func (h *Handler) getPicture(c *gin.Context, thumbnail bool) {
 		return
 	}
 
-	key := pictureFilePrefix(ownerID) + picture.ID + ".jpg"
-	if thumbnail {
-		key = pictureFilePrefix(ownerID) + picture.ID + "_thumb.jpg"
-	}
+	key := pictureFilePrefix(ownerID) + picture.ID + suffix + ".jpg"
 
 	data, err := h.fileStore.GetFile(c.Request.Context(), key)
 	if err != nil {
@@ -226,9 +225,7 @@ func (h *Handler) deletePicture(c *gin.Context) {
 	}
 
 	// The picture is gone now. Its files are removed too; if that fails it's logged, not the user's problem
-	h.removePictureFiles(c.Request.Context(), pictureID,
-		pictureFilePrefix(ownerID)+pictureID+".jpg",
-		pictureFilePrefix(ownerID)+pictureID+"_thumb.jpg")
+	h.removePictureFiles(context.WithoutCancel(c.Request.Context()), pictureID, pictureFileKeys(ownerID, pictureID)...)
 
 	c.Status(http.StatusNoContent)
 }
@@ -443,34 +440,24 @@ func (h *Handler) savePicture(c *gin.Context) {
 	pictureID := newPictureID()
 	newPictureMetadata.ID = pictureID
 
-	fullPictureKey := pictureFilePrefix(ownerID) + pictureID + ".jpg"
-	thumbPictureKey := pictureFilePrefix(ownerID) + pictureID + "_thumb.jpg"
+	keys := pictureFileKeys(ownerID, pictureID)
 
-	err = h.fileStore.SaveFile(c.Request.Context(), fullPictureKey, photo.Full, "image/jpeg")
+	for i, data := range [][]byte{photo.HD, photo.SD, photo.Thumbnail} {
 
-	if err != nil {
+		err = h.fileStore.SaveFile(c.Request.Context(), keys[i], data, "image/jpeg")
 
-		log.Printf("ERROR dive picture %s: saving the photo failed: %v", pictureID, err)
+		if err != nil {
 
-		// It may be there anyway (ex. a timeout after S3 stored it), so it's removed too
-		h.removePictureFiles(c.Request.Context(), pictureID, fullPictureKey)
+			log.Printf("ERROR dive picture %s: saving %s failed: %v", pictureID, keys[i], err)
 
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the picture"})
+			// All of them are removed, including this one: it may be there anyway (ex. a timeout after S3 stored it).
+			// Even if the request was cancelled (ex. the browser went away), which may be why saving failed
+			h.removePictureFiles(context.WithoutCancel(c.Request.Context()), pictureID, keys...)
 
-		return
-	}
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the picture"})
 
-	err = h.fileStore.SaveFile(c.Request.Context(), thumbPictureKey, photo.Thumbnail, "image/jpeg")
-
-	if err != nil {
-
-		log.Printf("ERROR dive picture %s: saving the thumbnail failed: %v", pictureID, err)
-
-		h.removePictureFiles(c.Request.Context(), pictureID, fullPictureKey, thumbPictureKey)
-
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the picture"})
-
-		return
+			return
+		}
 	}
 
 	// Now the row, which makes the picture show
@@ -479,7 +466,7 @@ func (h *Handler) savePicture(c *gin.Context) {
 	// Sent twice at once: the other upload saved it first, so these files aren't needed
 	if errors.Is(err, ErrPictureExists) {
 
-		h.removePictureFiles(c.Request.Context(), pictureID, fullPictureKey, thumbPictureKey)
+		h.removePictureFiles(context.WithoutCancel(c.Request.Context()), pictureID, keys...)
 
 		existing, err := h.diveStore.FindPictureByOriginalHash(c.Request.Context(), ownerID, newPictureMetadata.OriginalSHA256)
 		if err != nil || existing == nil {
@@ -503,7 +490,7 @@ func (h *Handler) savePicture(c *gin.Context) {
 		if err := h.diveStore.DeletePicture(ctx, ownerID, pictureID); err != nil && !errors.Is(err, ErrPictureNotFound) {
 			log.Printf("ERROR dive picture %s: removing its row failed, so its files are kept: %v", pictureID, err)
 		} else {
-			h.removePictureFiles(ctx, pictureID, fullPictureKey, thumbPictureKey)
+			h.removePictureFiles(ctx, pictureID, keys...)
 		}
 
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the picture"})
@@ -512,6 +499,12 @@ func (h *Handler) savePicture(c *gin.Context) {
 
 	c.Header("Location", pictureLocation(c, pictureID))
 	c.JSON(http.StatusCreated, gin.H{"id": pictureID})
+}
+
+// A picture's files in S3: its HD copy, SD copy and thumbnail, in the order processPhoto makes them
+func pictureFileKeys(ownerID, pictureID string) []string {
+	prefix := pictureFilePrefix(ownerID) + pictureID
+	return []string{prefix + "_hd.jpg", prefix + "_sd.jpg", prefix + "_thumb.jpg"}
 }
 
 // The response for a photo that's already one of the user's pictures: 303 See Other, pointing at it. A browser's fetch

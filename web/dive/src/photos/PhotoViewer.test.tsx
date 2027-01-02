@@ -66,7 +66,7 @@ describe('PhotoViewer', () => {
   test("the photo big, when it was taken, and its dive and the dive's trip", async () => {
     renderViewer({ readOnly: true })
     expect(viewer()).toHaveAttribute('open')
-    expect(shown()).toBe('/dive/pictures/p1/full')
+    expect(shown()).toBe('/dive/pictures/p1/sd')
     expect(within(viewer()).getByText(photoTakenAt(PHOTOS[0])!)).toBeInTheDocument()
     expect(within(viewer()).getByText('1 of 3')).toBeInTheDocument()
     expect(await within(viewer()).findByRole('link', { name: 'Cape Kri' })).toHaveAttribute('href', '/dives/d1')
@@ -87,20 +87,20 @@ describe('PhotoViewer', () => {
     expect(within(viewer()).queryByRole('button', { name: 'Previous photo' })).toBeNull()
 
     await user.click(within(viewer()).getByRole('button', { name: 'Next photo' }))
-    expect(shown()).toBe('/dive/pictures/p2/full')
+    expect(shown()).toBe('/dive/pictures/p2/sd')
     expect(within(viewer()).getByText('2 of 3')).toBeInTheDocument()
 
     await user.keyboard('{ArrowRight}')
-    expect(shown()).toBe('/dive/pictures/p3/full')
+    expect(shown()).toBe('/dive/pictures/p3/sd')
     expect(within(viewer()).queryByRole('button', { name: 'Next photo' })).toBeNull()
     expect(within(viewer()).getByText("Not available")).toBeInTheDocument()
 
     await user.keyboard('{ArrowRight}') // already the last
-    expect(shown()).toBe('/dive/pictures/p3/full')
+    expect(shown()).toBe('/dive/pictures/p3/sd')
 
     await user.keyboard('{ArrowLeft}')
     await user.click(within(viewer()).getByRole('button', { name: 'Previous photo' }))
-    expect(shown()).toBe('/dive/pictures/p1/full')
+    expect(shown()).toBe('/dive/pictures/p1/sd')
   })
 
   // ← and → move the cursor there
@@ -110,11 +110,11 @@ describe('PhotoViewer', () => {
 
     await user.click(within(viewer()).getByRole('button', { name: 'Change trip' }))
     await user.type(within(viewer()).getByRole('combobox', { name: 'Find or create a trip' }), 'Bon{ArrowLeft}')
-    expect(shown()).toBe('/dive/pictures/p2/full')
+    expect(shown()).toBe('/dive/pictures/p2/sd')
 
     await user.click(within(viewer()).getByRole('button', { name: 'Change when it was taken' }))
     await user.keyboard('{ArrowRight}')
-    expect(shown()).toBe('/dive/pictures/p2/full')
+    expect(shown()).toBe('/dive/pictures/p2/sd')
   })
 
   // The browser puts the focus back where it was (the photo that opened it) when a dialog is closed, not just removed
@@ -161,7 +161,7 @@ describe('PhotoViewer', () => {
     const onClose = vi.fn()
     const { rerender } = render(<MemoryRouter><Viewer start="p2" onClose={onClose} /></MemoryRouter>)
     rerender(<MemoryRouter><Viewer photos={[PHOTOS[0], PHOTOS[2]]} start="p2" onClose={onClose} /></MemoryRouter>)
-    expect(shown()).toBe('/dive/pictures/p3/full')
+    expect(shown()).toBe('/dive/pictures/p3/sd')
 
     rerender(<MemoryRouter><Viewer photos={[]} start="p2" onClose={onClose} /></MemoryRouter>)
     expect(onClose).toHaveBeenCalled()
@@ -316,7 +316,7 @@ describe('moving a photo to another dive or trip', () => {
 
 describe('downloading a photo', () => {
 
-  test('saves the full-size copy, named for when it was taken', async () => {
+  test('saves the HD copy, named for when it was taken', async () => {
     const blob = new Blob(['jpeg'], { type: 'image/jpeg' })
     vi.mocked(getPhotoFile).mockResolvedValue(blob)
     URL.createObjectURL = vi.fn(() => 'blob:photo')
@@ -349,7 +349,7 @@ describe('downloading a photo', () => {
     await user.click(screen.getByRole('button', { name: 'Next photo' }))
     fail(new Error('Server error'))
 
-    await waitFor(() => expect(shown()).toBe('/dive/pictures/p2/full'))
+    await waitFor(() => expect(shown()).toBe('/dive/pictures/p2/sd'))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.queryByText(/Couldn't download it/)).toBeNull()
   })
@@ -410,7 +410,7 @@ describe('deleting a photo', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }))
 
     expect(deletePhoto).toHaveBeenCalledWith('p1')
-    await waitFor(() => expect(shown()).toBe('/dive/pictures/p2/full')) // the viewer moved on
+    await waitFor(() => expect(shown()).toBe('/dive/pictures/p2/sd')) // the viewer moved on
     expect(document.querySelectorAll('.photo-grid img')).toHaveLength(1)
   })
 

@@ -17,7 +17,7 @@ describe('PhotosPanel', () => {
     const images = screen.getAllByRole('img')
     expect(images).toHaveLength(OVERVIEW_PHOTOS)
     expect(images[0]).toHaveAttribute('src', '/dive/pictures/p1/thumb')
-    expect(images[0].closest('a')).toHaveAttribute('href', '/dive/pictures/p1/full')
+    expect(images[0].closest('a')).toHaveAttribute('href', '/dive/pictures/p1/hd')
     expect(images[0]).toHaveAccessibleName(/^Photo taken at .*1/)
 
     await userEvent.click(screen.getByRole('button', { name: 'All 9 photos →' }))
