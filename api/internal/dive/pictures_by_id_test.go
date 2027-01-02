@@ -9,10 +9,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Adds a picture for userID in place, with its two files: "full <id>" and "thumb <id>", to tell them apart
+// Adds a picture for userID in place, with its three files: "hd <id>", "sd <id>" and "thumb <id>", to tell them apart
 func testAddPicture(store *fakeStore, userID, id string, place PicturePlace) {
 	store.pictures = append(store.pictures, fakePicture{userID: userID, Picture: Picture{ID: id, DiveID: place.DiveID, TripID: place.TripID}})
-	store.saved[pictureFilePrefix(userID)+id+".jpg"] = []byte("full " + id)
+	store.saved[pictureFilePrefix(userID)+id+"_hd.jpg"] = []byte("hd " + id)
+	store.saved[pictureFilePrefix(userID)+id+"_sd.jpg"] = []byte("sd " + id)
 	store.saved[pictureFilePrefix(userID)+id+"_thumb.jpg"] = []byte("thumb " + id)
 }
 
@@ -26,14 +27,14 @@ func testFindPicture(store *fakeStore, id string) *fakePicture {
 	return nil
 }
 
-// A picture's full-size copy and thumbnail are JPEGs the browser can keep, since they never change.
+// A picture's HD copy, SD copy and thumbnail are JPEGs the browser can keep, since they never change.
 // Another user's picture, or an unknown one, is not found. Signed out is 401
 func TestGetPictureFiles(t *testing.T) {
 	store, r := testServer(true)
 	testAddPicture(store, testUser.RktubeID, "pic-1", PicturePlace{})
 	testAddPicture(store, "someone-else", "theirs", PicturePlace{})
 
-	for path, want := range map[string]string{"/dive/pictures/pic-1/full": "full pic-1", "/dive/pictures/pic-1/thumb": "thumb pic-1"} {
+	for path, want := range map[string]string{"/dive/pictures/pic-1/hd": "hd pic-1", "/dive/pictures/pic-1/sd": "sd pic-1", "/dive/pictures/pic-1/thumb": "thumb pic-1"} {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
 
@@ -48,7 +49,7 @@ func TestGetPictureFiles(t *testing.T) {
 		}
 	}
 
-	for _, path := range []string{"/dive/pictures/theirs/full", "/dive/pictures/theirs/thumb", "/dive/pictures/pic-9/thumb"} {
+	for _, path := range []string{"/dive/pictures/theirs/hd", "/dive/pictures/theirs/sd", "/dive/pictures/theirs/thumb", "/dive/pictures/pic-9/thumb"} {
 		if code := testGet(t, r, path, nil); code != http.StatusNotFound {
 			t.Errorf("%s: got %d, want 404", path, code)
 		}
@@ -61,7 +62,7 @@ func TestGetPictureFiles(t *testing.T) {
 	}
 
 	_, signedOut := testServer(false)
-	if code := testGet(t, signedOut, "/dive/pictures/pic-1/full", nil); code != http.StatusUnauthorized {
+	if code := testGet(t, signedOut, "/dive/pictures/pic-1/sd", nil); code != http.StatusUnauthorized {
 		t.Errorf("signed out: got %d, want 401", code)
 	}
 }
@@ -173,7 +174,7 @@ func TestDeletePicture(t *testing.T) {
 	if testFindPicture(store, "pic-1") != nil {
 		t.Error("the picture is still there")
 	}
-	for _, key := range []string{"pic-1.jpg", "pic-1_thumb.jpg"} {
+	for _, key := range []string{"pic-1_hd.jpg", "pic-1_sd.jpg", "pic-1_thumb.jpg"} {
 		if _, found := store.saved[pictureFilePrefix(testUser.RktubeID)+key]; found {
 			t.Errorf("%s is still there", key)
 		}
@@ -184,7 +185,7 @@ func TestDeletePicture(t *testing.T) {
 			t.Errorf("%s: got %d, want 404", id, code)
 		}
 	}
-	if testFindPicture(store, "theirs") == nil || len(store.saved) != 2 {
+	if testFindPicture(store, "theirs") == nil || len(store.saved) != 3 {
 		t.Errorf("deleted another user's picture or files: %v", keysOf(store.saved))
 	}
 

@@ -512,7 +512,7 @@ export type Photo = {
   dive_id: string | null
   trip_id: string | null
   taken_at: string | null // the camera's clock, ex. "2026-12-16T19:01:12", from the photo's EXIF. null if it had none
-  width: number | null // of the full-size copy (at most 2048 px), for making room before it loads
+  width: number | null // of the SD copy (at most 2048 px), for making room before it loads
   height: number | null
 }
 
@@ -545,9 +545,9 @@ export async function getPhotos(place?: PhotoPlace): Promise<Photo[]> {
   return res.json()
 }
 
-// The address of a photo's full-size copy or thumbnail, for <img src>. The browser sends the sign-in cookie with it
+// The address of a photo's HD copy, SD copy or thumbnail, for <img src> or a link. The browser sends the sign-in cookie with it
 // (the API is on the same site), and keeps it: a photo's files never change
-export function photoURL(id: string, size: 'full' | 'thumb'): string {
+export function photoURL(id: string, size: 'hd' | 'sd' | 'thumb'): string {
   return `${API_URL}/dive/pictures/${encodeURIComponent(id)}/${size}`
 }
 
@@ -598,9 +598,9 @@ export async function updatePhoto(id: string, changes: { dive_id?: string, trip_
   if (!res.ok) throw await failure(res)
 }
 
-// A photo's full-size copy, to save it. Read with fetch: the API is on another site, so a link can't download it
+// A photo's HD copy, to save it. Read with fetch: the API is on another site, so a link can't download it
 export async function getPhotoFile(id: string): Promise<Blob> {
-  const res = await apiFetch(`/dive/pictures/${encodeURIComponent(id)}/full`)
+  const res = await apiFetch(`/dive/pictures/${encodeURIComponent(id)}/hd`)
   if (!res.ok) throw await failure(res)
   return res.blob()
 }

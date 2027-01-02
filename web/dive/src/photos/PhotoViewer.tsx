@@ -106,7 +106,7 @@ export default function PhotoViewer({ photos, id, readOnly = false, onShow, onCh
 
   const taken = photoTakenAt(showing)
 
-  // Saves the photo showing (its full-size copy) to the computer
+  // Saves the photo showing (its HD copy) to the computer
   async function download(photo: Photo): Promise<void> {
     setDownloadError('')
     try {
@@ -134,7 +134,7 @@ export default function PhotoViewer({ photos, id, readOnly = false, onShow, onCh
       <div className="photo-viewer-stage">
         <img
           key={showing.id} // a new <img>, so the last photo doesn't show while the next one loads
-          src={photoURL(showing.id, 'full')}
+          src={photoURL(showing.id, 'sd')}
           alt={taken ? `Photo taken ${taken}` : 'Photo'}
           width={showing.width ?? undefined}
           height={showing.height ?? undefined}

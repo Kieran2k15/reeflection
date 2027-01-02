@@ -13,16 +13,18 @@ import (
 	"testing"
 )
 
-// Photos are made smaller to fit photoMaxEdge on their long side, landscape or portrait, with a thumbnail to fit
-// thumbnailMaxEdge. A small photo is never made bigger. Width and Height are the stored photo's
+// Photos are made smaller to fit hdMaxEdge (the HD copy) and sdMaxEdge (the one shown) on their long side,
+// landscape or portrait, with a thumbnail to fit thumbMaxEdge. A small photo is never made bigger. Width and
+// Height are the shown photo's
 func TestProcessPhotoSizes(t *testing.T) {
 	cases := map[string]struct {
 		width, height int
-		full, thumb   [2]int
+		hd, sd, thumb [2]int
 	}{
-		"landscape": {2200, 1650, [2]int{2048, 1536}, [2]int{480, 360}},
-		"portrait":  {1650, 2200, [2]int{1536, 2048}, [2]int{360, 480}},
-		"small":     {300, 200, [2]int{300, 200}, [2]int{300, 200}},
+		"wide":      {4200, 100, [2]int{4096, 98}, [2]int{2048, 49}, [2]int{480, 11}}, // past hdMaxEdge, with few pixels to keep it quick
+		"landscape": {2200, 1650, [2]int{2200, 1650}, [2]int{2048, 1536}, [2]int{480, 360}},
+		"portrait":  {1650, 2200, [2]int{1650, 2200}, [2]int{1536, 2048}, [2]int{360, 480}},
+		"small":     {300, 200, [2]int{300, 200}, [2]int{300, 200}, [2]int{300, 200}},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -30,14 +32,11 @@ func TestProcessPhotoSizes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if photo.Width != tc.full[0] || photo.Height != tc.full[1] {
-				t.Errorf("Width, Height: got %dx%d, want %dx%d", photo.Width, photo.Height, tc.full[0], tc.full[1])
+			if photo.Width != tc.sd[0] || photo.Height != tc.sd[1] {
+				t.Errorf("Width, Height: got %dx%d, want %dx%d", photo.Width, photo.Height, tc.sd[0], tc.sd[1])
 			}
-			for label, got := range map[string][]byte{"photo": photo.Full, "thumbnail": photo.Thumbnail} {
-				want := tc.full
-				if label == "thumbnail" {
-					want = tc.thumb
-				}
+			for label, got := range map[string][]byte{"HD": photo.HD, "SD": photo.SD, "thumbnail": photo.Thumbnail} {
+				want := map[string][2]int{"HD": tc.hd, "SD": tc.sd, "thumbnail": tc.thumb}[label]
 				w, h, err := testJPEGSize(got)
 				if err != nil || w != want[0] || h != want[1] {
 					t.Errorf("%s: got %dx%d (%v), want a %dx%d JPEG", label, w, h, err, want[0], want[1])
@@ -53,8 +52,10 @@ func TestProcessPhotoPNG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := testJPEGSize(photo.Full); err != nil {
-		t.Errorf("not a JPEG: %v", err)
+	for label, data := range map[string][]byte{"HD": photo.HD, "SD": photo.SD} {
+		if w, h, err := testJPEGSize(data); err != nil || w != 400 || h != 300 {
+			t.Errorf("%s: got %dx%d (%v), want a 400x300 JPEG", label, w, h, err)
+		}
 	}
 }
 
@@ -75,7 +76,7 @@ func TestProcessPhotoRemovesMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for label, data := range map[string][]byte{"photo": photo.Full, "thumbnail": photo.Thumbnail} {
+	for label, data := range map[string][]byte{"HD": photo.HD, "SD": photo.SD, "thumbnail": photo.Thumbnail} {
 		if bytes.Contains(data, []byte("Exif")) || bytes.Contains(data, []byte("GPS")) {
 			t.Errorf("%s still has the EXIF", label)
 		}
@@ -91,7 +92,7 @@ func TestProcessPhotoTransparentIsWhite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	img, err := jpeg.Decode(bytes.NewReader(photo.Full))
+	img, err := jpeg.Decode(bytes.NewReader(photo.SD))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,10 +300,16 @@ func TestProcessPhotoOrientation(t *testing.T) {
 			if photo.Width != want.width || photo.Height != want.height {
 				t.Errorf("got %dx%d, want %dx%d", photo.Width, photo.Height, want.width, want.height)
 			}
-			for label, data := range map[string][]byte{"photo": photo.Full, "thumbnail": photo.Thumbnail} {
+			for label, data := range map[string][]byte{"HD": photo.HD, "SD": photo.SD, "thumbnail": photo.Thumbnail} {
+				var out image.Image
 				out, err := jpeg.Decode(bytes.NewReader(data))
 				if err != nil {
 					t.Fatal(err)
+				}
+
+				// The HD copy is kept as it was stored, with its orientation: turned as a browser shows it
+				if label == "HD" {
+					out = orient(fitWithin(out, hdMaxEdge), photoOrientation(data))
 				}
 				b := out.Bounds()
 				if b.Dx() != want.width || b.Dy() != want.height {
@@ -344,5 +351,110 @@ func TestProcessPhotoHEIC(t *testing.T) {
 		if _, err := processPhoto(data); err == nil || errors.Is(err, errPhotoHEIC) {
 			t.Errorf("%s: got %v, want an error that isn't errPhotoHEIC", name, err)
 		}
+	}
+}
+
+// A JPEG header block: 0xFF, its kind, its length, its contents
+func testJPEGBlock(kind byte, contents string) []byte {
+	return append(binary.BigEndian.AppendUint16([]byte{0xFF, kind}, uint16(len(contents)+2)), contents...)
+}
+
+// A JPEG within hdMaxEdge is kept as the HD copy, byte for byte, with only its metadata taken out: EXIF, XMP, IPTC,
+// a phone's index of extra pictures, preview pictures, comments and anything after the image. Its colour profile and
+// plain JFIF stay
+func TestProcessPhotoKeepsJPEG(t *testing.T) {
+
+	plain := testPhotoJPEG(400, 300)
+	jfif := testJPEGBlock(0xE0, "JFIF\x00\x01\x02\x00\x00\x01\x00\x01\x00\x00")
+	icc := testJPEGBlock(0xE2, "ICC_PROFILE\x00\x01\x01 Display P3")
+
+	withMetadata := append([]byte{}, plain[:2]...)
+	for _, block := range [][]byte{
+		jfif,
+		testJPEGBlock(0xE0, "JFIF\x00\x01\x02\x00\x00\x01\x00\x01\x01\x01\xFF\x00\x00"), // a 1 by 1 preview
+		testJPEGBlock(0xE0, "JFXX\x00\x13 a preview picture"),
+		testJPEGBlock(0xE1, "Exif\x00\x00II GPS 7.6 N 98.4 E"),
+		testJPEGBlock(0xE1, "http://ns.adobe.com/xap/1.0/\x00<x:xmpmeta>Canon EOS R5</x:xmpmeta>"),
+		icc,
+		testJPEGBlock(0xE2, "MPF\x00 where the second picture is"),
+		testJPEGBlock(0xED, "Photoshop 3.0\x00 IPTC: Koh Tao"),
+		testJPEGBlock(0xFE, "a comment"),
+	} {
+		withMetadata = append(withMetadata, block...)
+	}
+	withMetadata = append(withMetadata, plain[2:]...)
+	withMetadata = append(withMetadata, "a second picture, GPS 7.6 N"...)
+
+	photo, err := processPhoto(withMetadata)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := append(append(append(append([]byte{}, plain[:2]...), jfif...), icc...), plain[2:]...)
+	if !bytes.Equal(photo.HD, want) {
+		t.Errorf("HD copy isn't the photo with only JFIF and its colour profile added: %d bytes, want %d", len(photo.HD), len(want))
+	}
+}
+
+// A turned JPEG is kept too, with a new EXIF holding only its orientation: the same image data, still shown upright
+func TestProcessPhotoKeepsTurnedJPEG(t *testing.T) {
+
+	data := testJPEGWithOrientation(image.NewRGBA(image.Rect(0, 0, 80, 60)), 6, binary.LittleEndian)
+
+	photo, err := processPhoto(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := photoOrientation(photo.HD); got != 6 {
+		t.Errorf("HD orientation %d, want 6", got)
+	}
+	if sos := bytes.Index(data, []byte{0xFF, 0xDA}); !bytes.HasSuffix(photo.HD, data[sos:]) {
+		t.Error("HD image data changed")
+	}
+	if w, h, err := testJPEGSize(photo.HD); err != nil || w != 80 || h != 60 {
+		t.Errorf("HD stored %dx%d (%v), want 80x60 as it was", w, h, err)
+	}
+	if photo.Width != 60 || photo.Height != 80 {
+		t.Errorf("SD %dx%d, want 60x80: upright", photo.Width, photo.Height)
+	}
+}
+
+// Files not laid out as a JPEG should be aren't stripped (so they're re-encoded instead)
+func TestStripJPEGNotLaidOut(t *testing.T) {
+	plain := testPhotoJPEG(40, 30)
+	cases := map[string][]byte{
+		"not a JPEG":         []byte("not a JPEG at all"),
+		"no end marker":      plain[:len(plain)-2],
+		"block past the end": append(append([]byte{}, plain[:2]...), 0xFF, 0xE1, 0xFF, 0xFF, 'x'),
+	}
+	for name, data := range cases {
+		if got := stripJPEG(data, nil); got != nil {
+			t.Errorf("%s: got %d bytes, want nil", name, len(got))
+		}
+	}
+}
+
+// The orientation written is read back the same, whatever it is. 1 needs no EXIF at all
+func TestOrientationEXIF(t *testing.T) {
+
+	if exif := orientationEXIF(1); exif != nil {
+		t.Errorf("orientation 1: got %d bytes, want none", len(exif))
+	}
+
+	for orientation := 2; orientation <= 8; orientation++ {
+		jpegWithIt := append(append([]byte{0xFF, 0xD8}, orientationEXIF(orientation)...), 0xFF, 0xD9)
+		if got := photoOrientation(jpegWithIt); got != orientation {
+			t.Errorf("wrote %d, read %d", orientation, got)
+		}
+	}
+}
+
+// Padding (extra 0xFF bytes) before a block is allowed, and doesn't stop the photo being kept
+func TestStripJPEGPadding(t *testing.T) {
+	plain := testPhotoJPEG(40, 30)
+	padded := append(append(append([]byte{}, plain[:2]...), 0xFF, 0xFF), plain[2:]...)
+	if got := stripJPEG(padded, nil); !bytes.Equal(got, plain) {
+		t.Errorf("got %d bytes, want the %d of the photo without its padding", len(got), len(plain))
 	}
 }

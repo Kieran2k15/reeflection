@@ -1,6 +1,8 @@
 package dive
 
-// Processing uploaded photos: re-encoded as JPEG with no metadata, at most photoMaxEdge, plus a thumbnail
+// Processing uploaded photos: an HD copy (at most hdMaxEdge, for download), the SD copy shown (at most sdMaxEdge)
+// and a thumbnail, all JPEGs with no metadata. A JPEG already within hdMaxEdge is kept as the HD copy, only stripped
+// of its metadata; everything else is re-encoded
 
 import (
 	"bytes"
@@ -18,11 +20,13 @@ import (
 )
 
 const (
-	photoMaxEdge     = 2048
-	thumbnailMaxEdge = 480
-	photoMaxPixels   = 50_000_000 // a full-size camera photo (ex. a Canon R5's is 45 MP)
-	photosAtOnce     = 1          // decoding one can take a few hundred MB, and the server is small (1 GB, 2 cores)
-	jpegQuality      = 85
+	hdMaxEdge      = 4096
+	sdMaxEdge      = 2048
+	thumbMaxEdge   = 480
+	photoMaxPixels = 50_000_000 // a full-size camera photo (ex. a Canon R5's is 45 MP)
+	photosAtOnce   = 1          // decoding one can take a few hundred MB, and the server is small (1 GB, 2 cores)
+	sdJPEGQuality  = 85         // the thumbnail's too
+	hdJPEGQuality  = 92         // the HD copy is the best one kept, so it loses less
 )
 
 // A HEIC (or other HEIF) photo, which Go can't decode. Told apart so the user can be told to send a JPEG
@@ -31,11 +35,11 @@ var errPhotoHEIC = errors.New("photo is HEIC")
 // A photo bigger than photoMaxPixels. Checked from its header before decoding, since a small file can claim a huge image
 var errPhotoTooManyPixels = errors.New("photo has too many pixels")
 
-// End product after processing, containing the full-size image and
-// its thumbnail, along with dimensions of the full size file
+// End product after processing: the HD copy, the SD copy shown and
+// its thumbnail, along with dimensions of the SD copy
 type ProcessedPicture struct {
-	Full, Thumbnail []byte
-	Width, Height   int
+	HD, SD, Thumbnail []byte
+	Width, Height     int
 }
 
 // Photos being decoded and scaled now, at most photosAtOnce
@@ -44,7 +48,7 @@ var photoSlots = make(chan struct{}, photosAtOnce)
 func processPhoto(data []byte) (ProcessedPicture, error) {
 
 	// Check the MP of incoming image to ensure it doesn't exceed the maximum
-	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	config, format, err := image.DecodeConfig(bytes.NewReader(data))
 
 	if err != nil && isHEIC(data) {
 		return ProcessedPicture{}, errPhotoHEIC
@@ -62,36 +66,76 @@ func processPhoto(data []byte) (ProcessedPicture, error) {
 	photoSlots <- struct{}{}
 	defer func() { <-photoSlots }()
 
+	// How to turn it upright (EXIF Orientation, which image.Decode ignores)
+	orientation := photoOrientation(data)
+
+	// A JPEG small enough already is kept as the HD copy, only without its metadata: no second encoding to lose detail
+	// or colour. The stripped file is what's decoded below, so one stripping broke is never kept
+	var hdJPEG []byte
+	if format == "jpeg" && config.Width <= hdMaxEdge && config.Height <= hdMaxEdge {
+		hdJPEG = stripJPEG(data, orientationEXIF(orientation))
+	}
+
+	source := data
+
+	if hdJPEG != nil {
+		source = hdJPEG
+	}
+
 	// Decode the image into an image.Image object
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return ProcessedPicture{}, err
+	img, _, err := image.Decode(bytes.NewReader(source))
+
+	// Stripping shouldn't break a JPEG, but if it did, the original is decoded and re-encoded instead
+	if err != nil && hdJPEG != nil {
+		hdJPEG = nil
+		img, _, err = image.Decode(bytes.NewReader(data))
 	}
-
-	// Resize the image to fit within the maximum allowed dimensions, then turn it upright as the camera says
-	// (EXIF Orientation, which image.Decode ignores). Turned after scaling: the same fit, and far fewer pixels to move
-	fullImage := orient(fitWithin(img, photoMaxEdge), photoOrientation(data))
-
-	// The thumbnail from that copy, already upright: scaling the original again would be slow for a big photo
-	thumbImage := fitWithin(fullImage, thumbnailMaxEdge)
-
-	// Encode again (full and thumb)
-	fullJPEG, err := encodeJPEG(fullImage)
 
 	if err != nil {
 		return ProcessedPicture{}, err
 	}
 
-	thumbJPEG, err := encodeJPEG(thumbImage)
+	// The SD copy: made smaller, then turned upright. Turned after scaling: the same fit, and fewer pixels to move
+	var sdImage *image.RGBA
+
+	if hdJPEG != nil {
+		sdImage = orient(fitWithin(img, sdMaxEdge), orientation)
+	} else {
+
+		// The HD copy is re-encoded, smaller and upright. The SD copy is made from it: scaling the original again
+		// would be slow for a big photo
+		hdImage := orient(fitWithin(img, hdMaxEdge), orientation)
+
+		hdJPEG, err = encodeJPEG(hdImage, hdJPEGQuality)
+
+		if err != nil {
+			return ProcessedPicture{}, err
+		}
+
+		sdImage = fitWithin(hdImage, sdMaxEdge)
+	}
+
+	thumbImage := fitWithin(sdImage, thumbMaxEdge)
+
+	// Encode again (SD and thumb)
+	sdJPEG, err := encodeJPEG(sdImage, sdJPEGQuality)
+
+	if err != nil {
+		return ProcessedPicture{}, err
+	}
+
+	thumbJPEG, err := encodeJPEG(thumbImage, sdJPEGQuality)
+
 	if err != nil {
 		return ProcessedPicture{}, err
 	}
 
 	return ProcessedPicture{
-		Full:      fullJPEG,
+		HD:        hdJPEG,
+		SD:        sdJPEG,
 		Thumbnail: thumbJPEG,
-		Width:     fullImage.Bounds().Dx(),
-		Height:    fullImage.Bounds().Dy(),
+		Width:     sdImage.Bounds().Dx(),
+		Height:    sdImage.Bounds().Dy(),
 	}, nil
 }
 
@@ -122,9 +166,9 @@ func fitWithin(src image.Image, maxEdge int) *image.RGBA {
 }
 
 // Encodes an image as a JPEG with the specified quality
-func encodeJPEG(img image.Image) ([]byte, error) {
+func encodeJPEG(img image.Image, quality int) ([]byte, error) {
 	var out bytes.Buffer
-	err := jpeg.Encode(&out, img, &jpeg.Options{Quality: jpegQuality})
+	err := jpeg.Encode(&out, img, &jpeg.Options{Quality: quality})
 	return out.Bytes(), err
 }
 
@@ -170,6 +214,146 @@ func jpegEXIF(data []byte) []byte {
 	}
 
 	return nil
+}
+
+// The JPEG without its metadata, its image data untouched. Left out: EXIF (GPS, camera, time), XMP, IPTC, comments,
+// and anything after the image (ex. a phone's second picture). Kept: everything needed to show it (see keepJPEGBlock),
+// plus exif in its place (see orientationEXIF, nil for none). nil when the file isn't laid out as expected
+func stripJPEG(data []byte, exif []byte) []byte {
+
+	if len(data) < 4 || data[0] != 0xFF || data[1] != 0xD8 {
+		return nil
+	}
+
+	out := []byte{0xFF, 0xD8}
+
+	// The new EXIF goes after JFIF (APP0) if there is one, which should come first
+	pendingEXIF := exif
+
+	// Header blocks, up to where the image starts (SOS). Each: 0xFF, its kind, its length (including the length
+	// itself), its contents
+	at := 2
+
+	for {
+
+		if at+4 > len(data) || data[at] != 0xFF {
+			return nil
+		}
+
+		// Padding: a block can have extra 0xFF bytes before it
+		if data[at+1] == 0xFF {
+			at++
+			continue
+		}
+
+		kind := data[at+1]
+		length := int(binary.BigEndian.Uint16(data[at+2:]))
+
+		if length < 2 || at+2+length > len(data) {
+			return nil
+		}
+
+		if pendingEXIF != nil && kind != 0xE0 {
+			out = append(out, pendingEXIF...)
+			pendingEXIF = nil
+		}
+
+		if kind == 0xDA {
+			break
+		}
+
+		if keepJPEGBlock(kind, data[at+4:at+2+length]) {
+			out = append(out, data[at:at+2+length]...)
+		}
+
+		at += 2 + length
+	}
+
+	end := jpegImageEnd(data, at)
+
+	if end < 0 {
+		return nil
+	}
+
+	return append(out, data[at:end]...)
+}
+
+// The header blocks kept: everything describing the image (tables, size, restart interval), JFIF (APP0) without a
+// preview picture, the colour profile (APP2 "ICC_PROFILE") and Adobe's colour marker (APP14). The other application
+// blocks are metadata (EXIF and XMP in APP1, IPTC in APP13, a phone's index of extra pictures in APP2), and so are
+// comments
+func keepJPEGBlock(kind byte, contents []byte) bool {
+
+	switch {
+	case kind == 0xE0:
+		// JFIF's preview picture is 0 by 0 (bytes 12 and 13): one left over from before an edit could show the photo
+		// uncropped. JFXX, JFIF's extension, is only ever a preview
+		return bytes.HasPrefix(contents, []byte("JFIF\x00")) && len(contents) >= 14 && contents[12] == 0 && contents[13] == 0
+	case kind == 0xEE:
+		return true
+	case kind == 0xE2:
+		return bytes.HasPrefix(contents, []byte("ICC_PROFILE\x00"))
+	case kind >= 0xE0 && kind <= 0xEF, kind == 0xFE:
+		return false
+	}
+
+	return true
+}
+
+// Where the image that starts at sos ends: just after its end marker (EOI), or -1 if it has none. In the image data,
+// 0xFF is followed by 0x00 (a plain 0xFF byte) or a restart marker. Anything else is a block with a length: the start
+// of a scan, or a table between scans (progressive JPEGs)
+func jpegImageEnd(data []byte, sos int) int {
+
+	for at := sos; at+1 < len(data); {
+
+		if data[at] != 0xFF {
+			at++
+			continue
+		}
+
+		switch kind := data[at+1]; {
+		case kind == 0xD9:
+			return at + 2
+		case kind == 0xFF:
+			at++ // padding before a marker
+		case kind == 0x00 || (kind >= 0xD0 && kind <= 0xD7):
+			at += 2
+		default:
+			if at+4 > len(data) {
+				return -1
+			}
+			length := int(binary.BigEndian.Uint16(data[at+2:]))
+			if length < 2 {
+				return -1
+			}
+			at += 2 + length
+		}
+	}
+
+	return -1
+}
+
+// An EXIF block (APP1) holding only the orientation, so a photo stored turned still shows upright. nil for 1, which
+// needs none. Big-endian TIFF data with one directory of one entry
+func orientationEXIF(orientation int) []byte {
+
+	if orientation == 1 {
+		return nil
+	}
+
+	tiff := []byte{
+		'M', 'M', 0, 42, 0, 0, 0, 8, // header: the directory is at 8
+		0, 1, // one entry
+		0x01, 0x12, 0, 3, 0, 0, 0, 1, // Orientation, a SHORT, one of them
+		0, byte(orientation), 0, 0, // its value, in the entry itself
+		0, 0, 0, 0, // no next directory
+	}
+
+	contents := append([]byte("Exif\x00\x00"), tiff...)
+	block := binary.BigEndian.AppendUint16([]byte{0xFF, 0xE1}, uint16(len(contents)+2))
+
+	return append(block, contents...)
 }
 
 // DateTimeOriginal ("2026:12:16 19:01:12") from EXIF's TIFF data, or "". It's in the Exif sub-directory, which the
